@@ -80,8 +80,8 @@ function getJSON(url, svelteFetch, { signal, timeoutMs = CATALOG_TIMEOUT_MS } = 
 
 // Geography slice — the selectable place tree. Sourced from the `/geographies`
 // module (flat rows + types), grouped here into the per-type shape the stores
-// consume: `{ geographyTypes, <typeUid>: [...] }`. Pure D1 on the server, so
-// this is the cheap slice. Loaded only on the data sections, never globally.
+// consume: `{ geographyTypes, <typeUid>: [...] }`. Loaded only on the data
+// sections, never globally.
 export const loadGeographies = async function (svelteFetch = fetch) {
   const [types, geographies] = await Promise.all([getJSON(apiUrl('geographies/types'), svelteFetch), getJSON(apiUrl('geographies'), svelteFetch)]);
 
@@ -180,7 +180,15 @@ export const loadCuration = async function (svelteFetch = fetch) {
 export const loadAvoidMeta = async function (svelteFetch = fetch) {
   // Scenario labels come from the frozen /meta itself; only indicator
   // descriptions need Strapi enrichment.
-  const [meta, indicators] = await Promise.all([getJSON(`${ENV_URL_DATA}/meta/`, svelteFetch), loadFromStrapi('indicators', svelteFetch, undefined, undefined, { timeoutMs: CMS_TIMEOUT_MS }).catch(() => [])]);
+  const [meta, indicators] = await Promise.all([
+    getJSON(`${ENV_URL_DATA}/meta/`, svelteFetch),
+    loadFromStrapi('indicators', svelteFetch, undefined, undefined, { timeoutMs: CMS_TIMEOUT_MS })
+      .then((rows) => rows.filter((row) => typeof row?.UID === 'string' && typeof row?.Description === 'string'))
+      .catch((reason) => {
+        if (reason?.name === 'AbortError') throw reason;
+        return [];
+      }),
+  ]);
   return buildAvoidMeta(meta, { indicators });
 };
 

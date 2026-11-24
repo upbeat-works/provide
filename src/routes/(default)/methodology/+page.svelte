@@ -23,11 +23,12 @@
               as: 'h3'
             },
             component: SectionContent,
-            sections: [...models.map(({ slug: modelSlug, title: modelTitle, description }) => ({
+            sections: [...models.map(({ slug: modelSlug, title: modelTitle, description, unavailable }) => ({
               component: SectionContent,
               props: {
                 slug: modelSlug,
                 title: modelTitle,
+                unavailable,
                 content: description,
                 as: 'h4',
               },
@@ -40,11 +41,12 @@
               title: simulation.length > 1 ? 'Model simulations' : 'Model simulation',
               as: 'h3',
             },
-            sections: [...simulation.map(({ slug: simulationSlug, title: simulationTitle, description }) => ({
+            sections: [...simulation.map(({ slug: simulationSlug, title: simulationTitle, description, unavailable }) => ({
               component: SectionContent,
               props: {
                 slug: simulationSlug,
                 title: simulationTitle,
+                unavailable,
                 content: description,
                 as: 'h4',
               },
@@ -57,11 +59,12 @@
               title: 'Data processing',
               as: 'h3',
             },
-            sections: [...processing.map(({ slug: processingSlug, title: processingTitle, description }) => ({
+            sections: [...processing.map(({ slug: processingSlug, title: processingTitle, description, unavailable }) => ({
               component: SectionContent,
               props: {
                 slug: processingSlug,
                 title: processingTitle,
+                unavailable,
                 content: description,
                 as: 'h4',
               },
@@ -73,4 +76,4 @@
   ];
 </script>
 
-<ContentPageLayout {sections} {tabItems} label={LABEL_DOCUMENTATION} title="How our data is built" intro="From models to impact definitions and processing, this section shows how the dashboard is built and how to read it." />
+<ContentPageLayout unavailable={data.contentUnavailable} {sections} {tabItems} label={LABEL_DOCUMENTATION} title="How our data is built" intro="From models to impact definitions and processing, this section shows how the dashboard is built and how to read it." />

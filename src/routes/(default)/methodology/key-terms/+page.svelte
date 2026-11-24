@@ -29,6 +29,7 @@
 
   function buildSections(glossary, explainer) {
     return [
+      ...(glossary.unavailable ? [{ component: SectionContent, props: { title: 'Key terms', unavailable: true } }] : []),
       ...glossary.content.map(({ title, slug, sections }) => ({
         component: SectionContent,
         props: {

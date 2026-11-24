@@ -2,6 +2,7 @@
   import PageHero from '$lib/components/layouts/PageHero.svelte';
   import NestedNav from '$lib/components/navigation/NestedNav.svelte';
   import PageLayout from '$lib/components/layouts/PageLayout.svelte';
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
 
   export let sections;
   export let title;
@@ -9,6 +10,7 @@
   export let label = undefined;
   export let tabItems = undefined;
   export let backgroundImage = undefined;
+  export let unavailable = false;
   let contentRef;
 </script>
 
@@ -24,6 +26,9 @@
 
   <svelte:fragment slot="content">
     <slot name="content-header" />
+    {#if unavailable}
+      <ContentUnavailable />
+    {/if}
     <div bind:this={contentRef}>
       {#each sections as section}
         <section class="pt-12 pb-12 border-contour-weakest first:border-0 first:mt-0 last:mb-12" class:border-t={section.title && !section.omitBorder} class:pt-12={section.title}>

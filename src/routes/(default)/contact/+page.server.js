@@ -1,18 +1,2 @@
-import { loadFromStrapi } from '$utils/apis.js';
-import { generatePageTitle } from '$utils/meta.js';
-import { parse } from 'marked';
-import { LABEL_CONTACT } from '$config';
-
-export const load = async ({ fetch }) => {
-  const data = await loadFromStrapi('contact', fetch);
-  const { Contact } = data;
-
-  const title = generatePageTitle(LABEL_CONTACT);
-
-  return {
-    text: parse(Contact),
-    title,
-  };
-};
-
+export { loadContactPage as load } from '$lib/server/site-content.js';
 export const csr = false;

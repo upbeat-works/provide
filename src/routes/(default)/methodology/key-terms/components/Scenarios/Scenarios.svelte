@@ -1,4 +1,5 @@
 <script>
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
   import Presets from './Presets.svelte';
   import CrossLink from './CrossLink.svelte';
   import Chart from './Chart.svelte';
@@ -16,6 +17,7 @@
   export let selectableTimeframes;
   export let defaultTimeframe;
   export let scenarioPresets;
+  export let presetsUnavailable = false;
 
   $: selectedTimeframe = defaultTimeframe;
   $: scenariosListed = scenarios
@@ -53,7 +55,11 @@
     <PillGroup bind:currentUid={selectedTimeframe} options={selectableTimeframes} />
   </div>
 
-  <Presets {selectedTimeframe} selectedScenarios={$selectedScenarioKeys} on:selection={handlePreset} scenarioPresets={sourceBoundPresets} />
+  {#if presetsUnavailable}
+    <ContentUnavailable />
+  {:else}
+    <Presets {selectedTimeframe} selectedScenarios={$selectedScenarioKeys} on:selection={handlePreset} scenarioPresets={sourceBoundPresets} />
+  {/if}
 
   <Table {scenariosListed} {selectedTimeframe} bind:selectedScenarios={$selectedScenarioKeys} />
   <footer class="grid gap-x-6 gap-y-6 grid-cols-1 md:grid-cols-2">

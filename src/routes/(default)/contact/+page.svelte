@@ -1,4 +1,5 @@
 <script>
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
   import HtmlContent from '$lib/components/ui/HtmlContent.svelte';
   import { LABEL_CONTACT } from '$config';
   export let data;
@@ -15,7 +16,11 @@
         <span class="text-lg">Did you spot a bug or want to collaborate? We are always happy to hear from you.</span>
       </div>
       <div class="px-6 py-12">
-        <HtmlContent content={text} />
+        {#if data.contentUnavailable}
+          <ContentUnavailable />
+        {:else}
+          <HtmlContent content={text} />
+        {/if}
       </div>
     </div>
     <div class="hidden md:block">

@@ -443,7 +443,7 @@ describe('focused catalog consumers', () => {
     });
   });
 
-  test('case-study avoiding-impact data rejects a partial source-free indicator index', async () => {
+  test('case-study marks its avoiding section unavailable for a partial indicator index', async () => {
     const avoidingImpacts = {
       __component: 'avoiding-impacts.avoiding-impacts',
       Indicators: [{ Uid: 'Heat' }],
@@ -455,10 +455,9 @@ describe('focused catalog consumers', () => {
     });
     const { load: loadDetail } = await import('./(default)/case-studies/[slug]/+page.server.js');
 
-    const failure = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } }).catch((reason) => reason);
+    const detail = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } });
 
-    expect(failure.status).toBe(503);
-    expect(failure.body).toEqual({ message: 'Case study indicator data is temporarily unavailable.' });
+    expect(detail.caseStudy.mainContent).toEqual([expect.objectContaining({ type: 'unavailable' })]);
     expect(requests.filter((url) => url.origin === DATA_ORIGIN)).toEqual([]);
   });
 
@@ -477,9 +476,8 @@ describe('focused catalog consumers', () => {
     const { loaderFetch } = createLoaderFetch({ indicators, indicatorFailures, mainContent: [futureImpacts] });
     const { load: loadDetail } = await import('./(default)/case-studies/[slug]/+page.server.js');
 
-    const failure = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } }).catch((reason) => reason);
+    const detail = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } });
 
-    expect(failure.status).toBe(503);
-    expect(failure.body).toEqual({ message: 'Case study indicator data is temporarily unavailable.' });
+    expect(detail.caseStudy.mainContent).toEqual([expect.objectContaining({ type: 'unavailable' })]);
   });
 });

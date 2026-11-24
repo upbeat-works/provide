@@ -1,5 +1,6 @@
 <script>
   import ThresholdLevels from './components/ThresholdLevels/ThresholdLevels.svelte';
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
   import StudyLocations from './components/StudyLocations/StudyLocations.svelte';
   import SimpleNav from '$lib/components/navigation/SimpleNav.svelte';
   import { AVOID_IS_EMPTY, AVOID_IS_AVAILABLE, AVOID_INDICATOR, AVOID_GEOGRAPHY, AVOID_CITY_UID, AVOID_INDICATOR_UID, AVOID_INSTANCE, AVOID_PARAMS } from '$stores/avoid-catalog.js';
@@ -143,13 +144,17 @@
 
   <svelte:fragment slot="content">
     <div bind:this={contentEl}>
-      {#each sections as section, i}
-        {#if !section.disabled}
-          <section id={section.slug} name={section.slug} class="scroll-mt-4 mb-8 pb-8 -mx-6 px-6 border-b border-contour-weakest last:border-none">
-            <svelte:component this={section.component} {...section.props} />
-          </section>
-        {/if}
-      {/each}
+      {#if data.contentUnavailable}
+        <ContentUnavailable />
+      {:else}
+        {#each sections as section, i}
+          {#if !section.disabled}
+            <section id={section.slug} name={section.slug} class="scroll-mt-4 mb-8 pb-8 -mx-6 px-6 border-b border-contour-weakest last:border-none">
+              <svelte:component this={section.component} {...section.props} />
+            </section>
+          {/if}
+        {/each}
+      {/if}
       {#if $AVOID_GEOGRAPHY}
         <LinkSection geography={$AVOID_GEOGRAPHY} {caseStudy} />
       {/if}
