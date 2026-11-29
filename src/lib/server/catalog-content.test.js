@@ -11,7 +11,6 @@ beforeEach(() => {
   vi.stubEnv('SSR', true);
   vi.stubEnv('VITE_CMS_URL', 'https://public-cms.example');
   vi.stubEnv('VITE_CMS_URL_INTERNAL', 'https://catalog-cms.example');
-  vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
 });
 
 afterEach(() => {
@@ -29,7 +28,7 @@ describe('catalog editorial clients', () => {
         const url = new URL(request.url);
         expect(url.searchParams.get('fields[0]')).toBe('UID');
         expect(url.searchParams.get('fields[1]')).toBe('Label');
-        expect(url.searchParams.get('locale')).toBe('en');
+        expect(url.searchParams.get('locale')).toBe('en-EU');
         expect(url.searchParams.get('pagination[limit]')).toBe('2');
         expect(url.searchParams.get('filters[UID][$in][0]')).toBe('CurrentPolicies');
         expect(url.searchParams.get('filters[UID][$in][1]')).toBe('1.5C');
@@ -106,7 +105,7 @@ describe('catalog editorial clients', () => {
         const url = new URL(request.url);
         expect(url.searchParams.get('fields[0]')).toBe('UID');
         expect(url.searchParams.get('fields[1]')).toBe('Description');
-        expect(url.searchParams.get('locale')).toBe('en');
+        expect(url.searchParams.get('locale')).toBe('en-EU');
         expect(url.searchParams.get('pagination[limit]')).toBe('1');
         expect(url.searchParams.get('filters[UID][$eq]')).toBe(id);
         expect(url.search).toContain(`filters[UID][$eq]=${encodeURIComponent(id)}`);

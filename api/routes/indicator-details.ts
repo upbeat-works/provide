@@ -1,12 +1,14 @@
 import { Hono } from 'hono';
+import { eq } from 'drizzle-orm';
 import type { Platform } from '@iiasa/ixmp4-ts';
 import { parseRequiredInstance, validateCanonicalIndicatorId, type IndicatorDetailsResponse } from '../catalog/contracts';
 import { groupIndicatorVariableNames } from '../catalog/availability';
 import { indicatorsFromVariables } from '../conventions';
 import { indicatorDescriptions } from '../descriptions';
+import { schema } from '../db';
 import { CITATION_KEYS, citationsByIndicator, indicatorIdentity, type RunIndicators, type RunKey } from '../facets';
 import { createPlatform } from '../platform';
-import type { Env, Ixmp4Instance } from '../types';
+import type { Db, Env, Ixmp4Instance } from '../types';
 
 const indicatorDetails = new Hono<Env>();
 
@@ -21,7 +23,7 @@ const parameterDefinitions = [
   { id: 'spatial', label: 'Spatial', values: 'spatials' },
 ] as const;
 
-async function loadIndicatorDetails(platform: Platform, instance: Ixmp4Instance, id: string): Promise<IndicatorDetailsResponse | null> {
+async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4Instance, id: string): Promise<IndicatorDetailsResponse | null> {
   const variables = await platform.iamc.variables.list({ name_ilike: `${id}|*` });
   const variableGroup = groupIndicatorVariableNames(variables.map(({ name }) => name)).find((group) => group.id === id);
   if (!variableGroup) return null;
@@ -33,10 +35,11 @@ async function loadIndicatorDetails(platform: Platform, instance: Ixmp4Instance,
   const variableNames = new Set(variableGroup.names);
   const docsVariable = variables.find((variable) => variableNames.has(variable.name));
   if (!docsVariable) return null;
-  const [units, docs, runs] = await Promise.all([
+  const [units, docs, runs, mappings] = await Promise.all([
     platform.units.list({ iamc: { variable: { name_in: unitVariableNames } } }),
     platform.backend.iamc.variables.docs.list(docsVariable.id),
     platform.runs.list({ iamc: { variable: { name_in: variableGroup.names } } }),
+    db.select({ legacyUid: schema.indicators.legacyUid }).from(schema.indicators).where(eq(schema.indicators.id, id)),
   ]);
   if (!units[0]) throw new Error(`No unit for indicator ${id}`);
 
@@ -81,6 +84,7 @@ async function loadIndicatorDetails(platform: Platform, instance: Ixmp4Instance,
 
   return {
     id,
+    legacyUid: mappings[0]?.legacyUid ?? null,
     instance: instance.slug,
     unit: units[0].name,
     parameters: parameterDefinitions.map(({ id: parameterId, label, values }) => ({
@@ -106,7 +110,7 @@ indicatorDetails.get('/:id', async (c) => {
 
   try {
     const platform = await createPlatform(instance, c.env.IXMP4_USERNAME, c.env.IXMP4_PASSWORD);
-    const response = await loadIndicatorDetails(platform, instance, id);
+    const response = await loadIndicatorDetails(platform, c.env.DB, instance, id);
     if (!response) return c.json({ error: `Indicator not found: ${id}` }, 404);
     return c.json(response);
   } catch (reason) {

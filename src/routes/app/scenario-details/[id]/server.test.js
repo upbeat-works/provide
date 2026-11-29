@@ -14,7 +14,6 @@ beforeEach(() => {
   vi.stubEnv('VITE_API_URL_INTERNAL', 'https://catalog-api.example/api');
   vi.stubEnv('VITE_CMS_URL', 'https://public-cms.example');
   vi.stubEnv('VITE_CMS_URL_INTERNAL', 'https://catalog-cms.example');
-  vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 

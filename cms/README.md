@@ -27,9 +27,13 @@ archives can also be imported with `npm run db:cms:import` from the repo root.
 
 ### Content that started life in code
 
+The CMS uses one English locale, `en-EU`. On startup, the
+[locale migration](../docs/cms-english-locale-migration.md) moves content from `en`
+where needed and removes that old option.
+
 The landing page analysis cards live in the localized `landing-analysis-card`
-collection. On first startup, Strapi ensures the locales exist, creates and links the two
-cards in each language, and grants public read access. A saved completion flag
+collection. On first startup, Strapi creates the two cards in `en-EU`
+and grants public read access. A saved completion flag
 prevents later startups from restoring deleted cards or overwriting editor choices.
 
 Each card's Image field selects one image from the media library. On startup,

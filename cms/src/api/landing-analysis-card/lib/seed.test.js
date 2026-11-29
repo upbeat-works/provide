@@ -100,12 +100,12 @@ test('keeps editor deletions and key changes after the first successful seed', a
   const entries = structuredClone(state.entries);
   await seedLandingAnalysisCards(strapi);
   assert.deepEqual(state.entries, entries);
-  assert.equal(state.creates.length, 4);
+  assert.equal(state.creates.length, 2);
 });
 
 test('links the two language versions of each card', async () => {
   const { strapi, state } = makeStrapi();
-  await seedLandingAnalysisCards(strapi);
+  await seedLandingAnalysisCards(strapi, ['en', 'en-EU']);
   for (const entry of state.entries) {
     const sibling = state.entries.find((other) => other.Key === entry.Key && other.locale !== entry.locale);
     assert.equal(entry.documentId, sibling.documentId);
@@ -118,10 +118,10 @@ test('can finish a failed seed without duplicating cards', async () => {
   strapi.documents = () => documents;
   const update = documents.update;
   documents.update = async () => { throw new Error('write failed'); };
-  await assert.rejects(seedLandingAnalysisCards(strapi), /write failed/);
+  await assert.rejects(seedLandingAnalysisCards(strapi, ['en', 'en-EU']), /write failed/);
   assert.equal(state.completed, false);
   documents.update = update;
-  await seedLandingAnalysisCards(strapi);
+  await seedLandingAnalysisCards(strapi, ['en', 'en-EU']);
   assert.equal(state.entries.length, 4);
   assert.equal(state.completed, true);
 });

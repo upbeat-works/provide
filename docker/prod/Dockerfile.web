@@ -15,9 +15,8 @@ ARG VITE_CMS_URL=https://cms.climate-risk-dashboard.org/
 # SSR-facing configuration for the Kubernetes services.
 ARG VITE_API_URL_INTERNAL=http://api-service:8080/api
 ARG VITE_CMS_URL_INTERNAL=http://cms-service:1337
-# Legacy Climate Analytics API and content locale.
+# Legacy Climate Analytics API.
 ARG VITE_DATA_API_URL=https://provide-api.iiasa.ac.at/api
-ARG VITE_STRAPI_LOCALE=en-EU
 # App and integrations.
 ARG VITE_SCREENSHOT_URL=https://climate-risk-dashboard.iiasa.ac.at/api/puppeteer
 ARG VITE_APP_URL=https://climate-risk-dashboard.org/
@@ -34,7 +33,6 @@ ENV VITE_API_URL=$VITE_API_URL \
     VITE_API_URL_INTERNAL=$VITE_API_URL_INTERNAL \
     VITE_CMS_URL_INTERNAL=$VITE_CMS_URL_INTERNAL \
     VITE_DATA_API_URL=$VITE_DATA_API_URL \
-    VITE_STRAPI_LOCALE=$VITE_STRAPI_LOCALE \
     VITE_APP_URL=$VITE_APP_URL \
     VITE_SCREENSHOT_URL=$VITE_SCREENSHOT_URL \
     VITE_IS_PUBLIC_VERSION=$VITE_IS_PUBLIC_VERSION \

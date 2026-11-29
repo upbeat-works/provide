@@ -18,9 +18,8 @@ const source = require('./lib/adaptation-source.json');
 
 const UID = 'api::case-study-dynamic.case-study-dynamic';
 const PROJECT_UID = 'api::project.project';
-// The public site reads content in en-EU (VITE_STRAPI_LOCALE); en is the base
-// locale / fallback. Seed both to match the other content types.
-const LOCALES = ['en', 'en-EU'];
+const { CMS_LOCALE } = require('../src/lib/english-locale');
+const LOCALES = [CMS_LOCALE];
 const PROJECT_TITLE = 'Provide';
 
 async function findProjectId(strapi, locale) {
@@ -31,7 +30,6 @@ async function findProjectId(strapi, locale) {
 async function seedAdaptationCaseStudy(strapi, log = () => {}) {
   const base = buildAdaptationCaseStudy(source);
 
-  // Ensure the target locales exist (a fresh Strapi has only `en`).
   const localeService = strapi.plugin('i18n').service('locales');
   const haveLocales = (await localeService.find()).map((l) => l.code);
   for (const code of LOCALES) {

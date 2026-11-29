@@ -14,7 +14,6 @@ beforeEach(() => {
   vi.stubEnv('VITE_API_URL_INTERNAL', 'https://catalog-api.example/api');
   vi.stubEnv('VITE_CMS_URL', 'https://public-cms.example');
   vi.stubEnv('VITE_CMS_URL_INTERNAL', 'https://catalog-cms.example');
-  vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
@@ -35,6 +34,38 @@ async function getIndicatorDetails(id, instance) {
 }
 
 describe('GET /app/indicator-details/:id', () => {
+  test.each([
+    ['legacy ID', 'terclim-mean-temperature', 'terclim-mean-temperature'],
+    ['current ID when the mapping is null', null, 'Mean Temperature'],
+  ])('loads the CMS description using the %s', async (_, legacyUid, cmsUid) => {
+    const technicalDetails = {
+      id: 'Mean Temperature',
+      instance: 'provide',
+      unit: '°C',
+      parameters: [],
+      models: [],
+      sources: [],
+      ixmp4Description: 'Technical fallback.',
+    };
+    const requestedUids = [];
+    server.use(
+      http.get('https://catalog-api.example/api/indicator-details/Mean%20Temperature', () => HttpResponse.json({ ...technicalDetails, legacyUid })),
+      http.get('https://catalog-cms.example/api/indicators', ({ request }) => {
+        const query = new URL(request.url).searchParams;
+        const uid = query.get('filters[UID][$eq]');
+        requestedUids.push(uid);
+        const data = uid === cmsUid && query.get('locale') === 'en-EU' ? [{ UID: cmsUid, Description: 'CMS temperature description.' }] : [];
+        return HttpResponse.json({ data });
+      })
+    );
+
+    const response = await getIndicatorDetails('Mean Temperature', 'provide');
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ ...technicalDetails, description: 'CMS temperature description.' });
+    expect(requestedUids).toEqual([cmsUid]);
+  });
+
   test.each([
     ['indicator', () => import('./+server.js')],
     ['scenario', () => import('../../scenario-details/[id]/+server.js')],
@@ -154,7 +185,6 @@ describe('GET /app/indicator-details/:id', () => {
   });
 
   test.each([
-    ['indicator', () => import('./+server.js')],
     ['scenario', () => import('../../scenario-details/[id]/+server.js')],
   ])('cancels the %s Strapi request before returning a technical failure', async (resource, loadEndpoint) => {
     vi.useFakeTimers();
@@ -184,6 +214,22 @@ describe('GET /app/indicator-details/:id', () => {
     expect(response.status).toBe(502);
     expect(contentSignal?.aborted).toBe(true);
     expect(contentRequestAlive).toBe(false);
+  });
+
+  test('does not request a CMS description when indicator details fail', async () => {
+    let cmsRequests = 0;
+    server.use(
+      http.get('https://catalog-api.example/api/indicator-details/Heat', () => HttpResponse.json({}, { status: 502 })),
+      http.get('https://catalog-cms.example/api/indicators', () => {
+        cmsRequests++;
+        return HttpResponse.json({ data: [] });
+      })
+    );
+
+    const response = await getIndicatorDetails('Heat', 'provide');
+
+    expect(response.status).toBe(502);
+    expect(cmsRequests).toBe(0);
   });
 
   test('returns technical details with only the Strapi description added', async () => {

@@ -15,7 +15,8 @@
 const { planScenarioRekey } = require('./lib/scenario-uid-map');
 
 const UID = 'api::scenario.scenario';
-const LOCALES = ['en', 'en-EU'];
+const { CMS_LOCALE } = require('../src/lib/english-locale');
+const LOCALES = [CMS_LOCALE];
 const DRY_RUN = Boolean(process.env.DRY_RUN);
 
 async function rekeyScenarios(strapi, { dryRun = false, log = () => {} } = {}) {

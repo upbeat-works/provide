@@ -15,7 +15,8 @@
 const { restructureAbout } = require('./lib/about-restructure');
 
 const UID = 'api::about.about';
-const LOCALES = ['en', 'en-EU'];
+const { CMS_LOCALE } = require('../src/lib/english-locale');
+const LOCALES = [CMS_LOCALE];
 
 async function main() {
   const strapi = await require('@strapi/strapi').createStrapi().load();

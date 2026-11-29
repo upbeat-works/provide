@@ -220,7 +220,6 @@ describe('catalog page flow', () => {
     vi.stubEnv('SSR', true);
     vi.stubEnv('VITE_API_URL', API_URL);
     vi.stubEnv('VITE_CMS_URL', 'https://cms.example');
-    vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
     const requests = [];
     const loaderFetch = async (request) => {
       const url = new URL(String(request));

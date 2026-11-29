@@ -1,11 +1,7 @@
 import { buildAvoidMeta } from '$lib/catalog/avoid-meta.js';
 import { CATALOG_TIMEOUT_MS, CMS_TIMEOUT_MS, HEAVY_TIMEOUT_MS, requestJson } from '$lib/requests/index.js';
+import { CMS_LOCALE } from '../../../shared/cms-locale.js';
 
-// We use different locals to simulate different versions of the content.
-// Version 0: `en` and fallback version
-// Version 1: `en-EU`
-const ENV_CONTENT_LOCALE = import.meta.env.VITE_STRAPI_LOCALE;
-const localCode = ENV_CONTENT_LOCALE ?? 'en';
 // These loaders run server-side (in +*.server.js). In a containerised stack the
 // server can't resolve the browser origin (e.g. `/api` via nginx), so during SSR
 // we prefer an internal service URL when one is provided (VITE_*_INTERNAL, e.g.
@@ -27,7 +23,7 @@ export const catalogApiUrl = (path) => {
 };
 
 export const catalogContentUrl = (collection, id) => {
-  const query = ['fields[0]=UID', 'fields[1]=Description', `locale=${encodeURIComponent(localCode)}`, 'pagination[limit]=1', `filters[UID][$eq]=${encodeURIComponent(id)}`].join('&');
+  const query = ['fields[0]=UID', 'fields[1]=Description', `locale=${CMS_LOCALE}`, 'pagination[limit]=1', `filters[UID][$eq]=${encodeURIComponent(id)}`].join('&');
   return `${joinUrl(ENV_URL_CONTENT, `api/${collection}`)}?${query}`;
 };
 
@@ -36,7 +32,7 @@ export const catalogScenarioLabelsUrl = (ids) => {
   const query = new URLSearchParams();
   query.set('fields[0]', 'UID');
   query.set('fields[1]', 'Label');
-  query.set('locale', localCode);
+  query.set('locale', CMS_LOCALE);
   query.set('pagination[limit]', String(ids.length));
   ids.forEach((id, index) => query.set(`filters[UID][$in][${index}]`, id));
   return `${joinUrl(ENV_URL_CONTENT, 'api/scenarios')}?${query}`;
@@ -46,10 +42,7 @@ export async function loadFromStrapi(path, fetch, populate = 'populate=*', qs, {
   if (typeof ENV_URL_CONTENT === 'undefined') {
     throw new Error('Content URL is not defined. Check environment variables.');
   }
-  if (typeof ENV_CONTENT_LOCALE === 'undefined') {
-    console.warn('Content locale is undefined. Using the default locale.');
-  }
-  const url = `${ENV_URL_CONTENT}/api/${path}?${populate}&locale=${localCode}&pagination[limit]=9999${qs ? `&${qs}` : ''}`;
+  const url = `${ENV_URL_CONTENT}/api/${path}?${populate}&locale=${CMS_LOCALE}&pagination[limit]=9999${qs ? `&${qs}` : ''}`;
   const data = await requestJson(url, { fetch, signal, timeoutMs });
   return data.data;
 }

@@ -6,6 +6,7 @@
 
 import { readFile, rm, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { CMS_LOCALE } from '../../shared/cms-locale.js';
 
 // The about page has a flat index (no tabs) — every Strapi Section becomes a
 // top-level about/*.md in Strapi order.
@@ -159,7 +160,7 @@ async function get(base, locale, path) {
 async function main() {
   const env = await loadEnv();
   const base = (env.BASE ?? env.VITE_CMS_URL ?? '').replace(/\/$/, '');
-  const locale = env.LOCALE ?? env.VITE_STRAPI_LOCALE ?? 'en';
+  const locale = env.LOCALE ?? CMS_LOCALE;
   const out = env.OUT ?? 'strapi/new';
   if (!base) throw new Error('No base URL (set BASE or VITE_CMS_URL).');
 

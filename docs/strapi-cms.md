@@ -16,6 +16,8 @@ If you don't have a login yet, ask a developer on the project to create one for 
 
 Once you're in, click **Content Manager** in the left-hand menu. You'll see a list of content types. Here's what each one is, in plain terms:
 
+Use **English (`en-EU`)**. The dashboard reads this version for all CMS content. The [locale migration](cms-english-locale-migration.md) moves content found only in the old `en` option into `en-EU`, then removes `en`. It runs when the updated CMS starts.
+
 | What you'll see in Strapi | What it changes on the site |
 |---|---|
 | **About** | The `/about` page |
@@ -83,7 +85,7 @@ One entry per climate scenario. Fields: **Description** (long text) and **Scenar
 
 ### Indicator
 
-One entry per indicator. Just **Description** (long text) plus the same kind of **UID** field as Scenario — same rule: don't touch it unless told to.
+One entry per indicator. **Description** holds the text. **UID** must match the indicator table's `legacyUid`, or its current `id` when `legacyUid` is null. Ask a developer for the right value before adding an entry. New indicators can have a null `legacyUid`; indicators shared with Avoiding Future Impacts need their old ID to link the two tools. See [Indicator description gaps](indicator-description-gaps.md).
 
 ### Topic / Geography / Project
 

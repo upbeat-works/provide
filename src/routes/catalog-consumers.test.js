@@ -20,7 +20,6 @@ beforeEach(() => {
   vi.stubEnv('VITE_API_URL_INTERNAL', `${API_ORIGIN}/api`);
   vi.stubEnv('VITE_CMS_URL', CMS_ORIGIN);
   vi.stubEnv('VITE_CMS_URL_INTERNAL', CMS_ORIGIN);
-  vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
   vi.stubEnv('VITE_DATA_API_URL', `${DATA_ORIGIN}/api`);
 });
 

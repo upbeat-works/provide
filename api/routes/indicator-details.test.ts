@@ -1,6 +1,8 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { http, HttpResponse } from 'msw';
+import { sql } from 'drizzle-orm';
 import type { IndicatorDetailsResponse } from '../catalog/contracts';
+import { buildIndicatorsSeedSql, parseIndicatorsYaml } from '../db/import/import-indicators';
 import { api } from '../index';
 import { createTestEnv, listEnvelope, server, tabulateEnvelope, testInstance } from '../test-helpers';
 
@@ -47,6 +49,26 @@ describe('GET /api/indicator-details/:id', () => {
 
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Indicator not found: Missing' });
+  });
+
+  test.each([
+    ['mapped indicator', '- id: Mean Temperature\n  legacyUid: terclim-mean-temperature', 'terclim-mean-temperature'],
+    ['null mapping', '- id: Mean Temperature', null],
+    ['no table row', '', null],
+  ])('returns the CMS mapping for a %s while keeping the current indicator ID', async (_, seed, legacyUid) => {
+    const env = await createTestEnv();
+    await env.DB.execute(sql.raw(buildIndicatorsSeedSql(parseIndicatorsYaml(`- id: Other\n  legacyUid: unrelated\n${seed}`))));
+    server.use(
+      http.patch(`${testInstance.url}/iamc/variables/`, () => HttpResponse.json(listEnvelope([
+        { id: 7, name: 'Mean Temperature|2011-2020 (Present Day)|Annual|Area|50th Percentile' },
+      ]))),
+      http.patch(`${testInstance.url}/units/`, () => HttpResponse.json(listEnvelope([{ id: 1, name: '°C' }]))),
+    );
+
+    const res = await api.request(`/api/indicator-details/Mean%20Temperature?instance=${testInstance.slug}`, {}, env);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: 'Mean Temperature', legacyUid });
   });
 
   test('returns the exact source-bound technical detail contract', async () => {
@@ -136,6 +158,7 @@ describe('GET /api/indicator-details/:id', () => {
     expect(res.status).toBe(200);
     expect(json).toEqual({
       id: 'Mean Temperature',
+      legacyUid: null,
       instance: testInstance.slug,
       unit: '°C',
       parameters: [
@@ -186,7 +209,6 @@ describe('GET /api/indicator-details/:id', () => {
       run: { id__in: [11, 12] },
     });
     expect(json).not.toHaveProperty('uid');
-    expect(json).not.toHaveProperty('legacyUid');
     expect(json.parameters.every((parameter) => parameter.options.every((option) => !('uid' in option)))).toBe(true);
   });
 

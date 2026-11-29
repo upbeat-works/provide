@@ -40,6 +40,7 @@ export type GeographyAvailabilityResponse = {
 
 export type IndicatorDetailsResponse = {
   id: string;
+  legacyUid: string | null;
   instance: string;
   unit: string;
   parameters: Array<{
