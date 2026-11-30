@@ -63,6 +63,90 @@ afterEach(() => {
 });
 
 describe('IndicatorSelection', () => {
+  test.each(['hover', 'focus', 'choose'])('loads a description on %s without applying the indicator', async (action) => {
+    globalThis.fetch = vi.fn(async () => Response.json({
+      id: indicator.uid, instance: indicator.instance, parameters: [], description: 'Published flood description.',
+    }));
+    render(IndicatorSelection, {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [indicator], failedInstances: [] } },
+    });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    if (action === 'choose') await fireEvent.click(screen.getByRole('radio', { name: 'Flood depth' }));
+    else if (action === 'focus') await fireEvent.focus(screen.getByRole('button', { name: 'Flood depth' }));
+    else await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood depth' }));
+
+    expect(await screen.findByText('Published flood description.')).toBeTruthy();
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+    expect(get(runtimeCatalog.indicatorDetails).status).toBe('idle');
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledWith('/app/indicator-details/flood%2Fdepth?instance=source-b', { signal: expect.any(AbortSignal) });
+  });
+
+  test('keeps the preview on the latest source when an earlier request finishes late', async () => {
+    let finishFirst;
+    let firstSignal;
+    const pending = new Promise((resolve) => { finishFirst = resolve; });
+    globalThis.fetch = vi.fn((input, { signal }) => {
+      if (String(input).endsWith('instance=source-a')) {
+        firstSignal = signal;
+        return pending;
+      }
+      return Promise.resolve(Response.json({ id: indicator.uid, instance: 'source-b', description: 'Source B description.' }));
+    });
+    render(IndicatorSelection, {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [
+        { ...indicator, instance: 'source-a', label: 'Flood A' },
+        { ...indicator, label: 'Flood B' },
+      ], failedInstances: [] } },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood A' }));
+    await waitFor(() => expect(firstSignal).toBeDefined());
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood B' }));
+
+    expect(await screen.findByText('Source B description.')).toBeTruthy();
+    expect(firstSignal.aborted).toBe(true);
+    finishFirst(Response.json({ id: indicator.uid, instance: 'source-a', description: 'Source A description.' }));
+    await fireEvent.mouseLeave(screen.getByRole('button', { name: 'Flood B' }));
+    expect(screen.getByText('Source B description.')).toBeTruthy();
+    expect(screen.queryByText('Source A description.')).toBeNull();
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+  });
+
+  test('retries a failed preview without applying the indicator', async () => {
+    globalThis.fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: 'Unavailable' }, { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ id: indicator.uid, instance: indicator.instance, description: 'Recovered description.' }));
+    render(IndicatorSelection, {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [indicator], failedInstances: [] } },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.click(screen.getByRole('radio', { name: 'Flood depth' }));
+    await fireEvent.click(await screen.findByRole('button', { name: 'Retry details' }));
+
+    expect(await screen.findByText('Recovered description.')).toBeTruthy();
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+  });
+
+  test('cancels the preview when the selector closes', async () => {
+    let signal;
+    globalThis.fetch = vi.fn((_input, options) => {
+      signal = options.signal;
+      return new Promise(() => {});
+    });
+    render(IndicatorSelection, {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [indicator], failedInstances: [] } },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood depth' }));
+    await waitFor(() => expect(signal).toBeDefined());
+    await fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
+
+    await waitFor(() => expect(signal.aborted).toBe(true));
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+  });
+
   test('keeps a recovered selection through another geography source failure', async () => {
     const heat = { id: 'Heat', label: 'Heat', instance: 'source-b', unit: 'days' };
     globalThis.fetch = vi.fn(async (input) => {
@@ -220,7 +304,7 @@ describe('IndicatorSelection', () => {
     await fireEvent.click(screen.getByRole('radio', { name: 'Flood depth' }));
 
     expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
     await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
     await waitFor(() => {
