@@ -410,6 +410,26 @@ describe('catalog consumer adapters', () => {
     expect(advancedFilterControlView({ request }).status).toBe(expected);
   });
 
+  test.each([
+    { status: 'loading' },
+    { status: 'failure', error: 'Offline' },
+    { status: 'success', data: { context: { region: 'France', filters: { Sector: ['Biodiversity'] } } } },
+    { status: 'success', data: { context: { region: 'Germany', filters: { Sector: ['Health'] } } } },
+  ])('does not use filter counts from a pending, failed, or different selection: %s', (filteredRequest) => {
+    const project = { key: 'Project', options: [{ value: 'SPARCCLE', count: 4 }] };
+    const scoped = {
+      ...filteredRequest,
+      data: { ...filteredRequest.data, filters: [{ ...project, options: [{ value: 'SPARCCLE', count: 0 }] }] },
+    };
+    const view = advancedFilterControlView({
+      request: { status: 'success', data: { context: { region: 'Germany' }, filters: [project] } },
+      filteredRequest: scoped,
+      region: 'Germany',
+      filters: { Sector: ['Biodiversity'] },
+    });
+    expect(view.items[0].options).toEqual([{ value: 'SPARCCLE', count: 4 }]);
+  });
+
   test('uses the full selected indicator pair in the scenario detail load key', () => {
     expect(scenarioDetailLoadKey({ scenarioId: 'Low', indicator: selectedIndicator })).toBe('primary\u0000Heat\u0000Low');
     expect(scenarioDetailLoadKey({ scenarioId: 'Low', indicator: { id: 'Heat', instance: 'secondary' } })).toBe('secondary\u0000Heat\u0000Low');

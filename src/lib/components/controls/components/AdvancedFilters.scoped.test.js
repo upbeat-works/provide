@@ -23,7 +23,7 @@ test('keeps geography choices available across facet changes and refreshes them 
   vi.stubGlobal('fetch', async (input) => {
     const url = new URL(String(input), 'http://localhost');
     if (url.pathname === '/api/indicators') {
-      return Response.json({ indicators: [], failedInstances: [], filters: [{ ...sector, options: [health, { ...water, count: 0 }] }] });
+      return Response.json({ indicators: [], failedInstances: [], filters: [{ ...sector, options: [health, water] }] });
     }
     if (url.pathname !== '/api/indicators/filters') throw new Error(`Unexpected request: ${url}`);
     requests.push(url.search);

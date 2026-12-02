@@ -68,7 +68,10 @@ describe('GET /api/indicator-details/:id', () => {
     const res = await api.request(`/api/indicator-details/Mean%20Temperature?instance=${testInstance.slug}`, {}, env);
 
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ id: 'Mean Temperature', legacyUid });
+    expect(await res.json()).toMatchObject({
+      id: 'Mean Temperature', legacyUid, project: testInstance.project,
+      dataSources: [], spatialResolutions: [], temporalResolutions: [],
+    });
   });
 
   test('returns the exact source-bound technical detail contract', async () => {
@@ -146,6 +149,14 @@ describe('GET /api/indicator-details/:id', () => {
               [11, 'References', 'Schwaab et al.'],
               [12, 'Model Information', 'MESMER (Beusch et al., 2020)'],
               [12, 'References', '-'],
+              [11, 'Data Source', ' CMIP6 '],
+              [12, 'Data Source', 'CMIP6'],
+              [11, 'Spatial Resolution', '0.5°'],
+              [12, 'Spatial Resolution', '1°'],
+              [11, 'Temporal Resolution', 'Annual'],
+              [12, 'Temporal Resolution', '-'],
+              [12, 'Temporal Resolution', null],
+              [12, 'Spatial Resolution', '  '],
             ]
           )
         );
@@ -160,6 +171,10 @@ describe('GET /api/indicator-details/:id', () => {
       id: 'Mean Temperature',
       legacyUid: null,
       instance: testInstance.slug,
+      project: testInstance.project,
+      dataSources: ['CMIP6'],
+      spatialResolutions: ['0.5°', '1°'],
+      temporalResolutions: ['Annual'],
       unit: '°C',
       parameters: [
         {
@@ -205,7 +220,7 @@ describe('GET /api/indicator-details/:id', () => {
       iamc: { variable: { name__in: variables.map(({ name }) => name) } },
     });
     expect(metaFilter).toEqual({
-      key__in: ['Model Information', 'References'],
+      key__in: ['Model Information', 'References', 'Data Source', 'Spatial Resolution', 'Temporal Resolution'],
       run: { id__in: [11, 12] },
     });
     expect(json).not.toHaveProperty('uid');

@@ -242,6 +242,10 @@ describe('GET /app/indicator-details/:id', () => {
         return HttpResponse.json({
           id: 'Heat / wet days?',
           instance: 'provide internal/blue',
+          project: 'PROVIDE',
+          dataSources: ['CMIP6'],
+          spatialResolutions: ['0.5°'],
+          temporalResolutions: ['Annual'],
           unit: 'days',
           parameters: [
             {
@@ -276,6 +280,10 @@ describe('GET /app/indicator-details/:id', () => {
     await expect(response.json()).resolves.toEqual({
       id: 'Heat / wet days?',
       instance: 'provide internal/blue',
+      project: 'PROVIDE',
+      dataSources: ['CMIP6'],
+      spatialResolutions: ['0.5°'],
+      temporalResolutions: ['Annual'],
       unit: 'days',
       parameters: [
         {

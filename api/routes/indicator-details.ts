@@ -6,7 +6,7 @@ import { groupIndicatorVariableNames } from '../catalog/availability';
 import { indicatorsFromVariables } from '../conventions';
 import { indicatorDescriptions } from '../descriptions';
 import { schema } from '../db';
-import { CITATION_KEYS, citationsByIndicator, indicatorIdentity, type RunIndicators, type RunKey } from '../facets';
+import { CITATION_KEYS, FACET_KEYS, citationsByIndicator, indicatorIdentity, type RunIndicators, type RunKey } from '../facets';
 import { createPlatform } from '../platform';
 import type { Db, Env, Ixmp4Instance } from '../types';
 
@@ -22,6 +22,8 @@ const parameterDefinitions = [
   { id: 'reference', label: 'Reference', values: 'periods' },
   { id: 'spatial', label: 'Spatial', values: 'spatials' },
 ] as const;
+
+const runFacetKeys = FACET_KEYS.filter(({ source }) => source === 'run').map(({ key }) => key);
 
 async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4Instance, id: string): Promise<IndicatorDetailsResponse | null> {
   const variables = await platform.iamc.variables.list({ name_ilike: `${id}|*` });
@@ -46,6 +48,7 @@ async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4I
   const runIds = runs.map(({ id: runId }) => runId);
   const runIndicators: RunIndicators = new Map();
   const citationRows = new Map<RunKey, { model?: string; source?: string }>();
+  const facetValues = new Map<string, Set<string>>(runFacetKeys.map((key) => [key, new Set<string>()]));
   const identity = indicatorIdentity(id, instance.slug);
   for (const runId of runIds) {
     runIndicators.set(`${instance.slug}#${runId}`, [identity]);
@@ -54,7 +57,7 @@ async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4I
   if (runIds.length > 0) {
     const meta = await platform.meta.tabulate({
       joinRunIndex: false,
-      key_in: [CITATION_KEYS.model, CITATION_KEYS.source],
+      key_in: [CITATION_KEYS.model, CITATION_KEYS.source, ...runFacetKeys],
       run: { id_in: runIds },
     });
     const metaRunIds = meta.columnValues('run__id') as number[];
@@ -62,13 +65,15 @@ async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4I
     const values = meta.columnValues('value') as unknown[];
     keys.forEach((key, index) => {
       const runKey = `${instance.slug}#${metaRunIds[index]}`;
-      const value = String(values[index]);
+      const value = String(values[index] ?? '');
       if (key === CITATION_KEYS.model) {
         citationRows.set(runKey, { ...citationRows.get(runKey), model: value });
       }
       if (key === CITATION_KEYS.source) {
         citationRows.set(runKey, { ...citationRows.get(runKey), source: value });
       }
+      const tag = value.trim();
+      if (tag && tag !== '-') facetValues.get(key)?.add(tag);
     });
   }
 
@@ -86,6 +91,10 @@ async function loadIndicatorDetails(platform: Platform, db: Db, instance: Ixmp4I
     id,
     legacyUid: mappings[0]?.legacyUid ?? null,
     instance: instance.slug,
+    project: instance.project,
+    dataSources: [...facetValues.get('Data Source')!],
+    spatialResolutions: [...facetValues.get('Spatial Resolution')!],
+    temporalResolutions: [...facetValues.get('Temporal Resolution')!],
     unit: units[0].name,
     parameters: parameterDefinitions.map(({ id: parameterId, label, values }) => ({
       id: parameterId,

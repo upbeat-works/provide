@@ -151,7 +151,7 @@ export function createRequestResources({ fetch, persistence, maxInactive = Infin
   }
   const persistenceOptions = persistence && {
     queryClient: client,
-    buster: 'public-json-v1',
+    buster: 'public-json-v2',
     persister: {
       ...persistence,
       persistClient: (snapshot) => persistence.persistClient(limitSnapshot(snapshot, MAX_AGE_MS)),

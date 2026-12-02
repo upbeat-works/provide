@@ -4,7 +4,7 @@
   import Button from '$lib/components/ui/Button.svelte';
   import ExpandIcon from '$lib/components/icons/Expand.svelte';
   import FilterPill from '$lib/components/ui/FilterPill.svelte';
-  import { CURRENT_GEOGRAPHY_UID, SELECTION_MODE, FACET_FILTERS, FILTER_GROUPS_REQUEST } from '$stores/state.js';
+  import { CURRENT_GEOGRAPHY_UID, SELECTION_MODE, FACET_FILTERS, FILTER_GROUPS_REQUEST, FILTERED_INDICATORS_REQUEST } from '$stores/state.js';
   import { toggleFacetValue, clearFacetGroup, activeFacetGroupCount } from '$stores/facet-selection.js';
   import { advancedFilterControlView } from '$stores/catalog-adapters.js';
   import { catalogFlow } from '$stores/catalog-flow.js';
@@ -31,6 +31,8 @@
   });
   $: view = advancedFilterControlView({
     request: $FILTER_GROUPS_REQUEST,
+    filteredRequest: $FILTERED_INDICATORS_REQUEST,
+    filters: $FACET_FILTERS,
     region,
   });
 

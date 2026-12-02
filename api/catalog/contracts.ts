@@ -42,6 +42,10 @@ export type IndicatorDetailsResponse = {
   id: string;
   legacyUid: string | null;
   instance: string;
+  project?: string;
+  dataSources: string[];
+  spatialResolutions: string[];
+  temporalResolutions: string[];
   unit: string;
   parameters: Array<{
     id: string;

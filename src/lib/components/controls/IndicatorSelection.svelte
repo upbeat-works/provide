@@ -24,6 +24,7 @@
   import Fuse from 'fuse.js';
   import { indicatorTags } from '$lib/catalog/indicator-tags.js';
   import Button from '$lib/components/ui/Button.svelte';
+  import Spinner from '$lib/components/ui/Spinner.svelte';
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { indicatorControlAdapter, indicatorFilterInput, listRequestView } from '$stores/catalog-adapters.js';
   import { createCatalogRequest } from '$stores/request-state.js';
@@ -226,7 +227,7 @@
     </svelte:fragment>
     <svelte:fragment slot="content">
       {#if detailsItem}
-        {@const tags = indicatorTags(detailsItem)}
+        {@const tags = indicatorTags({ ...detailsItem, ...previewDetails })}
         <!-- min-w-0 lets this shrink inside the flex parent; without it the
              widest line sets the panel width and scrolls it sideways. -->
         <div class="p-8 min-w-0 w-full">
@@ -235,7 +236,9 @@
             <p class="text-theme-base text-sm break-words">{@html description}</p>
           {/if}
           {#if $previewState.status === 'loading'}
-            <p class="mt-4 text-sm" role="status">Loading details…</p>
+            <div class="mt-4" role="status" aria-label="Loading details">
+              <Spinner />
+            </div>
           {:else if $previewState.status === 'failure'}
             <Button class="mt-4" variant="secondary" on:click={() => previewRequest.run(detailsItem, { retry: true })}>Retry details</Button>
           {/if}

@@ -8,14 +8,14 @@ import { runtimeCatalog } from '$stores/runtime-catalog.js';
 import { catalogFlow } from '$stores/catalog-flow.js';
 import { CURRENT_INDICATOR, SELECTION_MODE } from '$stores/state.js';
 
-const resourceFixture = vi.hoisted(() => ({ client: undefined }));
+const resourceFixture = vi.hoisted(() => ({ client: undefined, persistence: undefined }));
 vi.mock('$lib/requests/index.js', async (importOriginal) => {
   const core = await importOriginal();
   return {
     ...core,
     requestResources: {
       acquire(...args) {
-        resourceFixture.client ??= core.createRequestResources();
+        resourceFixture.client ??= core.createRequestResources({ persistence: resourceFixture.persistence });
         return resourceFixture.client.acquire(...args);
       },
     },
@@ -32,6 +32,7 @@ const indicator = {
 
 beforeEach(() => {
   resourceFixture.client = undefined;
+  resourceFixture.persistence = undefined;
   HTMLElement.prototype.scrollTo = vi.fn();
   globalThis.IntersectionObserver = class {
     observe() {}
@@ -63,6 +64,70 @@ afterEach(() => {
 });
 
 describe('IndicatorSelection', () => {
+  test('shows available filter values for the preview and removes them when the next indicator has none', async () => {
+    globalThis.fetch = vi.fn(async (input) => {
+      if (String(input).includes('Heat')) return Response.json({ id: 'Heat', instance: indicator.instance, description: 'Heat description.' });
+      return Response.json({
+        id: indicator.uid, instance: indicator.instance, description: 'Flood description.',
+        project: 'PROVIDE', dataSources: ['CMIP6'], spatialResolutions: ['0.5°', '1°'], temporalResolutions: ['Annual'],
+      });
+    });
+    render(IndicatorSelection, {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [
+        { ...indicator, sector: 'water' },
+        { ...indicator, uid: 'Heat', label: 'Heat', sector: 'health' },
+      ], failedInstances: [] } },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood depth' }));
+    await screen.findByText('Flood description.');
+    const tags = screen.getByText('Water', { exact: false });
+    for (const value of ['PROVIDE', 'CMIP6', '0.5°', '1°', 'Annual']) expect(tags.textContent).toContain(value);
+
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Heat' }));
+    await screen.findByText('Heat description.');
+    expect(screen.getByText('Health')).toBeTruthy();
+    for (const value of ['PROVIDE', 'CMIP6', '0.5°', '1°', 'Annual']) expect(screen.queryByText(value, { exact: false })).toBeNull();
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+  });
+
+  test('reuses saved details when reopening the selector and after reloading the page', async () => {
+    let saved;
+    resourceFixture.persistence = {
+      persistClient: vi.fn((value) => { saved = structuredClone(value); }),
+      restoreClient: () => saved,
+      removeClient: () => { saved = undefined; },
+    };
+    globalThis.fetch = vi.fn(async () => Response.json({
+      id: indicator.uid, instance: indicator.instance, description: 'Saved flood description.',
+      project: 'PROVIDE', dataSources: ['CMIP6'], spatialResolutions: ['0.5°'], temporalResolutions: ['Annual'],
+    }));
+    const props = {
+      indicatorIndexRequest: { status: 'success', data: { indicators: [indicator], failedInstances: [] } },
+    };
+    render(IndicatorSelection, props);
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood depth' }));
+    expect(await screen.findByText('Saved flood description.')).toBeTruthy();
+    await waitFor(() => expect(resourceFixture.persistence.persistClient).toHaveBeenCalled());
+
+    await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    expect(await screen.findByText('Saved flood description.')).toBeTruthy();
+    for (const value of ['PROVIDE', 'CMIP6', '0.5°', 'Annual']) expect(screen.getByText(value, { exact: false })).toBeTruthy();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    resourceFixture.client = undefined;
+    render(IndicatorSelection, props);
+    await fireEvent.click(screen.getByRole('button', { name: 'Select an indicator' }));
+    await fireEvent.mouseOver(screen.getByRole('button', { name: 'Flood depth' }));
+    expect(await screen.findByText('Saved flood description.')).toBeTruthy();
+    for (const value of ['PROVIDE', 'CMIP6', '0.5°', 'Annual']) expect(screen.getByText(value, { exact: false })).toBeTruthy();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(get(runtimeCatalog.selection).indicator).toBeUndefined();
+  });
+
   test.each(['hover', 'focus', 'choose'])('loads a description on %s without applying the indicator', async (action) => {
     globalThis.fetch = vi.fn(async () => Response.json({
       id: indicator.uid, instance: indicator.instance, parameters: [], description: 'Published flood description.',
@@ -282,8 +347,8 @@ describe('IndicatorSelection', () => {
     await fireEvent.click(screen.getByRole('button', { name: /Health/ }));
     await waitFor(() => expect(screen.getByText('No indicators found.')).toBeTruthy());
 
-    expect(screen.getByRole('button', { name: 'Health 1' }).disabled).toBe(false);
-    await fireEvent.click(screen.getByRole('button', { name: 'Health 1' }));
+    expect(screen.getByRole('button', { name: 'Health', exact: true }).disabled).toBe(false);
+    await fireEvent.click(screen.getByRole('button', { name: 'Health', exact: true }));
     expect(get(runtimeCatalog.indicatorFilters)).toEqual({});
     await waitFor(() => {
       expect(screen.getByRole('radio', { name: 'Heat' })).toBeTruthy();
