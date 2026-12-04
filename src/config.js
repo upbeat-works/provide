@@ -2,7 +2,8 @@ import { PROJECTION_YEARS } from '../shared/years.js';
 
 export { PROJECTION_YEARS };
 
-export const TITLE_SITE = 'CLIMATE RISK DASHBOARD';
+export const LABEL_DASHBOARD = 'Climate Risk Dashboard';
+export const TITLE_SITE = LABEL_DASHBOARD.toUpperCase();
 export const TITLE_PROJECT = 'PROVIDE';
 
 export const ANCHOR_DOCS_SCENARIOS = 'scenarios';

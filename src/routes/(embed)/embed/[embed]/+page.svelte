@@ -7,7 +7,7 @@
   import UnavoidableRisk from '$routes/(default)/impacts/components/UnavoidableRisk/UnavoidableRisk.svelte';
   import ChartEmbed from '$routes/(default)/impacts/eu-scoreboard/components/charts/ChartEmbed.svelte';
   import { EMBED_UID } from '$lib/charts/chart-embed.js';
-  import Logo from '$lib/components/site/Logo.svelte';
+  import { LABEL_DASHBOARD } from '$config';
 
   export let data = {};
 
@@ -75,7 +75,7 @@
   {/if}
   {#if !inline}
     <div class="flex justify-between text-sm text-contour-weak border-t border-contour-weak pt-3 pb-4">
-      <Logo size="sm" color="petrol-800" />
+      <span>{LABEL_DASHBOARD}</span>
       {#if url}
         <div>
           Visit <a class="text-theme-base" href={url.url}>{url.host}</a> for more information
