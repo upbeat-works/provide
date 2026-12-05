@@ -10,8 +10,15 @@ import { rescaleToBaseUnit } from '$lib/utils/formatting';
 const CATEGORY = colorTokens.category;
 const CATEGORY_COUNT = Object.keys(CATEGORY.base).length;
 
-// One hue per series, in order — the same rule colorScenarios applies in explore.
-const seriesColor = (index) => CATEGORY.base[index % CATEGORY_COUNT];
+// The wider categorical set the series picker colours countries from. Three
+// hues cover most charts, but a chart with more series than that would wrap
+// round and draw two of its lines in one colour.
+const SERIES = Object.values(colorTokens.series.base);
+
+// One hue per series, in order — the same rule colorScenarios applies in explore,
+// while the series fit in `category`; past that, the whole chart switches to the
+// wider set so no two lines share a hue (until even that runs out).
+const seriesColor = (index, count) => (count <= CATEGORY_COUNT ? CATEGORY.base[index % CATEGORY_COUNT] : SERIES[index % SERIES.length]);
 
 // A stack's segments are cumulative bands of one quantity rather than unrelated
 // series, so they step through the theme's blue ramp light-to-dark instead of
@@ -122,7 +129,7 @@ function lineProps(definition, data, colorFor) {
       // A grouped chart can be told which colour each group holds, so a
       // country keeps its hue while the picker above the chart adds and removes
       // others. Without that the hue is the series' position, as before.
-      color: (group && colorFor?.(group.uid)) ?? seriesColor(seriesIndex),
+      color: (group && colorFor?.(group.uid)) ?? seriesColor(seriesIndex, entries.length),
       values: values.map(({ year, value }) => {
         const point = { year, value };
         const min = lows.get(year);
