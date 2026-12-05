@@ -3,7 +3,7 @@
   import { tick } from 'svelte';
   import GeographyGroup from './GeographyGroup.svelte';
   import { leafDescendantCount } from './geography-tree.js';
-  import Chevron from '$lib/components/icons/Chevron.svelte';
+  import CollapsibleHeading from '../components/CollapsibleHeading.svelte';
   import Fuse from 'fuse.js';
   import { GEOGRAPHY_INDEX } from '$stores/meta.js';
 
@@ -123,21 +123,7 @@
       {#each continentGroups as [continentId, countries]}
         {@const continentLabel = $GEOGRAPHY_INDEX.byId[continentId]?.label ?? continentId}
         {@const leafCount = leafDescendantCount($GEOGRAPHY_INDEX, continentId)}
-        <!-- RadioGroup marks descendants without a role as presentational. -->
-        <button
-          type="button"
-          role="button"
-          class="{headingClass} flex w-full items-center justify-between text-left hover:text-theme-base focus:outline-none focus:text-theme-base"
-          aria-label="{collapsedContinents[continentId] ? 'Expand' : 'Collapse'} {continentLabel}"
-          aria-expanded={!collapsedContinents[continentId]}
-          on:click={() => toggleContinent(continentId)}
-        >
-          <span>{continentLabel}</span>
-          <span class="flex items-center gap-2">
-            <span class="tabular-nums text-text-weaker">{leafCount}</span>
-            <Chevron class="h-4 w-4" isOpen={!collapsedContinents[continentId]} />
-          </span>
-        </button>
+        <CollapsibleHeading label={continentLabel} count={leafCount} open={!collapsedContinents[continentId]} on:toggle={() => toggleContinent(continentId)} />
         {#if !collapsedContinents[continentId]}
           <GeographyGroup group={countries} bind:hoveredItem {currentUid} asCountries={true} />
         {/if}

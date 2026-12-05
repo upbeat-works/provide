@@ -82,6 +82,16 @@ describe('scoreboard requests', () => {
     expect(await response.json()).toMatchObject({
       sector: { uid: 'testing', label: 'Testing' },
       indicator: { name: 'Mean Air Temperature' },
+      sectors: expect.arrayContaining([
+        expect.objectContaining({
+          uid: 'heat-stress',
+          label: 'Heat stress',
+          defaultIndicator: 'High Heat Risk',
+          indicators: [
+            expect.objectContaining({ name: 'High Heat Risk', variable: 'High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile' }),
+          ],
+        }),
+      ]),
       charts: expect.arrayContaining([expect.objectContaining({ chartId: 'mean-air-temperature' })]),
     });
     expect(createPlatform).not.toHaveBeenCalled();
