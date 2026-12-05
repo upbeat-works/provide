@@ -16,7 +16,8 @@
 const { LANDING_PROJECT } = require('./lib/landing-project');
 
 const UID = 'api::landing-project.landing-project';
-const LOCALES = ['en', 'en-EU'];
+const { CMS_LOCALE } = require('../src/lib/english-locale');
+const LOCALES = [CMS_LOCALE];
 
 async function grantPublicRead(strapi, log) {
   const action = `${UID}.find`;

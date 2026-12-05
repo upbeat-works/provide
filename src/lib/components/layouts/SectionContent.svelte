@@ -1,5 +1,6 @@
 <script>
   import HtmlContent from '$lib/components/ui/HtmlContent.svelte';
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
   import { kebabCase } from 'lodash-es';
 
   export let title;
@@ -7,6 +8,7 @@
   export let content = undefined;
   export let slug = undefined;
   export let as = 'h2';
+  export let unavailable = false;
 
   $: id = slug ?? kebabCase(title);
 </script>
@@ -33,6 +35,8 @@
   <p class="text-sm text-text-weaker mb-2">{subtitle}</p>
 {/if}
 
-{#if content}
+{#if unavailable}
+  <ContentUnavailable />
+{:else if content}
   <HtmlContent {content} />
 {/if}

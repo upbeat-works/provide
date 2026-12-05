@@ -1,9 +1,9 @@
 <script>
-  import SectionContent from '$src/lib/components/layouts/SectionContent.svelte';
+  import TextBlock from '$lib/components/layouts/TextBlock.svelte';
   import ContentPageLayout from '$lib/components/layouts/ContentPageLayout.svelte';
   export let data;
 
-  $: sections = data.issues.map((s) => ({ component: SectionContent, props: { ...s, content: s.text }, content: true }));
+  $: sections = data.issues.map((block) => ({ component: TextBlock, props: { block }, content: true }));
 </script>
 
-<ContentPageLayout {sections} title="Issues" />
+<ContentPageLayout unavailable={data.contentUnavailable} {sections} title="Issues" />

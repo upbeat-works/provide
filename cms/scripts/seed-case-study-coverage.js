@@ -15,7 +15,8 @@ const { buildCoverage } = require('./lib/case-study-coverage');
 const { planSlugBackfill } = require('./lib/case-study-slugs');
 
 const UID = 'api::case-study-dynamic.case-study-dynamic';
-const LOCALES = ['en', 'en-EU'];
+const { CMS_LOCALE } = require('../src/lib/english-locale');
+const LOCALES = [CMS_LOCALE];
 const META_URL = process.env.META_URL || 'https://provide-api.iiasa.ac.at/api/meta/';
 const DRY_RUN = Boolean(process.env.DRY_RUN);
 const REMOTE_DB = path.resolve(process.cwd(), process.env.REMOTE_DB || 'dumps/data-remote.db');

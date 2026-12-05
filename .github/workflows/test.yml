@@ -25,7 +25,6 @@ jobs:
       DATABASE_PASSWORD: test-only
       VITE_API_URL: /api
       VITE_CMS_URL: http://cms.example.test
-      VITE_STRAPI_LOCALE: en-EU
       VITE_SCREENSHOT_URL: http://screenshots.example.test
     steps:
       - uses: actions/checkout@v4

@@ -196,8 +196,27 @@ export function ownedScenarioControlView(items) {
   return listRequestView({ request: { status: 'success' }, items });
 }
 
-export function advancedFilterControlView({ request, groups }) {
-  return listRequestView({ request, items: groups });
+export function advancedFilterControlView({ request, filteredRequest, region, filters = {} }) {
+  if (request.status === 'success' && request.data.context?.region !== region) {
+    return listRequestView({ request: { status: 'loading' }, items: [] });
+  }
+  let scopedGroups = [];
+  if (filteredRequest?.status === 'success' && filteredRequest.data.context
+      && indicatorFilterKey(filteredRequest.data.context) === indicatorFilterKey({ region, filters })) {
+    scopedGroups = filteredRequest.data.filters ?? [];
+  }
+  const items = (request.data?.filters ?? []).map((group) => {
+    const scopedGroup = scopedGroups.find(({ key }) => key === group.key);
+    const counts = new Map((scopedGroup?.options ?? []).map(({ value, count }) => [value, count]));
+    return {
+      ...group,
+      options: (group.options ?? []).filter((option) => option.count > 0).map((option) => ({
+        ...option,
+        count: scopedGroup ? counts.get(option.value) ?? 0 : option.count,
+      })),
+    };
+  });
+  return listRequestView({ request, items });
 }
 
 export function scenarioDetailLoadKey({ scenarioId, indicator }) {

@@ -11,14 +11,10 @@ const env = {
   GEOSERVER_USERNAME: 'map-reader',
   GEOSERVER_PASSWORD: 'secret',
 } as Env['Bindings'];
-let availabilitySpy: ReturnType<typeof spyOn<typeof view, 'fetchImpactGeoAvailability'>>;
 let rasterSpy: ReturnType<typeof spyOn<typeof view, 'fetchImpactGeoRaster'>>;
 let downloadSpy: ReturnType<typeof spyOn<typeof view, 'fetchImpactGeoDownload'>>;
 
 beforeEach(() => {
-  availabilitySpy = spyOn(view, 'fetchImpactGeoAvailability').mockResolvedValue({
-    '2020 Climate Policies': [2030, 2050], Low: [],
-  });
   rasterSpy = spyOn(view, 'fetchImpactGeoRaster').mockImplementation(async () =>
     new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/tiff' } }));
   downloadSpy = spyOn(view, 'fetchImpactGeoDownload').mockImplementation(async (_config, _params, format) => {
@@ -28,24 +24,54 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  availabilitySpy.mockRestore();
   rasterSpy.mockRestore();
   downloadSpy.mockRestore();
 });
 
-describe('GET /api/impact-geo/availability', () => {
-  test('loads all scenario years in one adapter call', async () => {
-    const response = await api.request(`/api/impact-geo/availability?${base}&scenarios=2020%20Climate%20Policies&scenarios=Low`, {}, env);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ scenarios: { '2020 Climate Policies': [2030, 2050], Low: [] } });
-    expect(availabilitySpy).toHaveBeenCalledTimes(1);
+describe('GET /api/impact-geo errors', () => {
+  test.each([
+    { code: 'GEOSERVER_TIMEOUT', status: 504, timeoutMs: 30000, upstreamStatus: undefined, message: 'GeoServer did not respond within 30 seconds. Please try again.' },
+    { code: 'GEOSERVER_HTTP_ERROR', status: 502, timeoutMs: undefined, upstreamStatus: 403, message: 'GeoServer WCS request failed with HTTP 403' },
+  ])('explains and logs $code with a request ID', async ({ code, status, timeoutMs, upstreamStatus, message }) => {
+    const log = spyOn(console, 'error').mockImplementation(() => {});
+    rasterSpy.mockRejectedValueOnce(Object.assign(new view.ImpactGeoUpstreamError(message), { code, timeoutMs, upstreamStatus }));
+    try {
+      const response = await api.request(`/api/impact-geo?${gridQuery}&token=private`, {
+        headers: { 'cf-ray': 'test-ray', authorization: 'Basic private' },
+      }, env);
+      const body = await response.json();
+      expect(response.status).toBe(status);
+      expect(body).toMatchObject({ error: message, code });
+      expect(typeof body.requestId).toBe('string');
+      expect(response.headers.get('x-request-id')).toBe(body.requestId);
+      const event = JSON.parse(log.mock.calls[0][0]);
+      expect(event).toMatchObject({
+        event: 'geoserver_request_failed', requestId: body.requestId, cfRay: 'test-ray',
+        code, status, operation: 'GetCoverage', elapsedMs: expect.any(Number),
+        geoserverHost: 'geo.test', workspace: 'climate-risk-dashboard',
+        selection: { indicator: 'Mean Temperature', geography: 'Cameroon', time: 'Annual', scenario: '2020 Climate Policies' },
+      });
+      if (timeoutMs) expect(body.timeoutMs).toBe(timeoutMs);
+      if (upstreamStatus) expect(body.upstreamStatus).toBe(upstreamStatus);
+      expect(JSON.stringify([body, log.mock.calls])).not.toMatch(/secret|map-reader|private/);
+    } finally {
+      log.mockRestore();
+    }
   });
 
-  test('returns no availability for another configured instance', async () => {
-    const response = await api.request(`/api/impact-geo/availability?${base.replace('provide-internal', 'sparccle-internal')}&scenarios=Low`, {}, env);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ scenarios: { Low: [] } });
-    expect(availabilitySpy).not.toHaveBeenCalled();
+  test('does not expose unexpected exception text in its response or logs', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {});
+    rasterSpy.mockRejectedValueOnce(new Error('http://map-reader:secret@geo.test/private'));
+    try {
+      const response = await api.request(`/api/impact-geo?${gridQuery}`, {}, env);
+      const body = await response.json();
+      expect(response.status).toBe(502);
+      expect(body).toMatchObject({ code: 'GEOSERVER_UPSTREAM_ERROR' });
+      expect(typeof body.requestId).toBe('string');
+      expect(JSON.stringify([body, log.mock.calls])).not.toMatch(/secret|map-reader|private/);
+    } finally {
+      log.mockRestore();
+    }
   });
 });
 
@@ -60,7 +86,7 @@ describe('GET /api/impact-geo', () => {
       workspace: 'climate-risk-dashboard',
       username: 'map-reader',
       password: 'secret',
-    }, expect.objectContaining({ scenario: '2020 Climate Policies', year: 2030 }));
+    }, expect.objectContaining({ scenario: '2020 Climate Policies', year: 2030 }), expect.any(Function), expect.any(AbortSignal));
   });
 
   test('passes raster chunks through before the upstream download finishes', async () => {
@@ -85,21 +111,23 @@ describe('GET /api/impact-geo', () => {
     const response = await api.request(`/api/impact-geo?${gridQuery}&format=geotiff`, {}, env);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('image/tiff');
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="impact-geo_2020-climate-policies_2030.tif"');
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2, 3]);
-    expect(downloadSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ year: 2030 }), 'geotiff');
+    expect(downloadSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ year: 2030 }), 'geotiff', expect.any(Function), expect.any(AbortSignal));
   });
 
   test('streams a NetCDF attachment from the same selection', async () => {
     const response = await api.request(`/api/impact-geo?${gridQuery}&format=netcdf&resolution=native`, {}, env);
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('application/x-netcdf');
+    expect(response.headers.get('cache-control')).toBe('no-store');
     expect(response.headers.get('content-disposition')).toBe('attachment; filename="impact-geo_2020-climate-policies_2030.nc"');
-    expect(downloadSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ year: 2030 }), 'netcdf');
+    expect(downloadSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ year: 2030 }), 'netcdf', expect.any(Function), expect.any(AbortSignal));
   });
 
   test('validates instance, selection params, format, resolution, frequency, and threshold', async () => {
-    for (const query of [gridQuery.replace('provide-internal', 'unknown'), `${gridQuery}&format=png`, `${gridQuery}&format=`, `${gridQuery}&frequency=1`, `${gridQuery}&resolution=2`, `${gridQuery}&threshold=90th%20Percentile`, `${gridQuery}&indicator_value=35`, base]) {
+    for (const query of [gridQuery.replace('provide-internal', 'unknown'), gridQuery.replace('provide-internal', 'sparccle-internal'), `${gridQuery}&format=png`, `${gridQuery}&format=`, `${gridQuery}&frequency=1`, `${gridQuery}&resolution=2`, `${gridQuery}&threshold=90th%20Percentile`, `${gridQuery}&indicator_value=35`, base]) {
       const response = await api.request(`/api/impact-geo?${query}`, {}, env);
       expect([400, 404]).toContain(response.status);
     }
@@ -119,7 +147,7 @@ describe('GET /api/impact-geo', () => {
   test('allows anonymous GeoServer configuration and rejects partial credentials safely', async () => {
     const anonymous = { ...env, GEOSERVER_WORKSPACE: undefined, GEOSERVER_USERNAME: undefined, GEOSERVER_PASSWORD: undefined };
     expect((await api.request(`/api/impact-geo?${gridQuery}`, {}, anonymous)).status).toBe(200);
-    expect(rasterSpy).toHaveBeenLastCalledWith(expect.objectContaining({ workspace: 'provide', username: undefined, password: undefined }), expect.anything());
+    expect(rasterSpy).toHaveBeenLastCalledWith(expect.objectContaining({ workspace: 'provide', username: undefined, password: undefined }), expect.anything(), expect.any(Function), expect.any(AbortSignal));
 
     const partial = { ...env, GEOSERVER_USERNAME: 'map-reader', GEOSERVER_PASSWORD: undefined };
     const response = await api.request(`/api/impact-geo?${gridQuery}`, {}, partial);

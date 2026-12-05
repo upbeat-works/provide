@@ -1,4 +1,5 @@
-import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
+// @vitest-environment node
+import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { get } from 'svelte/store';
 import { delay, http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
@@ -37,6 +38,147 @@ function memoryStorage(entries = []) {
 }
 
 describe('runtime catalog selection', () => {
+  test('aborts unavailable indicator details as soon as the selection changes', async () => {
+    let signal;
+    const catalog = createCatalog({
+      fetch: (_url, options) => {
+        signal = options?.signal;
+        return new Promise(() => {});
+      },
+    });
+    catalog.selectIndicator(indicator('Heat'));
+    void catalog.loadIndicatorDetails();
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    catalog.selectIndicator(indicator('Flood'));
+    expect(signal?.aborted).toBe(true);
+    expect(get(catalog.indicatorDetails).status).toBe('idle');
+  });
+
+  test('joining a cold index load keeps the initial geography request in flight', async () => {
+    let finishIndex;
+    const index = new Promise((resolve) => { finishIndex = resolve; });
+    const scoped = [];
+    const heat = indicator('Heat');
+    const catalog = createCatalog({
+      fetch: (input, { signal }) => {
+        const url = new URL(input);
+        if (!url.searchParams.has('region')) return index;
+        return new Promise((finish) => scoped.push({ signal, finish }));
+      },
+    });
+    await catalog.selectGeography('Austria');
+    const loadingScope = catalog.loadFilteredIndicators({ region: 'Austria' });
+    await vi.waitFor(() => expect(scoped).toHaveLength(1));
+
+    const loadingIndex = catalog.loadIndicatorIndex();
+    finishIndex(Response.json({ indicators: [heat], failedInstances: [] }));
+    await vi.waitFor(() => expect(get(catalog.indicatorIndex).status).toBe('success'));
+    expect(scoped[0].signal.aborted).toBe(false);
+    expect(scoped).toHaveLength(1);
+
+    scoped[0].finish(Response.json({ indicators: [heat], failedInstances: [] }));
+    await Promise.all([loadingScope, loadingIndex]);
+    expect(get(catalog.filteredIndicators)).toMatchObject({ status: 'success', data: { indicators: [heat] } });
+    expect(scoped).toHaveLength(1);
+  });
+
+  test.each(['active', 'cleared'])('a delayed %s geography request cannot undo a full index refresh or refill its cache', async (scope) => {
+    const oldIndicators = [indicator('Heat'), indicator('Flood')];
+    const freshIndicators = [{ ...indicator('Heat'), unit: 'hours' }];
+    let index = oldIndicators;
+    let regionRequests = 0;
+    let finishOldRequest;
+    const oldResponse = new Promise((resolve) => { finishOldRequest = resolve; });
+    const catalog = createCatalog({
+      fetch: async (input) => {
+        const url = new URL(input);
+        if (url.searchParams.has('region')) {
+          regionRequests += 1;
+          if (regionRequests === 1) return oldResponse;
+          return Response.json({ indicators: freshIndicators, failedInstances: [] });
+        }
+        return Response.json({ indicators: index, failedInstances: [] });
+      },
+    });
+    await catalog.loadIndicatorIndex();
+    catalog.selectGeography('Austria');
+    const pending = catalog.loadFilteredIndicators({ region: 'Austria' });
+    await vi.waitFor(() => expect(regionRequests).toBe(1));
+    if (scope === 'cleared') catalog.clearFilteredIndicators();
+
+    index = freshIndicators;
+    await catalog.loadIndicatorIndex({ refresh: true });
+    finishOldRequest(Response.json({ indicators: oldIndicators, failedInstances: [] }));
+    await pending;
+
+    expect(get(catalog.indicators)).toEqual(freshIndicators);
+    if (scope === 'active') {
+      expect(get(catalog.filteredIndicators)).toMatchObject({ status: 'success', data: { indicators: freshIndicators } });
+    } else {
+      expect(get(catalog.filteredIndicators).status).toBe('idle');
+      expect(regionRequests).toBe(1);
+    }
+
+    await catalog.loadFilteredIndicators({ region: 'Austria' });
+    await catalog.loadFilteredIndicators({ region: 'Austria' });
+
+    expect(get(catalog.indicators)).toEqual(freshIndicators);
+    expect(get(catalog.filteredIndicators)).toMatchObject({ status: 'success', data: { indicators: freshIndicators } });
+    expect(regionRequests).toBe(2);
+  });
+
+  test('a full index refresh replaces successful sources and keeps known entries for failed sources', async () => {
+    const provideHeat = indicator('Heat');
+    const sparccleHeat = { ...indicator('Heat', 'sparccle-internal'), unit: 'hours' };
+    let response = { indicators: [provideHeat, sparccleHeat], failedInstances: [] };
+    server.use(http.get(`${API_URL}/indicators`, () => HttpResponse.json(response)));
+    const catalog = createCatalog();
+    await catalog.loadFilteredIndicators({ region: 'Austria' });
+
+    const updatedHeat = { ...provideHeat, unit: '°C' };
+    response = {
+      indicators: [updatedHeat],
+      failedInstances: [{ instance: 'sparccle-internal', code: 'unavailable' }],
+    };
+    await catalog.loadIndicatorIndex({ refresh: true });
+
+    expect(get(catalog.indicators)).toHaveLength(2);
+    expect(get(catalog.indicators)).toEqual(expect.arrayContaining([updatedHeat, sparccleHeat]));
+
+    response = { indicators: [updatedHeat], failedInstances: [] };
+    await catalog.loadIndicatorIndex({ refresh: true });
+
+    expect(get(catalog.indicators)).toEqual([updatedHeat]);
+  });
+
+  test('reconciles an active filtered list when the catalog refreshes in the background', async () => {
+    const events = new EventTarget();
+    vi.stubGlobal('window', events);
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const heat = indicator('Heat');
+    const flood = indicator('Flood');
+    let indicators = [heat];
+    const catalog = createCatalog({
+      fetch: async () => Response.json({ indicators, failedInstances: [] }),
+    });
+    try {
+      await catalog.loadIndicatorIndex();
+      catalog.selectGeography('Austria');
+      await catalog.loadFilteredIndicators({ region: 'Austria' });
+      indicators = [flood];
+      now += 3600_001;
+      events.dispatchEvent(new Event('focus'));
+      expect(get(catalog.filteredIndicators)).toMatchObject({ status: 'success', data: { indicators: [heat] } });
+      await vi.waitFor(() => expect(get(catalog.filteredIndicators)).toMatchObject({ status: 'success', data: { indicators: [flood] } }));
+      expect(get(catalog.indicators)).toEqual([flood]);
+    } finally {
+      catalog.releaseRequests();
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('loads the two geography index resources into one focused state', async () => {
     server.use(
       http.get(`${API_URL}/geographies`, () => HttpResponse.json([{ id: 'DEU', label: 'Germany', geographyType: 'admin0' }])),
@@ -102,8 +244,8 @@ describe('runtime catalog selection', () => {
 
   test('loads first-use filter groups without applying active filters', async () => {
     server.use(
-      http.get(`${API_URL}/indicators`, ({ request }) => {
-        if (new URL(request.url).search !== '?Sector=') return HttpResponse.json({ error: 'Missing blank facet query' }, { status: 400 });
+      http.get(`${API_URL}/indicators/filters`, ({ request }) => {
+        if (new URL(request.url).search) return HttpResponse.json({ error: 'Unexpected filter query' }, { status: 400 });
         return HttpResponse.json({
           indicators: [indicator('Heat')],
           failedInstances: [],
@@ -136,6 +278,41 @@ describe('runtime catalog selection', () => {
         ],
       },
     });
+  });
+
+  test('loads and caches filter choices per geography without applying selected facets', async () => {
+    const requests = [];
+    const catalog = createCatalog({ fetch: async (input) => {
+      const url = new URL(input);
+      requests.push(url.search);
+      const region = url.searchParams.get('region');
+      return Response.json({ filters: [{ key: 'Sector', options: [{ value: region ?? 'Global', count: 1 }] }], failedInstances: [] });
+    } });
+    catalog.indicatorFilters.set({ Sector: ['Health'] });
+
+    await catalog.loadFilterGroups({ region: 'Germany' });
+    expect(get(catalog.filterGroups).data.filters[0].options[0].value).toBe('Germany');
+    await catalog.loadFilterGroups({ region: 'France' });
+    expect(get(catalog.filterGroups).data.filters[0].options[0].value).toBe('France');
+    await catalog.loadFilterGroups({ region: 'Germany' });
+    expect(get(catalog.filterGroups).data.filters[0].options[0].value).toBe('Germany');
+    await catalog.loadFilterGroups();
+    expect(get(catalog.filterGroups).data.filters[0].options[0].value).toBe('Global');
+    expect(requests).toEqual(['?region=Germany', '?region=France', '']);
+  });
+
+  test('a delayed filter response cannot replace choices for the current geography', async () => {
+    const oldResponse = Promise.withResolvers();
+    const catalog = createCatalog({ fetch: async (input) => {
+      if (new URL(input).searchParams.get('region') === 'Germany') return oldResponse.promise;
+      return Response.json({ filters: [{ key: 'Sector', options: [{ value: 'Maritime Climate', count: 4 }] }], failedInstances: [] });
+    } });
+    const first = catalog.loadFilterGroups({ region: 'Germany' });
+    await catalog.loadFilterGroups({ region: 'France' });
+    expect(get(catalog.filterGroups)).toMatchObject({ status: 'success', data: { filters: [{ options: [{ value: 'Maritime Climate' }] }] } });
+    oldResponse.resolve(Response.json({ filters: [], failedInstances: [] }));
+    await first;
+    expect(get(catalog.filterGroups).data.filters[0].options[0].value).toBe('Maritime Climate');
   });
 
   test('loads the full indicator index without accepting filter input', async () => {
@@ -395,7 +572,7 @@ describe('runtime catalog selection', () => {
       { id: 'admin0', label: 'Countries', isSelectable: true, order: 1 },
     ];
 
-    await catalog.loadGeographyIndex();
+    await catalog.loadGeographyIndex({ refresh: true });
 
     expect(get(catalog.selection).geography).toBe('ZWE');
   });
@@ -480,6 +657,113 @@ describe('runtime catalog selection', () => {
       scenarios: ['Low Demand'],
     });
   });
+
+  test.each(['index', 'scoped index', 'geography index', 'geography availability', 'indicator details', 'scenario availability'])(
+    'preserves linked selections while a stale %s refreshes',
+    async (resource) => {
+      const link = {
+        indicator: 'Flood',
+        instance: 'provide-internal',
+        geography: 'DEU',
+        parameters: { time: 'Seasonal' },
+        scenarios: ['Low Demand'],
+      };
+      const fresh = {
+        index: { indicators: [indicator('Heat'), indicator('Flood')], failedInstances: [] },
+        'scoped index': { indicators: [indicator('Heat'), indicator('Flood')], failedInstances: [] },
+        'geography index': [
+          { id: 'ESP', label: 'Spain', geographyType: 'admin0' },
+          { id: 'DEU', label: 'Germany', geographyType: 'admin0' },
+        ],
+        'geography availability': { geographyIds: ['ESP', 'DEU'] },
+        'indicator details': {
+          ...indicator('Flood'),
+          parameters: [{ id: 'time', options: [{ id: 'Annual' }, { id: 'Seasonal' }] }],
+        },
+        'scenario availability': { scenarios: [{ id: 'Low Demand' }] },
+      };
+      const stale = {
+        index: { indicators: [indicator('Heat')], failedInstances: [] },
+        'scoped index': { indicators: [indicator('Heat')], failedInstances: [] },
+        'geography index': fresh['geography index'].slice(0, 1),
+        'geography availability': { geographyIds: ['ESP'] },
+        'indicator details': {
+          ...indicator('Flood'),
+          parameters: [{ id: 'time', options: [{ id: 'Annual' }] }],
+        },
+        'scenario availability': { scenarios: [{ id: 'Other' }] },
+      };
+      let finish;
+      const refresh = new Promise((resolve) => { finish = resolve; });
+      let serveRefresh = false;
+      const catalog = createCatalog({
+        fetch: async (input) => {
+          if (new URL(input).pathname.endsWith('/geographies/types')) {
+            if (serveRefresh) await refresh;
+            return Response.json([{ id: 'admin0', label: 'Countries', isSelectable: true }]);
+          }
+          if (serveRefresh) {
+            await refresh;
+            return Response.json(fresh[resource]);
+          }
+          return Response.json(stale[resource]);
+        },
+      });
+      const load = {
+        index: catalog.loadIndicatorIndex,
+        'scoped index': () => catalog.loadFilteredIndicators({ region: 'DEU' }),
+        'geography index': catalog.loadGeographyIndex,
+        'geography availability': catalog.loadGeographyAvailability,
+        'indicator details': catalog.loadIndicatorDetails,
+        'scenario availability': catalog.loadPercentileAvailability,
+      }[resource];
+      const view = {
+        index: catalog.indicatorIndex,
+        'scoped index': catalog.filteredIndicators,
+        'geography index': catalog.geographyIndex,
+        'geography availability': catalog.geographyAvailability,
+        'indicator details': catalog.indicatorDetails,
+        'scenario availability': catalog.percentileAvailability,
+      }[resource];
+      const now = vi.spyOn(Date, 'now');
+      const stamp = now();
+      now.mockReturnValue(stamp);
+      try {
+        catalog.setPendingSelection(link);
+        await load();
+        serveRefresh = true;
+        now.mockReturnValue(stamp + 60 * 60 * 1000);
+        catalog.setPendingSelection(link);
+        await load();
+
+        expect(get(view).status).toBe('success');
+        const expectedSelection = {
+          indicator: { id: 'Flood', instance: 'provide-internal' },
+          geography: 'DEU',
+          parameters: { time: 'Seasonal' },
+          scenarios: ['Low Demand'],
+        };
+        expect(get(catalog.selection)).toEqual(expectedSelection);
+        expect(get(catalog.pendingSelection)).toEqual(link);
+
+        finish();
+        const freshData = resource === 'geography index' ? { geographies: fresh[resource] } : fresh[resource];
+        await vi.waitFor(() => expect(get(view).data).toMatchObject(freshData));
+        expect(get(catalog.selection)).toEqual(expectedSelection);
+        const confirmedField = {
+          index: 'indicator',
+          'geography availability': 'geography',
+          'indicator details': 'parameters',
+          'scenario availability': 'scenarios',
+        }[resource];
+        if (confirmedField) expect(get(catalog.pendingSelection)[confirmedField]).toBeUndefined();
+      } finally {
+        finish();
+        catalog.releaseRequests();
+        now.mockRestore();
+      }
+    },
+  );
 
   test('does not let slow URL validation replace a newer user choice', async () => {
     server.use(
@@ -997,6 +1281,83 @@ describe('runtime catalog selection', () => {
 
     expect(get(catalog.indicatorDetails)).toMatchObject({ status: 'success', data: { id: 'Heat' } });
     expect(get(catalog.selection).indicator).toEqual({ id: 'Heat', instance: 'provide-internal' });
+  });
+
+  test('reuses scenario details when returning to a hover or changing indicators in the same instance', async () => {
+    const requests = [];
+    server.use(http.get(`${APP_URL}/scenario-details/:id`, ({ params, request }) => {
+      const instance = new URL(request.url).searchParams.get('instance');
+      requests.push([instance, params.id]);
+      return HttpResponse.json({ id: params.id, instance, description: `${instance}: ${params.id}` });
+    }));
+    const catalog = createCatalog();
+    catalog.selectIndicator(indicator('Heat'));
+
+    await catalog.loadScenarioDetails('Low Demand');
+    await catalog.loadScenarioDetails('High Renewables');
+    catalog.selectIndicator(indicator('Flood'));
+    const revisitStates = [];
+    const unsubscribe = catalog.scenarioDetails.subscribe((state) => revisitStates.push(state.status));
+    await catalog.loadScenarioDetails('Low Demand');
+    unsubscribe();
+
+    expect(revisitStates).toEqual(['idle', 'success']);
+    expect(requests).toEqual([
+      ['provide-internal', 'Low Demand'],
+      ['provide-internal', 'High Renewables'],
+    ]);
+    expect(get(catalog.scenarioDetails)).toMatchObject({ status: 'success', data: { description: 'provide-internal: Low Demand' } });
+
+    catalog.selectIndicator(indicator('Heat', 'sparccle-internal'));
+    await catalog.loadScenarioDetails('Low Demand');
+
+    expect(requests).toHaveLength(3);
+    expect(get(catalog.scenarioDetails)).toMatchObject({ status: 'success', data: { description: 'sparccle-internal: Low Demand' } });
+  });
+
+  test('shares the same pending hover and cancels it when another scenario is selected', async () => {
+    const requests = [];
+    const catalog = createCatalog({
+      fetch: (input, { signal }) => {
+        const id = decodeURIComponent(new URL(input).pathname.split('/').at(-1));
+        return new Promise((resolve) => requests.push({ id, signal, resolve }));
+      },
+    });
+    catalog.selectIndicator(indicator('Heat'));
+    const first = catalog.loadScenarioDetails('Low Demand');
+    const repeated = catalog.loadScenarioDetails('Low Demand');
+    await vi.waitFor(() => expect(requests).toHaveLength(1));
+
+    const second = catalog.loadScenarioDetails('High Renewables');
+    await vi.waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[0].signal.aborted).toBe(true);
+    requests[1].resolve(Response.json({ id: 'High Renewables', instance: 'provide-internal' }));
+    await Promise.all([first, repeated, second]);
+
+    expect(get(catalog.scenarioDetails)).toMatchObject({ status: 'success', data: { id: 'High Renewables' } });
+  });
+
+  test.each(['timeout', 'wrong scenario', 'wrong instance'])('retries scenario details after a %s response', async (failure) => {
+    let attempts = 0;
+    server.use(http.get(`${APP_URL}/scenario-details/:id`, ({ params }) => {
+      attempts += 1;
+      if (attempts === 1) {
+        if (failure === 'timeout') return HttpResponse.json({ error: 'Timed out' }, { status: 504 });
+        if (failure === 'wrong scenario') return HttpResponse.json({ id: 'Other', instance: 'provide-internal' });
+        return HttpResponse.json({ id: params.id, instance: 'sparccle-internal' });
+      }
+      return HttpResponse.json({ id: params.id, instance: 'provide-internal', description: 'Loaded' });
+    }));
+    const catalog = createCatalog();
+    catalog.selectIndicator(indicator('Heat'));
+
+    await catalog.loadScenarioDetails('Low Demand');
+    expect(get(catalog.scenarioDetails).status).toBe('failure');
+    await catalog.loadScenarioDetails('Low Demand');
+    await catalog.loadScenarioDetails('Low Demand');
+
+    expect(attempts).toBe(2);
+    expect(get(catalog.scenarioDetails)).toMatchObject({ status: 'success', data: { description: 'Loaded' } });
   });
 
   test('keeps nullable GMT cells as missing values', async () => {

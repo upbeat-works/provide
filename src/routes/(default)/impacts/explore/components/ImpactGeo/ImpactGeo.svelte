@@ -9,6 +9,7 @@
     IMPACT_GEO_KEY_DIFFERENCE,
     IMPACT_GEO_KEY_SIDE_BY_SIDE,
     DEFAULT_IMPACT_GEO_YEAR,
+    PROJECTION_YEARS,
     GEOGRAPHY_TYPE_CITY,
     COLOR_SCALES,
   } from '$config';
@@ -39,15 +40,15 @@
   export let retryAvailability = undefined;
 
   let isProcessing = false;
+  let isFailed = false;
 
   let IMPACT_GEO_DATA = writable([]);
   let GEO_SHAPE_DATA = writable({});
 
-  $: yearOptions = chartContext.availableYears ?? [];
-  $: defaultYear = yearOptions.includes(DEFAULT_IMPACT_GEO_YEAR) ? DEFAULT_IMPACT_GEO_YEAR : yearOptions[0];
+  const yearOptions = PROJECTION_YEARS;
 
-  $: if (yearOptions.length && !yearOptions.includes(year)) {
-    year = defaultYear;
+  $: if (!yearOptions.includes(year)) {
+    year = DEFAULT_IMPACT_GEO_YEAR;
   }
 
   $: mapView = chartContext.view;
@@ -70,23 +71,31 @@
 
   let cancelGridLoad;
   let loadedRequest;
-  onDestroy(() => cancelGridLoad?.());
+  onDestroy(() => {
+    cancelGridLoad?.();
+    fetchData(GEO_SHAPE_DATA);
+  });
 
   $: loadMap(impactGeoRequests);
 
-  function loadMap(requests) {
+  function loadMap(requests, { retry = false } = {}) {
     const requestKey = JSON.stringify(requests);
-    if (requestKey === loadedRequest) return;
+    if (!retry && requestKey === loadedRequest) return;
     loadedRequest = requestKey;
-    cancelGridLoad?.();
-    if (!browser || !requests) return;
-    cancelGridLoad = startMapGridLoad(requests.data, IMPACT_GEO_DATA.set);
-    fetchData(GEO_SHAPE_DATA, requests.shape);
+    const previous = cancelGridLoad;
+    if (!browser || !requests) {
+      previous?.();
+      cancelGridLoad = undefined;
+      fetchData(GEO_SHAPE_DATA);
+      return;
+    }
+    cancelGridLoad = startMapGridLoad(requests.data, IMPACT_GEO_DATA.set, { retry });
+    previous?.();
+    fetchData(GEO_SHAPE_DATA, requests.shape, { retry });
   }
 
   function retryMapRequest() {
-    loadedRequest = undefined;
-    loadMap(impactGeoRequests);
+    loadMap(impactGeoRequests, { retry: true });
   }
 
   $: process = ({ data, shape }, { scenarios, indicator, urlParams, geography, legacyGeography: geoId }) => {
@@ -225,7 +234,13 @@
 </script>
 
 {#if mapView.status === 'ready'}
+  {#if isFailed}
+    <div class="mb-4">
+      <Controls scenarios={chartContext.scenarios} {yearOptions} displayOptions={IMPACT_GEO_DISPLAY_OPTIONS} {showSatelliteOption} staticMode={chartContext.static} bind:showSatellite bind:displayOption bind:year />
+    </div>
+  {/if}
   <LoadingWrapper
+    bind:isFailed
     retry={retryMapRequest}
     let:asyncProps
     let:props
@@ -273,13 +288,7 @@
 {:else if mapView.status === 'loading'}
   <LoadingPlaceholder />
 {:else if mapView.status === 'failure'}
-  {#if mapView.failedRequest === 'indicatorScope'}
-    <Message headline="Indicators could not be loaded for this selection">
-      <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry indicators</Button>
-    </Message>
-  {:else}
-    <Message headline="Scenario availability could not be loaded">
-      <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry map scenarios</Button>
-    </Message>
-  {/if}
+  <Message headline="Data could not be loaded for this graph">
+    <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry</Button>
+  </Message>
 {/if}

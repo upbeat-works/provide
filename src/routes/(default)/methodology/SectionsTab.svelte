@@ -1,18 +1,16 @@
 <script>
-  import SectionContent from '$src/lib/components/layouts/SectionContent.svelte';
+  import TextBlock from '$lib/components/layouts/TextBlock.svelte';
   import ContentPageLayout from '$lib/components/layouts/ContentPageLayout.svelte';
   import { LABEL_DOCUMENTATION } from '$config';
   import { tabItems } from './tabs.js';
 
   export let data;
 
-  $: sections = data.sections.map(({ slug, title, description }) => ({
-    component: SectionContent,
-    props: { slug, title, content: description, as: 'h2' },
-  }));
+  $: sections = data.sections.map((block) => ({ component: TextBlock, props: { block }, content: true }));
 </script>
 
 <ContentPageLayout
+  unavailable={data.contentUnavailable}
   {sections}
   {tabItems}
   label={LABEL_DOCUMENTATION}

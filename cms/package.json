@@ -11,7 +11,7 @@
     "start": "strapi start",
     "build": "strapi build",
     "strapi": "strapi",
-    "test": "node --test scripts/lib/*.test.js src/api/landing-analysis-card/lib/seed.test.js tests/landing-analysis.integration.test.js && bun test tests/database.test.js tests/middlewares.test.js tests/plugins.test.js"
+    "test": "node --test scripts/lib/*.test.js src/api/landing-analysis-card/lib/seed.test.js tests/*.integration.test.js && bun test tests/database.test.js tests/middlewares.test.js tests/plugins.test.js"
   },
   "dependencies": {
     "@strapi/plugin-users-permissions": "5.60.0",

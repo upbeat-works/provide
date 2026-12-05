@@ -13,6 +13,7 @@ export interface GeoServerConfig {
   workspace: string;
   username?: string;
   password?: string;
+  timeoutMs?: number;
 }
 
 export interface ImpactGeoParams extends ImpactGeoSelection {
@@ -23,10 +24,21 @@ export interface ImpactGeoParams extends ImpactGeoSelection {
 export type ImpactGeoDownloadFormat = 'netcdf' | 'geotiff';
 
 export class ImpactGeoCoverageNotFoundError extends Error {}
-export class ImpactGeoUpstreamError extends Error {}
+export class ImpactGeoUpstreamError extends Error {
+  readonly code: string;
+  readonly upstreamStatus?: number;
+  readonly timeoutMs?: number;
+
+  constructor(message: string, details: { code?: string; upstreamStatus?: number; timeoutMs?: number } = {}) {
+    super(message);
+    this.code = details.code ?? 'GEOSERVER_UPSTREAM_ERROR';
+    this.upstreamStatus = details.upstreamStatus;
+    this.timeoutMs = details.timeoutMs;
+  }
+}
 export class ImpactGeoConfigurationError extends Error {}
 
-const WCS_TIMEOUT_MS = 15_000;
+const WCS_TIMEOUT_MS = 30_000;
 
 export function coverageIdSegment(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -41,29 +53,6 @@ function coverageFamily(selection: ImpactGeoSelection, scenario: string): string
 
 export function coverageId(params: ImpactGeoParams): string {
   return `${coverageFamily(params, params.scenario)}_${params.year}`;
-}
-
-function advertisedCoverageIds(xml: string): string[] {
-  const ids: string[] = [];
-  const elements = xml.matchAll(/<(?:[\w.-]+:)?(?:name|CoverageId)>([^<]+)<\/(?:[\w.-]+:)?(?:name|CoverageId)>/gi);
-  for (const element of elements) ids.push(element[1].trim());
-  return ids;
-}
-
-export function availableYearsByScenario(xml: string, selection: ImpactGeoSelection, scenarios: string[], workspace: string): Record<string, number[]> {
-  const published = advertisedCoverageIds(xml);
-  const escapedWorkspace = workspace.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  return Object.fromEntries(scenarios.map((scenario) => {
-    const family = coverageFamily(selection, scenario);
-    const escaped = family.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`^${escapedWorkspace}(?::|__)${escaped}_(\\d{4})$`);
-    const years = new Set<number>();
-    for (const id of published) {
-      const year = id.match(pattern)?.[1];
-      if (year) years.add(Number(year));
-    }
-    return [scenario, [...years].sort((a, b) => a - b)];
-  }));
 }
 
 function wcsUrl(config: GeoServerConfig): URL {
@@ -81,14 +70,7 @@ export function buildGetCoverageUrl(config: GeoServerConfig, id: string, format:
   return url;
 }
 
-function buildCapabilitiesUrl(config: GeoServerConfig): URL {
-  const url = wcsUrl(config);
-  // GeoServer 2.28 WCS 2 capabilities can omit valid NetCDF layers; WCS 1 lists them all.
-  url.search = new URLSearchParams({ service: 'WCS', version: '1.0.0', request: 'GetCapabilities' }).toString();
-  return url;
-}
-
-async function boundedFetch(url: URL, config: GeoServerConfig, fetcher: typeof fetch): Promise<Response> {
+async function boundedRequest<T>(url: URL, config: GeoServerConfig, fetcher: typeof fetch, callerSignal: AbortSignal | undefined, consume: (response: Response) => Promise<T>): Promise<T> {
   if (Boolean(config.username) !== Boolean(config.password)) {
     throw new ImpactGeoConfigurationError('GeoServer username and password must be configured together');
   }
@@ -96,26 +78,43 @@ async function boundedFetch(url: URL, config: GeoServerConfig, fetcher: typeof f
   if (config.username !== undefined && config.password !== undefined) {
     headers.set('authorization', `Basic ${Buffer.from(`${config.username}:${config.password}`).toString('base64')}`);
   }
+  const timeoutMs = config.timeoutMs ?? WCS_TIMEOUT_MS;
+  const controller = new AbortController();
+  const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
+  signal.throwIfAborted();
+  let timer: ReturnType<typeof setTimeout>;
+  let onAbort: () => void;
+  let response: Response | undefined;
+  const cancellation = new Promise<never>((_resolve, reject) => {
+    onAbort = () => reject(signal.reason);
+    signal.addEventListener('abort', onAbort, { once: true });
+    timer = setTimeout(() => {
+      const error = new ImpactGeoUpstreamError(`GeoServer did not respond within ${timeoutMs / 1000} seconds. Please try again.`, {
+        code: 'GEOSERVER_TIMEOUT', timeoutMs,
+      });
+      controller.abort(error);
+    }, timeoutMs);
+  });
   try {
-    return await fetcher(url, { headers, signal: AbortSignal.timeout(WCS_TIMEOUT_MS) });
-  } catch {
-    throw new ImpactGeoUpstreamError('GeoServer WCS request failed');
+    const request = (async () => {
+      response = await fetcher(url, { headers, signal });
+      if (signal.aborted) {
+        void response.body?.cancel().catch(() => {});
+        throw signal.reason;
+      }
+      return consume(response);
+    })();
+    return await Promise.race([request, cancellation]);
+  } catch (error) {
+    void response?.body?.cancel().catch(() => {});
+    callerSignal?.throwIfAborted();
+    if (error instanceof ImpactGeoUpstreamError || error instanceof ImpactGeoCoverageNotFoundError) throw error;
+    const message = response ? 'Could not read the GeoServer response.' : 'Could not connect to GeoServer.';
+    throw new ImpactGeoUpstreamError(message, { code: 'GEOSERVER_NETWORK_ERROR', upstreamStatus: response?.status });
+  } finally {
+    clearTimeout(timer!);
+    signal.removeEventListener('abort', onAbort!);
   }
-}
-
-export async function fetchImpactGeoAvailability(
-  config: GeoServerConfig, selection: ImpactGeoSelection, scenarios: string[], fetcher: typeof fetch = fetch,
-): Promise<Record<string, number[]>> {
-  const response = await boundedFetch(buildCapabilitiesUrl(config), config, fetcher);
-  if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer capabilities failed with HTTP ${response.status}`);
-  const body = await response.text();
-  if (/<(?:[\w.-]+:)?(?:ExceptionReport|ServiceExceptionReport)\b/i.test(body)) {
-    throw new ImpactGeoUpstreamError('GeoServer returned a WCS exception for capabilities');
-  }
-  if (!/<(?:[\w.-]+:)?WCS_Capabilities\b/i.test(body)) {
-    throw new ImpactGeoUpstreamError('GeoServer returned malformed WCS capabilities');
-  }
-  return availableYearsByScenario(body, selection, scenarios, config.workspace);
 }
 
 function wcsExceptionCode(body: string): string | undefined {
@@ -128,38 +127,43 @@ function isMissingCoverageCode(code?: string): boolean {
 }
 
 export async function fetchImpactGeoRaster(
-  config: GeoServerConfig, params: ImpactGeoParams, fetcher: typeof fetch = fetch,
+  config: GeoServerConfig, params: ImpactGeoParams, fetcher: typeof fetch = fetch, signal?: AbortSignal,
 ): Promise<Response> {
-  return fetchImpactGeoCoverage(config, params, 'geotiff', fetcher);
+  return fetchImpactGeoCoverage(config, params, 'geotiff', fetcher, signal);
 }
 
 async function fetchImpactGeoCoverage(
-  config: GeoServerConfig, params: ImpactGeoParams, format: ImpactGeoDownloadFormat, fetcher: typeof fetch,
+  config: GeoServerConfig, params: ImpactGeoParams, format: ImpactGeoDownloadFormat, fetcher: typeof fetch, signal?: AbortSignal,
 ): Promise<Response> {
   const id = coverageId(params);
-  const response = await boundedFetch(buildGetCoverageUrl(config, id, format), config, fetcher);
-  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-  let isExpectedFormat = contentType.includes('image/tiff') || contentType.includes('application/octet-stream');
-  if (format === 'netcdf') isExpectedFormat = contentType.includes('application/x-netcdf');
-  if (!isExpectedFormat) {
-    const body = await response.text();
-    const exceptionCode = wcsExceptionCode(body);
-    if (isMissingCoverageCode(exceptionCode)) {
-      throw new ImpactGeoCoverageNotFoundError(`GeoServer has no coverage for ${id}`);
+  return boundedRequest(buildGetCoverageUrl(config, id, format), config, fetcher, signal, async (response) => {
+    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+    let isExpectedFormat = contentType.includes('image/tiff') || contentType.includes('application/octet-stream');
+    if (format === 'netcdf') isExpectedFormat = contentType.includes('application/x-netcdf');
+    if (!isExpectedFormat) {
+      const body = await response.text();
+      const exceptionCode = wcsExceptionCode(body);
+      if (isMissingCoverageCode(exceptionCode)) {
+        throw new ImpactGeoCoverageNotFoundError(`GeoServer has no coverage for ${id}`);
+      }
+      if (exceptionCode || /ExceptionReport|ServiceException/i.test(body)) {
+        throw new ImpactGeoUpstreamError('GeoServer returned a WCS exception for the map', { code: 'GEOSERVER_WCS_ERROR' });
+      }
+      if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`, {
+        code: 'GEOSERVER_HTTP_ERROR', upstreamStatus: response.status,
+      });
+      throw new ImpactGeoUpstreamError(`GeoServer returned an invalid ${format} WCS response`, { code: 'GEOSERVER_INVALID_RESPONSE' });
     }
-    if (exceptionCode || /ExceptionReport|ServiceException/i.test(body)) {
-      throw new ImpactGeoUpstreamError(`GeoServer WCS exception${exceptionCode ? `: ${exceptionCode}` : ''}`);
-    }
-    if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`);
-    throw new ImpactGeoUpstreamError(`GeoServer returned an invalid ${format} WCS response`);
-  }
-  if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`);
-  return response;
+    if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`, {
+      code: 'GEOSERVER_HTTP_ERROR', upstreamStatus: response.status,
+    });
+    return response;
+  });
 }
 
 export async function fetchImpactGeoDownload(
   config: GeoServerConfig, params: ImpactGeoParams, format: ImpactGeoDownloadFormat,
-  fetcher: typeof fetch = fetch,
+  fetcher: typeof fetch = fetch, signal?: AbortSignal,
 ): Promise<Response> {
-  return fetchImpactGeoCoverage(config, params, format, fetcher);
+  return fetchImpactGeoCoverage(config, params, format, fetcher, signal);
 }

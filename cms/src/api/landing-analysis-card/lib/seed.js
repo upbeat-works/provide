@@ -1,5 +1,7 @@
 'use strict';
 
+const { CMS_LOCALE } = require('../../../lib/english-locale');
+
 const SEED_STORE = { type: 'core', name: 'landing-analysis-cards', key: 'initial-content' };
 const UID = 'api::landing-analysis-card.landing-analysis-card';
 
@@ -40,7 +42,7 @@ async function grantPublicRead(strapi, log) {
   log(`granted public read for ${UID}`);
 }
 
-async function seedLandingAnalysisCards(strapi, locales = ['en', 'en-EU'], log = () => {}) {
+async function seedLandingAnalysisCards(strapi, locales = [CMS_LOCALE], log = () => {}) {
   const store = strapi.store(SEED_STORE);
   if (await store.get()) return;
 

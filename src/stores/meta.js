@@ -7,14 +7,7 @@ import { derived } from 'svelte/store';
 import { ciKeyBy } from '$lib/utils/case-insensitive.js';
 import { runtimeCatalog } from './runtime-catalog.js';
 
-export const RUNTIME_INDICATORS = derived(
-  runtimeCatalog.indicatorIndex,
-  ($request, set) => {
-    if ($request.status === 'idle') set([]);
-    if ($request.status === 'success') set($request.data.indicators ?? []);
-  },
-  []
-);
+export const RUNTIME_INDICATORS = runtimeCatalog.indicators;
 
 export const RUNTIME_FILTER_GROUPS = derived(
   runtimeCatalog.filterGroups,
@@ -83,19 +76,20 @@ function scenarioGmt(details) {
 }
 
 export const SCENARIOS = derived(
-  [runtimeCatalog.percentileAvailability, runtimeCatalog.scenarioDetails],
+  [runtimeCatalog.percentileAvailability, runtimeCatalog.loadedScenarioDetails],
   ([$availability, $details], set) => {
     if ($availability.status !== 'success') return;
-    const detail = $details.status === 'success' ? $details.data : undefined;
+    const instance = $availability.data.context.indicator.instance;
+    const details = new Map([...$details.values()].filter((detail) => detail.instance === instance).map((detail) => [detail.id, detail]));
     set(
       ($availability.data.scenarios ?? []).map((scenario) => {
-        const currentDetail = detail?.id === scenario.id ? detail : undefined;
+        const currentDetail = details.get(scenario.id);
         return {
           uid: scenario.id,
           label: currentDetail?.label ?? scenario.label,
-          startYear: currentDetail?.yearStart ?? scenario.yearStart,
+          startYear: scenario.yearStart ?? currentDetail?.yearStart,
           yearStep: currentDetail?.yearStep,
-          endYear: currentDetail?.yearEnd ?? scenario.yearEnd,
+          endYear: scenario.yearEnd ?? currentDetail?.yearEnd,
           description: currentDetail?.description,
           characteristics: currentDetail?.characteristics,
           gmt: scenarioGmt(currentDetail),

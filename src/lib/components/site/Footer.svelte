@@ -1,5 +1,5 @@
 <script>
-  import { LABEL_DOCUMENTATION, LABEL_ADAPTATION, LABEL_CONTACT, LABEL_ABOUT, PATH_ABOUT, PATH_CONTACT, PATH_DOCUMENTATION, PATH_EXPLORE, PATH_IMPACT, LABEL_EXPLORE, PATH_ADAPTATION, TITLE_PROJECT, TITLE_SITE } from '$config';
+  import { LABEL_DOCUMENTATION, LABEL_ADAPTATION, LABEL_CONTACT, LABEL_ABOUT, PATH_ABOUT, PATH_CONTACT, PATH_DOCUMENTATION, PATH_EXPLORE, PATH_IMPACT, LABEL_EXPLORE, PATH_ADAPTATION, LABEL_DASHBOARD } from '$config';
   import { version } from '$app/environment';
   export let buildDate;
 </script>
@@ -7,13 +7,8 @@
 <footer class="bg-surface-weaker border-t border-contour-weakest">
   <div class="mx-auto max-w-7xl px-6 py-10 grid grid-cols-1 md:grid-cols-3 gap-12 md:items-start">
 
-    <!-- Left: Logo + Description -->
     <div>
-      <div class="inline-flex gap-3 text-md">
-        <span class="text-theme-stronger font-bold uppercase tracking-widest">{TITLE_PROJECT}</span>
-        <span class="text-theme-stronger" role="presentation" aria-hidden="true">|</span>
-        <span class="text-theme-stronger">{TITLE_SITE}</span>
-      </div>
+      <p class="text-md text-theme-stronger">{LABEL_DASHBOARD}</p>
       <p class="mt-3 text-sm text-theme-stronger max-w-xs">
         The development of the dashboard was led by <a
           href="https://iiasa.ac.at/"

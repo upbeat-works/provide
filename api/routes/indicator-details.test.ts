@@ -1,6 +1,8 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import { http, HttpResponse } from 'msw';
+import { sql } from 'drizzle-orm';
 import type { IndicatorDetailsResponse } from '../catalog/contracts';
+import { buildIndicatorsSeedSql, parseIndicatorsYaml } from '../db/import/import-indicators';
 import { api } from '../index';
 import { createTestEnv, listEnvelope, server, tabulateEnvelope, testInstance } from '../test-helpers';
 
@@ -47,6 +49,29 @@ describe('GET /api/indicator-details/:id', () => {
 
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: 'Indicator not found: Missing' });
+  });
+
+  test.each([
+    ['mapped indicator', '- id: Mean Temperature\n  legacyUid: terclim-mean-temperature', 'terclim-mean-temperature'],
+    ['null mapping', '- id: Mean Temperature', null],
+    ['no table row', '', null],
+  ])('returns the CMS mapping for a %s while keeping the current indicator ID', async (_, seed, legacyUid) => {
+    const env = await createTestEnv();
+    await env.DB.execute(sql.raw(buildIndicatorsSeedSql(parseIndicatorsYaml(`- id: Other\n  legacyUid: unrelated\n${seed}`))));
+    server.use(
+      http.patch(`${testInstance.url}/iamc/variables/`, () => HttpResponse.json(listEnvelope([
+        { id: 7, name: 'Mean Temperature|2011-2020 (Present Day)|Annual|Area|50th Percentile' },
+      ]))),
+      http.patch(`${testInstance.url}/units/`, () => HttpResponse.json(listEnvelope([{ id: 1, name: '°C' }]))),
+    );
+
+    const res = await api.request(`/api/indicator-details/Mean%20Temperature?instance=${testInstance.slug}`, {}, env);
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      id: 'Mean Temperature', legacyUid, project: testInstance.project,
+      dataSources: [], spatialResolutions: [], temporalResolutions: [],
+    });
   });
 
   test('returns the exact source-bound technical detail contract', async () => {
@@ -124,6 +149,14 @@ describe('GET /api/indicator-details/:id', () => {
               [11, 'References', 'Schwaab et al.'],
               [12, 'Model Information', 'MESMER (Beusch et al., 2020)'],
               [12, 'References', '-'],
+              [11, 'Data Source', ' CMIP6 '],
+              [12, 'Data Source', 'CMIP6'],
+              [11, 'Spatial Resolution', '0.5°'],
+              [12, 'Spatial Resolution', '1°'],
+              [11, 'Temporal Resolution', 'Annual'],
+              [12, 'Temporal Resolution', '-'],
+              [12, 'Temporal Resolution', null],
+              [12, 'Spatial Resolution', '  '],
             ]
           )
         );
@@ -136,7 +169,12 @@ describe('GET /api/indicator-details/:id', () => {
     expect(res.status).toBe(200);
     expect(json).toEqual({
       id: 'Mean Temperature',
+      legacyUid: null,
       instance: testInstance.slug,
+      project: testInstance.project,
+      dataSources: ['CMIP6'],
+      spatialResolutions: ['0.5°', '1°'],
+      temporalResolutions: ['Annual'],
       unit: '°C',
       parameters: [
         {
@@ -182,11 +220,10 @@ describe('GET /api/indicator-details/:id', () => {
       iamc: { variable: { name__in: variables.map(({ name }) => name) } },
     });
     expect(metaFilter).toEqual({
-      key__in: ['Model Information', 'References'],
+      key__in: ['Model Information', 'References', 'Data Source', 'Spatial Resolution', 'Temporal Resolution'],
       run: { id__in: [11, 12] },
     });
     expect(json).not.toHaveProperty('uid');
-    expect(json).not.toHaveProperty('legacyUid');
     expect(json.parameters.every((parameter) => parameter.options.every((option) => !('uid' in option)))).toBe(true);
   });
 

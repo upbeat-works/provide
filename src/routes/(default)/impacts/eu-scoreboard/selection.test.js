@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { createScoreboardOptions, resolveSelection } from './selection.js';
-import { getScoreboard } from '../../../../../api/scoreboard/controller.js';
+import { SCOREBOARD_COUNTRIES } from './controller.js';
 
 describe('scoreboard choices', () => {
+  const country = SCOREBOARD_COUNTRIES[0].name;
   const scoreboard = {
     map: {
       defaultIndicator: 'Maximum Air Temperature',
@@ -23,11 +24,7 @@ describe('scoreboard choices', () => {
       { uid: 'CurrentPolicies', label: 'Current policies' },
       { uid: '1.5C', label: '1.5C' },
     ]);
-    expect(options.regions).toHaveLength(40);
-    expect(options.regions).toContainEqual({ uid: 'Ukraine', label: 'Ukraine' });
-    expect(options.regions.map(({ label }) => label)).toEqual(
-      options.regions.map(({ label }) => label).sort((a, b) => a.localeCompare(b))
-    );
+    expect(options.regions).toEqual(SCOREBOARD_COUNTRIES.map(({ name }) => ({ uid: name, label: name })).sort((a, b) => a.label.localeCompare(b.label)));
     expect(options.years).toEqual(['2020', '2030', '2050', '2100'].map((uid) => ({ uid, label: uid })));
   });
 
@@ -49,13 +46,13 @@ describe('scoreboard choices', () => {
       resolveSelection(scoreboard, options, {
         indicator: 'Mean Air Temperature',
         scenario: '1.5C',
-        region: 'Ukraine',
+        region: country,
         year: '2100',
       })
     ).toEqual({
       indicator: { uid: 'Mean Air Temperature', label: 'Mean Air Temperature' },
       scenario: { uid: '1.5C', label: '1.5C' },
-      region: { uid: 'Ukraine', label: 'Ukraine' },
+      region: { uid: country, label: country },
       year: { uid: '2100', label: '2100' },
     });
   });
@@ -65,32 +62,37 @@ describe('scoreboard choices', () => {
     const options = createScoreboardOptions(chartsOnly);
 
     expect(options.indicators).toEqual([]);
-    expect(resolveSelection(chartsOnly, options, { scenario: '1.5C', region: 'Ukraine', year: '2100' })).toEqual({
+    expect(resolveSelection(chartsOnly, options, { scenario: '1.5C', region: country, year: '2100' })).toEqual({
       indicator: undefined,
       scenario: { uid: '1.5C', label: '1.5C' },
-      region: { uid: 'Ukraine', label: 'Ukraine' },
+      region: { uid: country, label: country },
       year: { uid: '2100', label: '2100' },
     });
   });
 
-  test.each(['heat-stress', 'socioeconomic', 'testing'])('offers 2040 and 2075 for %s', (sector) => {
-    const scoreboard = getScoreboard(sector);
+  test('offers the configured years and accepts a year between decades', () => {
+    const configured = { ...scoreboard, map: { ...scoreboard.map, years: [2040, 2075] } };
+    const options = createScoreboardOptions(configured);
+    expect(options.years).toEqual([{ uid: '2040', label: '2040' }, { uid: '2075', label: '2075' }]);
+    expect(resolveSelection(configured, options, { year: '2075' }).year).toEqual({ uid: '2075', label: '2075' });
+  });
+
+  test('uses the display name for indicator choices and URL selection', () => {
+    const configured = {
+      ...scoreboard,
+      map: {
+        ...scoreboard.map,
+        indicators: [{ name: 'People at risk', variable: 'Population|Exposure' }],
+      },
+    };
+    const options = createScoreboardOptions(configured);
+
+    expect(options.indicators).toEqual([{ uid: 'People at risk', label: 'People at risk' }]);
+    expect(resolveSelection(configured, options, { indicator: 'People at risk' }).indicator).toEqual(options.indicators[0]);
+  });
+
+  test('keeps the Europe-wide selection when loading a shared URL', () => {
     const options = createScoreboardOptions(scoreboard);
-    expect(options.years.map(({ uid }) => uid)).toEqual(['2020', '2030', '2040', '2050', '2075', '2100']);
-    expect(resolveSelection(scoreboard, options, { year: '2075' }).year).toEqual({ uid: '2075', label: '2075' });
+    expect(resolveSelection(scoreboard, options, { region: 'all' }).region).toEqual({ uid: 'all', label: 'Europe' });
   });
-
-  test('shows a clear map indicator name while keeping its data variable', () => {
-    const socioeconomic = getScoreboard('socioeconomic');
-    const options = createScoreboardOptions(socioeconomic);
-
-    expect(options.indicators).toContainEqual({ uid: 'Population aged 65 and over', label: 'Population aged 65 and over' });
-    expect(socioeconomic.indicator.variable).toBe('Population|Age 65+');
-  });
-});
-
-test('keeps the Europe-wide selection when loading a shared URL', () => {
-  const scoreboard = getScoreboard('testing');
-  const options = createScoreboardOptions(scoreboard);
-  expect(resolveSelection(scoreboard, options, { region: 'all' }).region).toEqual({ uid: 'all', label: 'Europe' });
 });

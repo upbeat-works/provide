@@ -1,11 +1,13 @@
 <script>
+  import { onDestroy } from 'svelte';
+  import { requestResources } from '$lib/requests/index.js';
   import { browser } from '$app/environment';
   import MapProvider from '$lib/components/maps/MapboxMap/MapProvider.svelte';
   import ZoomControl from '$lib/components/maps/MapboxMap/ZoomControl.svelte';
   import NutsChoropleth from './NutsChoropleth.svelte';
   import RegionalChoropleth from './RegionalChoropleth.svelte';
   import RasterGrid from './RasterGrid.svelte';
-  import { countriesBounds, countryValues, COUNTRY_SOURCE } from './choropleth.js';
+  import { countriesBounds, countriesWithRegionalData, countryValues, COUNTRY_SOURCE } from './choropleth.js';
   import { loadRegionalBoundaries } from '../../../../../../api/scoreboard/boundaries.ts';
   import { SCOREBOARD_COUNTRIES, scoreboardCountry } from '../../../../../../api/scoreboard/countries.ts';
   import MapLoading from './MapLoading.svelte';
@@ -29,22 +31,28 @@
   export let level = undefined;
   export let grid = undefined;
 
+  let activeShapes;
   let shapes = start();
+  onDestroy(() => {
+    activeShapes?.release();
+    boundaryRequest += 1;
+  });
 
-  function start() {
+  function start(options) {
     if (!browser) return new Promise(() => {});
-    return load();
+    activeShapes = requestResources.acquire(COUNTRY_SOURCE, { persist: true, ...options });
+    const lease = activeShapes;
+    lease.subscribe((shape) => {
+      if (activeShapes === lease) shapes = shape;
+    });
+    return lease.success ?? lease.promise;
   }
 
-  async function load() {
-    const response = await fetch(COUNTRY_SOURCE);
-    if (!response.ok) throw new Error(`${COUNTRY_SOURCE} → ${response.status}`);
-    return response.json();
+  function retry() {
+    const previous = activeShapes;
+    shapes = start({ retry: true });
+    previous?.release();
   }
-
-  const retry = () => {
-    shapes = load();
-  };
 
   let boundaryAttempt = 0;
   let boundaryRequest = 0;
@@ -89,6 +97,7 @@
   // ZoomControl for zooming and clicks going straight through to selection —
   // unless it asks for `activation`.
   let interactive = false;
+  const SCOREBOARD_ISO3 = SCOREBOARD_COUNTRIES.map(({ iso3 }) => iso3).filter(Boolean);
   const zoomRange = [-1, 14];
 </script>
 
@@ -111,6 +120,8 @@
         values={regional || raster ? [] : countryValues(values, SCOREBOARD_COUNTRIES)}
         classes={regional || raster ? [] : classes}
         highlight={selectedIso3}
+        borders={regional || raster}
+        borderCountries={regional ? countriesWithRegionalData(values, SCOREBOARD_COUNTRIES) : SCOREBOARD_ISO3}
         {selectable}
         on:select
       />

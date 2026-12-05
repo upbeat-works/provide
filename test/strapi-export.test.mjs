@@ -20,17 +20,21 @@ for (const [script, expected] of [
   test(`${script} exports readable content from the CMS`, async (t) => {
     const out = await mkdtemp(join(tmpdir(), 'provide-export-'));
     const server = createServer((req, res) => {
-      const type = new URL(req.url, 'http://localhost').pathname.split('/').at(-1);
+      const url = new URL(req.url, 'http://localhost');
+      const type = url.pathname.split('/').at(-1);
       res.setHeader('content-type', 'application/json');
-      res.end(JSON.stringify(responses[type] ?? { data: [] }));
+      const content = url.searchParams.get('locale') === 'en-EU' ? responses[type] : undefined;
+      res.end(JSON.stringify(content ?? { data: [] }));
     });
     t.after(async () => {
       await new Promise((resolve) => server.close(resolve));
       await rm(out, { recursive: true, force: true });
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const env = { ...process.env, BASE: `http://127.0.0.1:${server.address().port}`, VITE_STRAPI_LOCALE: 'en', OUT: out };
+    delete env.LOCALE;
     const child = spawn(process.execPath, [`scripts/strapi-export/${script}`], {
-      env: { ...process.env, BASE: `http://127.0.0.1:${server.address().port}`, LOCALE: 'en-EU', OUT: out },
+      env,
       stdio: 'pipe',
     });
     let output = '';

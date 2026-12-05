@@ -10,7 +10,6 @@
     RUNTIME_CATALOG_SELECTION,
     INDICATOR_INDEX_REQUEST,
     FILTERED_INDICATORS_REQUEST,
-    INDICATOR_DETAILS_REQUEST,
     FACET_FILTERS,
   } from '$stores/state.js';
   import SelectionModal from './components/SelectionModal.svelte';
@@ -20,12 +19,16 @@
   import InteractiveListItem from '$lib/components/ui/InteractiveListItem.svelte';
   import { RadioGroup, RadioGroupOption } from '@rgossiaux/svelte-headlessui';
   import { derived } from 'svelte/store';
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
+  import { browser } from '$app/environment';
   import Fuse from 'fuse.js';
   import { indicatorTags } from '$lib/catalog/indicator-tags.js';
   import Button from '$lib/components/ui/Button.svelte';
+  import Spinner from '$lib/components/ui/Spinner.svelte';
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { indicatorControlAdapter, indicatorFilterInput, listRequestView } from '$stores/catalog-adapters.js';
+  import { createCatalogRequest } from '$stores/request-state.js';
+  import { requestResources } from '$lib/requests/index.js';
 
   export let label = 'Indicator';
   // Explore narrows the list to what has data for the current geography, and
@@ -89,6 +92,29 @@
   $: if (hoveredItem) lastHovered = hoveredItem;
   $: detailsItem = available.find((item) => item.selectionKey === (hoveredItem ?? lastHovered)) || staged || current;
 
+  const previewRequest = createCatalogRequest(requestResources,
+    ({ uid, instance }) => `/app/indicator-details/${encodeURIComponent(uid)}?instance=${encodeURIComponent(instance)}`,
+    { persist: true, validate(details, indicator) {
+      if (details.id !== indicator.uid || details.instance !== indicator.instance) throw new Error('Indicator detail response does not match the request');
+    } },
+  );
+  const previewState = previewRequest.state;
+  let loadedPreviewKey;
+  $: previewKey = modalOpen ? detailsItem?.selectionKey : undefined;
+  $: if (browser) loadPreview(previewKey, detailsItem);
+  $: previewDetails = $previewState.status === 'success' ? $previewState.data : undefined;
+  $: description = previewDetails?.description ?? detailsItem?.description;
+
+  function loadPreview(key, indicator) {
+    if (key === loadedPreviewKey) return;
+    loadedPreviewKey = key;
+    if (!key) {
+      previewRequest.clear();
+      return;
+    }
+    void previewRequest.run(indicator);
+  }
+
   $: filterContext = {
     mode: $SELECTION_MODE,
     geography: $CURRENT_GEOGRAPHY_UID,
@@ -101,14 +127,19 @@
     indexRequest: $INDICATOR_INDEX_REQUEST,
     filteredRequest: $FILTERED_INDICATORS_REQUEST,
   });
-  $: if (control.syncContext) void syncFilters(control.syncContext);
+  let filterRevision = 0;
+  onDestroy(() => {
+    filterRevision += 1;
+    previewRequest.clear();
+  });
+  $: if (browser && control.syncContext) void syncFilters(control.syncContext);
   $: listView = listRequestView({ request: control.request, items: searchedItems });
 
   async function syncFilters(context) {
     if (!context) return;
-    // Start the request after the control has finished reading the current state.
+    const revision = ++filterRevision;
     await tick();
-    void catalogFlow.syncIndicatorScope(context);
+    if (revision === filterRevision) void catalogFlow.syncIndicatorScope(context);
   }
 
   function retryIndicators() {
@@ -120,7 +151,7 @@
       void catalogFlow.retryIndicatorScope(filterContext);
       return;
     }
-    void catalogFlow.catalog.loadIndicatorIndex();
+    void catalogFlow.catalog.loadIndicatorIndex({ refresh: true });
   }
 
   function applyIndicator() {
@@ -196,18 +227,20 @@
     </svelte:fragment>
     <svelte:fragment slot="content">
       {#if detailsItem}
-        {@const tags = indicatorTags(detailsItem)}
+        {@const tags = indicatorTags({ ...detailsItem, ...previewDetails })}
         <!-- min-w-0 lets this shrink inside the flex parent; without it the
              widest line sets the panel width and scrolls it sideways. -->
         <div class="p-8 min-w-0 w-full">
           <h3 class="font-bold mb-2 text-lg text-theme-stronger break-words">{detailsItem.label}</h3>
-          {#if detailsItem.description}
-            <p class="text-theme-base text-sm break-words">{@html detailsItem.description}</p>
+          {#if description}
+            <p class="text-theme-base text-sm break-words">{@html description}</p>
           {/if}
-          {#if current?.selectionKey === detailsItem.selectionKey && $INDICATOR_DETAILS_REQUEST.status === 'loading'}
-            <p class="mt-4 text-sm" role="status">Loading details…</p>
-          {:else if current?.selectionKey === detailsItem.selectionKey && $INDICATOR_DETAILS_REQUEST.status === 'failure'}
-            <Button class="mt-4" variant="secondary" on:click={() => catalogFlow.retryIndicatorDetails()}>Retry details</Button>
+          {#if $previewState.status === 'loading'}
+            <div class="mt-4" role="status" aria-label="Loading details">
+              <Spinner />
+            </div>
+          {:else if $previewState.status === 'failure'}
+            <Button class="mt-4" variant="secondary" on:click={() => previewRequest.run(detailsItem, { retry: true })}>Retry details</Button>
           {/if}
           {#if tags.length}
             <p class="mt-4 text-sm font-bold text-theme-stronger break-words">

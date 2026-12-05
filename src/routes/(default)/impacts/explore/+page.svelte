@@ -19,7 +19,6 @@
     ACTIVE_INDICATOR_SCOPE_CONTEXT,
     SELECTABLE_WARMING_SCENARIOS,
     CURRENT_INDICATOR_UNIT_UID,
-    retryMapAvailability as retryMapAvailabilityRequest,
   } from '$stores/state';
   import VisData from '$lib/components/icons/VisData.svelte';
   import { PATH_AVOID, GEOGRAPHY_TYPE_CITY } from '$config';
@@ -51,6 +50,7 @@
   import { retryWarmingChartRequest } from '$stores/catalog-adapters.js';
   import { withScenarioTimeframe } from '$lib/utils/utils.js';
   import { KEY_SCENARIO_ENDYEAR } from '$config';
+  import { observeWarmingAvailability } from './warming-availability.js';
 
   export let data;
 
@@ -73,6 +73,7 @@
   let initializationRevision = 0;
   let mounted = false;
   let urlSync;
+  let initializationController;
 
   onMount(() => {
     mounted = true;
@@ -90,10 +91,14 @@
       mounted = false;
       initializationRevision += 1;
       urlSync.destroy();
+      initializationController?.abort();
+      catalogFlow.stop();
     };
   });
 
   async function initializeCatalog({ sourceUrl = new URL(window.location.href) } = {}) {
+    initializationController?.abort();
+    initializationController = new AbortController();
     const revision = ++initializationRevision;
     initialization = { status: 'loading' };
     const pending = parseCatalogUrlSelection(sourceUrl);
@@ -102,6 +107,7 @@
       catalog: runtimeCatalog,
       flow: catalogFlow,
       requestFetch: fetch,
+      signal: initializationController.signal,
       isCurrent: () => mounted && revision === initializationRevision,
     });
     if (!mounted || revision !== initializationRevision) return false;
@@ -136,7 +142,6 @@
   $: impactGeoContext = {
     ...sharedChartContext,
     view: $MAP_CHART_VIEW,
-    availableYears: $MAP_CHART_VIEW.years ?? [],
   };
   $: warmingScenarios = withScenarioTimeframe(
     $CURRENT_SCENARIOS.map(({ uid, label, color, [KEY_SCENARIO_ENDYEAR]: timeframe }) => ({ uid, label, color, [KEY_SCENARIO_ENDYEAR]: timeframe })),
@@ -156,10 +161,7 @@
   }
 
   function retryMapAvailability() {
-    if ($MAP_CHART_VIEW.failedRequest) {
-      return retryPercentileChartRequest({ view: $MAP_CHART_VIEW, flow: catalogFlow, indicatorScopeContext: $ACTIVE_INDICATOR_SCOPE_CONTEXT });
-    }
-    return retryMapAvailabilityRequest();
+    return retryPercentileChartRequest({ view: $MAP_CHART_VIEW, flow: catalogFlow, indicatorScopeContext: $ACTIVE_INDICATOR_SCOPE_CONTEXT });
   }
 
   function retryWarmingAvailability() {
@@ -264,9 +266,9 @@
       </div>
     {:else}
       <div bind:this={contentEl}>
-        {#each sections as section, i}
+        {#each sections as section, i (section.slug ?? 'fallback')}
           {#if !section.disabled}
-            <section id={section.slug} name={section.slug} class="scroll-mt-4 mb-8 pb-8 -mx-6 px-6 border-contour-weakest border-b last:border-none">
+            <section use:observeWarmingAvailability={{ slug: section.slug }} id={section.slug} name={section.slug} class="scroll-mt-4 mb-8 pb-8 -mx-6 px-6 border-contour-weakest border-b last:border-none">
               <svelte:component this={section.component} {...section.props} />
             </section>
             {#if (section.slug === 'impact-geo' || ($MAP_CHART_VIEW.status === 'empty' && section.slug === 'impact-time')) && $CURRENT_GEOGRAPHY}

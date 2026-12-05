@@ -7,10 +7,11 @@
 //   BASE=https://cms.climate-risk-dashboard.org LOCALE=en-EU OUT=strapi-export \
 //     node scripts/strapi-export/index.js
 //
-// Defaults come from .env (VITE_CMS_URL, VITE_STRAPI_LOCALE).
+// The CMS URL comes from .env (VITE_CMS_URL); LOCALE can select another language.
 
 import { readFile, rm, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { CMS_LOCALE } from '../../shared/cms-locale.js';
 
 // Content types the frontend consumes (grep "loadFromStrapi(" to refresh).
 const TYPES = [
@@ -142,7 +143,7 @@ async function fetchType(base, locale, type) {
 async function main() {
   const env = await loadEnv();
   const base = (env.BASE ?? env.VITE_CMS_URL ?? '').replace(/\/$/, '');
-  const locale = env.LOCALE ?? env.VITE_STRAPI_LOCALE ?? 'en';
+  const locale = env.LOCALE ?? CMS_LOCALE;
   const out = env.OUT ?? 'strapi/original';
   if (!base) throw new Error('No base URL (set BASE or VITE_CMS_URL).');
 

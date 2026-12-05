@@ -1,3 +1,3 @@
-import { loadSectionsTab } from '../loadTab.js';
+import { loadSectionsTab } from '$lib/server/methodology-content.js';
 
 export const load = ({ fetch }) => loadSectionsTab(fetch, 'data-processing');

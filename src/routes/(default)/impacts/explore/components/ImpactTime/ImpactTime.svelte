@@ -2,6 +2,7 @@
   import { END_IMPACT_TIME, KEY_MODEL, KEY_SOURCE, URL_PATH_GEOGRAPHY, URL_PATH_INDICATOR, URL_PATH_SCENARIOS } from '$config';
   import LoadingWrapper from '$lib/components/ui/LoadingWrapper.svelte';
   import { writable } from 'svelte/store';
+  import { onDestroy } from 'svelte';
   import { fetchData } from '$lib/api/api';
   import { formatValue } from '$lib/utils/formatting';
   import ChartFrame from '$lib/components/charts/ChartFrame/ChartFrame.svelte';
@@ -32,10 +33,11 @@
       ...context.parameters,
     },
   } : undefined;
-  $: if (impactTimeRequest) fetchData(IMPACT_TIME_DATA, impactTimeRequest);
+  onDestroy(() => fetchData(IMPACT_TIME_DATA));
+  $: fetchData(IMPACT_TIME_DATA, impactTimeRequest);
 
   function retryChartRequest() {
-    fetchData(IMPACT_TIME_DATA, impactTimeRequest);
+    fetchData(IMPACT_TIME_DATA, impactTimeRequest, { retry: true });
   }
 
   const colorMarkers = [-Infinity, 1.5, 2, 2.5, Infinity];
@@ -73,9 +75,7 @@
             const gmt = hasGmt ? formatValue(gmtValue, 'degrees-warming') : undefined;
             const wlvl = hasGmt ? parseFloat(gmt) : undefined;
             const step = hasGmt ? colorSteps(wlvl) : undefined;
-            // This values are not always in the correct order of min, average (?), max.
-            // https://stackoverflow.com/a/7000895/2314684
-            const [min, value, max] = values.sort((a, b) => a - b);
+            const [min, value, max] = values.every(Number.isFinite) ? [...values].sort((a, b) => a - b) : values;
             return {
               gmt,
               wlvl,
@@ -193,15 +193,9 @@
 {:else if percentileView.status === 'loading'}
   <LoadingPlaceholder />
 {:else if percentileView.status === 'failure'}
-  {#if percentileView.failedRequest === 'indicatorScope'}
-    <Message headline="Indicators could not be loaded for this selection">
-      <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry indicators</Button>
-    </Message>
-  {:else}
-    <Message headline="Scenario availability could not be loaded">
-      <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry chart scenarios</Button>
-    </Message>
-  {/if}
+  <Message headline="Data could not be loaded for this graph">
+    <Button class="self-center" variant="secondary" on:click={retryAvailability}>Retry</Button>
+  </Message>
 {:else if percentileView.status === 'empty'}
   <Message headline="There is no scenario data for this selection" />
 {/if}

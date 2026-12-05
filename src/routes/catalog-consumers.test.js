@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createRuntimeCatalog } from '$stores/runtime-catalog.js';
 import { createCatalogFlow } from '$stores/catalog-flow.js';
 import { parseCatalogUrlSelection } from '$lib/utils/url.js';
+import { scoreboardTopicsDirectory } from '../../test/fixtures/scoreboard.js';
 
 vi.mock('$app/stores', async () => {
   const { readable } = await import('svelte/store');
@@ -19,11 +20,11 @@ beforeEach(() => {
   vi.stubEnv('VITE_API_URL_INTERNAL', `${API_ORIGIN}/api`);
   vi.stubEnv('VITE_CMS_URL', CMS_ORIGIN);
   vi.stubEnv('VITE_CMS_URL_INTERNAL', CMS_ORIGIN);
-  vi.stubEnv('VITE_STRAPI_LOCALE', 'en');
   vi.stubEnv('VITE_DATA_API_URL', `${DATA_ORIGIN}/api`);
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.resetModules();
 });
@@ -237,6 +238,9 @@ describe('focused catalog consumers', () => {
   });
 
   test.each(['heat-stress', 'testing'])('scoreboard %s loads its topic definition without the shared catalog', async (sector) => {
+    const topics = await import('../../api/scoreboard/topics.js');
+    const readTopics = topics.readTopics;
+    vi.spyOn(topics, 'readTopics').mockImplementation(() => readTopics(scoreboardTopicsDirectory));
     const { loaderFetch, requests } = createLoaderFetch();
     const [{ load: loadServerLayout }, { load: loadClientLayout }, { load: loadRanking }, { load: loadIndicators }] = await Promise.all([
       import('./(default)/impacts/eu-scoreboard/+layout.server.js'),
@@ -294,6 +298,32 @@ describe('focused catalog consumers', () => {
     for (const field of ['Image1', 'Image2']) {
       expect(request.searchParams.get(`populate[MainContent][on][image-slider.image-slider][populate][ImageSliderPair][populate][${field}]`)).toBe('true');
     }
+  });
+
+  test('case-study live charts load a safe embed path and drop unusable links', async () => {
+    const { loaderFetch, requests } = createLoaderFetch({ mainContent: [
+      {
+        __component: 'live-chart.live-chart',
+        Title: 'Heat over time',
+        Description: 'Days above **35°C**.',
+        EmbedUrl: 'https://climate-risk-dashboard.iiasa.ac.at/embed/impact-time?indicator=Heat&instance=provide-internal&geography=PT001',
+        ExplorerUrl: '/impacts/explore?geography=PT001',
+      },
+      { __component: 'live-chart.live-chart', Title: 'Broken', EmbedUrl: 'https://evil.example/about' },
+    ] });
+    const { load } = await import('./(default)/case-studies/[slug]/+page.server.js');
+
+    const detail = await load({ fetch: loaderFetch, params: { slug: 'PT001' } });
+
+    expect(detail.caseStudy.mainContent).toEqual([{
+      type: 'live-chart',
+      title: 'Heat over time',
+      description: '<p>Days above <strong>35°C</strong>.</p>\n',
+      embedUrl: '/embed/impact-time?indicator=Heat&instance=provide-internal&geography=PT001&inline=true',
+      explorerUrl: '/impacts/explore?geography=PT001',
+    }]);
+    const request = requests.find((url) => url.pathname === '/api/case-study-dynamics');
+    expect(request.searchParams.get('populate[MainContent][on][live-chart.live-chart][populate]')).toBe('*');
   });
 
   test('case-study snapshots require an instance when an indicator ID exists in several sources', async () => {
@@ -412,7 +442,7 @@ describe('focused catalog consumers', () => {
     });
   });
 
-  test('case-study avoiding-impact data rejects a partial source-free indicator index', async () => {
+  test('case-study marks its avoiding section unavailable for a partial indicator index', async () => {
     const avoidingImpacts = {
       __component: 'avoiding-impacts.avoiding-impacts',
       Indicators: [{ Uid: 'Heat' }],
@@ -424,10 +454,9 @@ describe('focused catalog consumers', () => {
     });
     const { load: loadDetail } = await import('./(default)/case-studies/[slug]/+page.server.js');
 
-    const failure = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } }).catch((reason) => reason);
+    const detail = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } });
 
-    expect(failure.status).toBe(503);
-    expect(failure.body).toEqual({ message: 'Case study indicator data is temporarily unavailable.' });
+    expect(detail.caseStudy.mainContent).toEqual([expect.objectContaining({ type: 'unavailable' })]);
     expect(requests.filter((url) => url.origin === DATA_ORIGIN)).toEqual([]);
   });
 
@@ -446,9 +475,8 @@ describe('focused catalog consumers', () => {
     const { loaderFetch } = createLoaderFetch({ indicators, indicatorFailures, mainContent: [futureImpacts] });
     const { load: loadDetail } = await import('./(default)/case-studies/[slug]/+page.server.js');
 
-    const failure = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } }).catch((reason) => reason);
+    const detail = await loadDetail({ fetch: loaderFetch, params: { slug: 'PT001' } });
 
-    expect(failure.status).toBe(503);
-    expect(failure.body).toEqual({ message: 'Case study indicator data is temporarily unavailable.' });
+    expect(detail.caseStudy.mainContent).toEqual([expect.objectContaining({ type: 'unavailable' })]);
   });
 });

@@ -19,6 +19,13 @@ describe('sectorLabel', () => {
 });
 
 describe('indicatorTags', () => {
+  test('includes available project and filter values, without blanks or repeats', () => {
+    expect(indicatorTags({
+      sector: 'water', project: 'PROVIDE', dataSources: ['CMIP6', ' CMIP6 ', ''],
+      spatialResolutions: ['0.5°', '-'], temporalResolutions: ['Annual', '  '],
+    })).toEqual(['Water', 'PROVIDE', 'CMIP6', '0.5°', 'Annual']);
+  });
+
   test('orders sector, models, project', () => {
     expect(
       indicatorTags({

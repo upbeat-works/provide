@@ -1,4 +1,5 @@
 <script>
+  import ContentUnavailable from '$lib/components/ui/ContentUnavailable.svelte';
   import { uniqBy, compact } from 'lodash-es';
   import CaseStudyCard from '../landing-page/components/CaseStudiesCarousel/CaseStudyCard.svelte';
   import MultiSelect from '$lib/components/ui/MultiSelect.svelte';
@@ -88,7 +89,9 @@
 <!-- Card grid -->
 <div class="max-w-7xl mx-auto px-6 py-12">
   <h2 class="text-2xl font-normal text-theme-stronger mb-6">Last case studies</h2>
-  {#if filteredCaseStudies.length}
+  {#if data.contentUnavailable}
+    <ContentUnavailable />
+  {:else if filteredCaseStudies.length}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
       {#each filteredCaseStudies as study}
         <CaseStudyCard {study} />
