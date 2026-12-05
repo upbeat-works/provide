@@ -84,11 +84,12 @@ describe('scoreboard requests', () => {
       indicator: { name: 'Mean Air Temperature' },
       sectors: expect.arrayContaining([
         expect.objectContaining({
-          uid: 'socioeconomic',
-          label: 'Socioeconomic',
-          indicators: expect.arrayContaining([
-            expect.objectContaining({ name: 'Population aged 65 and over', variable: 'Population|Age 65+' }),
-          ]),
+          uid: 'heat-stress',
+          label: 'Heat stress',
+          defaultIndicator: 'High Heat Risk',
+          indicators: [
+            expect.objectContaining({ name: 'High Heat Risk', variable: 'High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile' }),
+          ],
         }),
       ]),
       charts: expect.arrayContaining([expect.objectContaining({ chartId: 'mean-air-temperature' })]),

@@ -18,7 +18,7 @@
   stroke-linejoin="round"
 >
   <!-- <path stroke="none" d="M0 0h24v24H0z" fill="none" /> -->
-  <path d="M5 8l3 3l3 -3" transform={`rotate(${isOpen ? 180 : 0})`} />
+  <path d="M5 8l3 3l3 -3" transform={`rotate(${isOpen ? 180 : 0} 8 8)`} />
 </svg>
 
 <style lang="postcss">

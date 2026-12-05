@@ -10,14 +10,19 @@
   // accent bar carry the selection; 'sm' is the compact indicator list, which
   // marks the selected row in bold instead.
   export let size = 'sm';
+  // Inside a radio group the option is what takes focus — a second tab stop on
+  // the row would swallow Space and leave arrow keys with nothing to move from.
+  // The caller then previews on the option's own focus.
+  export let focusable = true;
   $: rowClass = size === 'md' ? 'text-[15px] py-1.5 gap-2.5 text-theme-stronger' : 'text-sm py-1 gap-1';
   $: emphasize = selected && size !== 'md';
   $: isWindows = /windows/i.test(navigator.userAgent);
 </script>
 
+<!-- svelte-ignore a11y-no-noninteractive-tabindex -->
 <span
-  role="button"
-  tabindex="0"
+  role={focusable ? 'button' : undefined}
+  tabindex={focusable ? 0 : undefined}
   class:text-theme-base={emphasize}
   class:border-r-3={selected}
   class:bg-surface-weaker={selected}

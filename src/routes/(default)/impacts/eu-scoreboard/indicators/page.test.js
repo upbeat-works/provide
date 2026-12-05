@@ -70,7 +70,8 @@ test.each([false, true])('changes sector and keeps the full indicator selection 
   }
 
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.click(screen.getByRole('button', { name: /^Heat stress/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
+  await fireEvent.click(screen.getByRole('radio', { name: 'High Heat Risk' }));
   expect(goto).not.toHaveBeenCalled();
   await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
@@ -78,7 +79,7 @@ test.each([false, true])('changes sector and keeps the full indicator selection 
   expect(url.pathname).toBe('/impacts/eu-scoreboard/indicators');
   expect(Object.fromEntries(url.searchParams)).toEqual({
     sector: 'heat-stress',
-    indicator: 'Maximum Air Temperature',
+    indicator: 'High Heat Risk',
     region: 'Austria',
     scenario: 'scenario',
     year: '2050',
@@ -114,7 +115,7 @@ test('keeps charts and country context available for a sector without a regional
   expect(screen.queryByRole('button', { name: 'Compare' })).toBeNull();
 
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.click(screen.getByRole('button', { name: /^Heat stress/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
   await fireEvent.click(screen.getByRole('radio', { name: 'High Heat Risk' }));
   await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
   expect(Object.fromEntries(goto.mock.calls[0][0].searchParams)).toEqual({
