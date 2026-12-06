@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { adaptChartResult, isChartVisible, paddedDomain, radiusForArea, RISK_BANDS, sampledTicks, splitLineAtGaps } from './adapter.js';
+import { adaptChartResult, isChartVisible, paddedDomain, radiusForArea, RISK_BANDS, splitLineAtGaps, yearTicks } from './adapter.js';
 
 const ref = (variable, unit = 'K') => ({ variable, model: 'Model', unit });
 const faceted = (indicator) => `${indicator}|Absolute Values (No Change)|Annual|Area|50th Percentile`;
@@ -379,9 +379,15 @@ test('line gaps become separate paths instead of zeroes or bridges', () => {
   expect(paths.map(({ values }) => values)).toEqual([[{ year: 2030, value: 1 }], [{ year: 2050, value: 3 }]]);
 });
 
-test('samples readable year ticks while retaining both ends', () => {
-  const years = Array.from({ length: 86 }, (_, index) => 2015 + index);
-  expect(sampledTicks(years)).toEqual([2015, 2032, 2049, 2066, 2083, 2100]);
+test('ticks the year axis at round years rather than sampled data years', () => {
+  const span = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+  expect(yearTicks(span(2015, 2100))).toEqual([2020, 2040, 2060, 2080, 2100]);
+  expect(yearTicks(span(2000, 2100))).toEqual([2000, 2020, 2040, 2060, 2080, 2100]);
+  expect(yearTicks([2030, 2050, 2075, 2100])).toEqual([2040, 2060, 2080, 2100]);
+  expect(yearTicks(span(2020, 2025))).toEqual(span(2020, 2025));
+  expect(yearTicks(span(2021, 2034))).toEqual([2025, 2030]);
+  expect(yearTicks([2050])).toEqual([2050]);
+  expect(yearTicks([])).toEqual([]);
 });
 
 test('chart visibility includes errors and excludes API and adapter-derived empty results', () => {
