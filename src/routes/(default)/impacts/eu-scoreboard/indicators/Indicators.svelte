@@ -62,7 +62,7 @@
   </svelte:fragment>
 
   <svelte:fragment slot="visual">
-    <MapPanel {preview} definition={data.scoreboard.indicator} result={data.map} selection={data.selection} sector={data.scoreboard.sector.uid} {compareBy} bind:sides {optionsFor} />
+    <MapPanel {preview} scenarios={data.scoreboard.map.scenarios} definition={data.scoreboard.indicator} result={data.map} selection={data.selection} sector={data.scoreboard.sector.uid} {compareBy} bind:sides {optionsFor} />
     {#if !compareBy && sections.length}
       <!-- A full-width strip laid over the map to centre one button, so it must
            not take clicks meant for the legend card underneath it. -->

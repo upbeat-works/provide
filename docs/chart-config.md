@@ -89,6 +89,41 @@ The separate `instance` parameter selects the data source; it is not part of the
 chart schema. Variables, models, scenarios and regions must exist in that source.
 All chart types, roles, units and grouping settings below apply to embeds.
 
+## Embed a map
+
+Use `/embed/map` to show an EU Scoreboard map on its own, such as in a case
+study's Live Chart block. Like a chart embed, it carries its definition in the
+URL: `map[...]` holds one entry of a topic's `map.indicators`, so the map does
+not need to be saved in a topic and topic edits do not change it.
+
+| Query param | Value |
+| --- | --- |
+| `map[...]` | One map indicator, with the same fields as a topic's `map.indicators` entry. Pass the object to `qs.stringify`. |
+| `scenario` | Exact source scenario ID, such as `CurrentPolicies`. |
+| `region` | Country name, such as `Austria`, or `all` for Europe. |
+| `year` | Four-digit year, such as `2050`. |
+| `rasterScenario` | Raster maps only: the scenario's GeoServer layer name, the topic's `rasterName` for that scenario. Omit it when the layer is named by the scenario ID. |
+
+The EU Scoreboard's map legend has a **Copy embed link** button that builds this
+link for the map on screen. To build one yourself:
+
+```js
+import { stringify } from 'qs';
+
+const params = stringify({
+  map: { name: 'High Heat Risk', unit: 'days/yr', variable: 'High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' },
+  scenario: 'CurrentPolicies',
+  region: 'Austria',
+  year: '2050',
+}, { arrayFormat: 'comma', commaRoundTrip: true, encodeValuesOnly: true });
+```
+
+The definition is checked against the topic schema when the map opens; an
+invalid one returns a 400 error. Maps always read the scoreboard's data source
+(`sparccle-internal`), so there is no `instance` parameter. On a Europe map
+drawn by country, clicking a country opens that country's regional map in the
+same frame.
+
 ## Choose a chart type
 
 | `chartType` | Use it to show | Fields that assign variables | Time shown |

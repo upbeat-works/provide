@@ -11,6 +11,8 @@
   import { startResource, mapResourceKey } from './resource.js';
   import { mapBoundaryLevel } from '../../../../../../api/scoreboard/choices.js';
   import { SCOREBOARD_COUNTRIES } from '../../../../../../api/scoreboard/countries.ts';
+  import { stringify } from 'qs';
+  import { MAP_EMBED_QUERY_OPTIONS, MAP_EMBED_UID, mapEmbedParams } from '$lib/maps/map-embed.js';
 
   export let definition;
   export let result;
@@ -20,6 +22,11 @@
   export let compareBy = undefined;
   export let sides = [];
   export let optionsFor = () => [];
+  // The topic's scenarios, which hold a raster map's per-scenario layer names.
+  export let scenarios = [];
+  // Whether each map offers a link that embeds it elsewhere, such as in a case
+  // study. The embed itself sets this off: it is already the embedded map.
+  export let embeddable = true;
 
   const countriesByIso3 = new Map(SCOREBOARD_COUNTRIES.map((country) => [country.iso3, country]));
 
@@ -165,6 +172,14 @@
     void goto(url, { keepFocus: true, noScroll: true });
   }
 
+  // The same map, embeddable: what editors paste into a case study's live
+  // chart block. Built in the browser, where the page's own origin is known.
+  $: embedLinkFor = (view) => {
+    if (!browser || !embeddable || !definition) return undefined;
+    const query = stringify(mapEmbedParams(definition, view, scenarios), MAP_EMBED_QUERY_OPTIONS);
+    return `${window.location.origin}/embed/${MAP_EMBED_UID}?${query}`;
+  };
+
   // The legend's ticks are bare numbers, so the unit is named here — once —
   // alongside what is mapped and the model behind it.
   function legendSubtitle(map) {
@@ -226,6 +241,7 @@
                 level={mapBoundaryLevel(definition, view.region?.uid)}
                 metadata={map.metadata}
                 {grid}
+                embedLink={embedLinkFor(view)}
               />
             </div>
           {:else if map.status === 'loading'}

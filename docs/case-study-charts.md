@@ -2,13 +2,13 @@
 
 ## Overview
 
-Case studies show a live, interactive chart with the **Live Chart** block: paste a chart's embed link and the chart loads inside the page. Editors build a case study from five Strapi content blocks; three of them show charts.
+Case studies show a live, interactive chart or EU Scoreboard map with the **Live Chart** block: paste its embed link and it loads inside the page. Editors build a case study from five Strapi content blocks; three of them show charts.
 
 This guide is for case-study editors working in the PROVIDE CMS (Strapi 5).
 
 | Block | What the reader sees | Interactive? |
 | --- | --- | --- |
-| Live Chart | An explorer or EU Scoreboard chart with live data | Yes: hover, legends and the chart's own menus |
+| Live Chart | An explorer chart, EU Scoreboard chart or EU Scoreboard map with live data | Yes: hover, legends, zoom and the chart's own menus |
 | Future Impacts | Chart images over time and a map image, with indicator and year dropdowns | Partly: dropdowns switch between uploaded images |
 | Avoiding Impacts | A probability table built from live data for the case study's city | Yes: indicator and study-location dropdowns |
 | Image Slider | Before/after image pairs | Slider only |
@@ -20,7 +20,7 @@ Every chart block can also carry a "View in explorer" button. It opens the full 
 
 You need an editor account on the CMS and these values for each chart:
 
-- **Embed link (Live Chart only).** Set up the chart in the explorer or EU Scoreboard, open its chart menu and click **Copy embed link**.
+- **Embed link (Live Chart only).** Set up the chart in the explorer or EU Scoreboard, open its chart menu and click **Copy embed link**. For an EU Scoreboard map, choose the topic, indicator, geography, scenario and year, then click **Copy embed link** on the map's legend card.
 - **Indicator ID and instance (Future Impacts and Avoiding Impacts).** Both must match an indicator in the catalog exactly. Copy them from the explorer page URL (`indicator=` and `instance=`).
 - **Chart images (Future Impacts only).** One PNG per indicator for the change-over-time chart, and one map PNG per indicator and year. Use the explorer's "Download graph" button to export them.
 - **Explorer link (optional).** A path starting with `/impacts/explore` or `/impacts/avoid`, copied from the explorer address bar. Drop the domain, so `https://…/impacts/explore?indicator=…` becomes `/impacts/explore?indicator=…`.
@@ -41,7 +41,7 @@ A block that the site cannot match to the catalog is hidden without an error. If
 
 ### Live Chart
 
-Loads a live chart from an embed link. The frame resizes to fit the chart.
+Loads a live chart or EU Scoreboard map from an embed link. The frame resizes to fit it.
 
 | Field | Required | What to enter |
 | --- | --- | --- |
@@ -83,7 +83,7 @@ Scenarios and likelihoods come from site configuration, not the CMS.
 
 ## Embed links
 
-Every embed link points at a stand-alone chart page, `/embed/<chart>`. The Live Chart block accepts these four:
+Every embed link points at a stand-alone chart page, `/embed/<chart>`. The Live Chart block accepts these five:
 
 | Embed path | Chart | Main query parameters |
 | --- | --- | --- |
@@ -91,8 +91,9 @@ Every embed link points at a stand-alone chart page, `/embed/<chart>`. The Live 
 | `/embed/impact-geo` | Impact map | the above plus `year` |
 | `/embed/unavoidable-risk` | Unavoidable risk by warming level | the above plus `threshold` |
 | `/embed/chart` | Chart defined by a schema | `chart[...]` (definition fields encoded with `qs.stringify`), `instance`, `scenario`, `region`, `year` |
+| `/embed/map` | EU Scoreboard map defined by a schema | `map[...]` (one map indicator, encoded with `qs.stringify`), `scenario`, `region`, `year`; `rasterScenario` for raster maps |
 
-Add `static=true` to hide the controls. Schema embeds are documented in the [chart reference](chart-config.md#embed-a-chart).
+Add `static=true` to hide the controls. Schema embeds are documented in the chart reference: [charts](chart-config.md#embed-a-chart) and [maps](chart-config.md#embed-a-map).
 
 Prefer **Copy embed link** over writing links by hand. It includes the settings needed to load the chart.
 
@@ -100,7 +101,9 @@ Prefer **Copy embed link** over writing links by hand. It includes the settings 
 
 | Problem | Likely cause | Fix |
 | --- | --- | --- |
-| Live Chart block missing | EmbedUrl is not a PROVIDE `/embed/` link for one of the four charts | Copy the link again with **Copy embed link** |
+| Live Chart block missing | EmbedUrl is not a PROVIDE `/embed/` link for one of the five embeds | Copy the link again with **Copy embed link** |
+| Live map says "The map URL is incomplete" | The link lost its map definition, scenario, region or year | Copy the link again from the map's legend card |
+| Live map says "No map data for this selection" | The source has no values for that indicator, scenario, place and year | Check the same selection on the EU Scoreboard; pick a year or scenario that has data |
 | Live chart says "The chart URL is incomplete" | The link lost required settings, such as indicator, geography or scenarios | Copy the link again from the chart menu |
 | Future Impacts block missing | No time snapshot or no map snapshot matches the catalog | Check each Indicator and Instance against the explorer URL, character for character |
 | "View in explorer" button missing | ExplorerUrl has a domain, a different path, or an unknown indicator | Use a path starting `/impacts/explore` or `/impacts/avoid` |

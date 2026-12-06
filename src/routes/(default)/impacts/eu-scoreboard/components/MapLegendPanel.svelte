@@ -3,6 +3,7 @@
   import LayerInfoModal from './LayerInfoModal.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import Info from '$lib/components/icons/Info.svelte';
+  import CopyLink from '$lib/components/ui/CopyLink.svelte';
   import { layerInfo } from './layer-info.js';
 
   // The indicators view's map card: what is mapped, and the ramp it is drawn
@@ -21,6 +22,8 @@
   export let metadata = null;
   export let level = undefined;
   export let grid = null;
+  // A link that embeds this map on its own (`/embed/map`), when offered.
+  export let embedLink = undefined;
 
   let isOpen = false;
 
@@ -50,6 +53,9 @@
     <p class="text-sm font-semibold text-theme-stronger">{subtitle}</p>
     <RiskLegend {scale} {labels} {ticks} />
   </div>
+  {#if embedLink}
+    <CopyLink href={embedLink} label="Copy embed link" className="flex items-center gap-x-2 self-start text-left text-xs font-bold text-theme-base hover:text-theme-stronger" />
+  {/if}
 </div>
 
 {#if hasInfo}
