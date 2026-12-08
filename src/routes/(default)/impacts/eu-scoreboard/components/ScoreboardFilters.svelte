@@ -62,7 +62,7 @@
   {#if filter.key === 'region'}
     <FilterSelect
       label="Geography"
-      options={[allCountries, ...choicesFor(options, selected).filter(({ uid }) => uid !== 'all')]}
+      options={choicesFor(options, selected).filter(({ uid }) => uid !== 'all')}
       selected={ranking ? undefined : selected}
       placeholder="Search geography"
       panelWidth="w-[24.5rem]"

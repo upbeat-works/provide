@@ -272,14 +272,21 @@ test('country navigation from ranking resets a previously selected indicator', a
   }
 });
 
-test.each(['Europe', 'Austria'])('opens indicators from the geography selector: %s', async (label) => {
+test('opens indicators from the geography selector', async () => {
   render(Page, { data: dataFor('empty'), url: new URL('http://localhost/impacts/eu-scoreboard?sector=heat-stress&scenario=CurrentPolicies&year=2050') });
   await openFilter('Geography');
-  await chooseOption(label);
+  await chooseOption('Austria');
   const url = goto.mock.calls[0][0];
   expect(url.pathname).toBe('/impacts/eu-scoreboard/indicators');
-  expect(url.searchParams.get('region')).toBe(label === 'Austria' ? 'Austria' : 'all');
+  expect(url.searchParams.get('region')).toBe('Austria');
   expect(url.searchParams.get('year')).toBe('2050');
+});
+
+test('lists all countries once in the geography selector, not again as Europe', async () => {
+  render(Page, { data: dataFor('empty') });
+  await openFilter('Geography');
+  expect(screen.getAllByRole('button', { name: /^All countries/ })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Europe' })).toBeNull();
 });
 
 test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps the other choices: %s', (hash) => {
