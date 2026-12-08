@@ -6,7 +6,7 @@
   import renderTemplate from '$utils/renderTemplate';
   import popoverTemplate from './popover-series.html?raw';
   import rangeRowTemplate from './popover-series-range.html?raw';
-  import { sampledTicks, splitLineAtGaps } from './adapter.js';
+  import { splitLineAtGaps, yearTicks } from './adapter.js';
 
   export let series = [];
   export let yLabel = undefined;
@@ -22,7 +22,7 @@
   export let rangeLabel = 'Range';
 
   $: years = [...new Set(series.flatMap(({ values = [] }) => values.map(({ year }) => year)))].sort((a, b) => a - b);
-  $: yearTicks = sampledTicks(years);
+  $: xTicks = yearTicks(years);
 
   $: unitUID = unit?.uid ?? unit ?? DEFAULT_FORMAT_UID;
 
@@ -53,5 +53,5 @@
 </script>
 
 <ChartFigure legend={resolvedLegend} {yLabel} {height} {...$$restProps}>
-  <LineTimeSeries data={tooltipSeries} xTicks={yearTicks} yTicks={6} {unit} {yDomain} {selectedYear} showDots strokeWidth={3} />
+  <LineTimeSeries data={tooltipSeries} {xTicks} yTicks={6} {unit} {yDomain} {selectedYear} showDots strokeWidth={3} />
 </ChartFigure>

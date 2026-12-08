@@ -408,8 +408,29 @@ export function paddedDomain(values, lowerPadding = 0.12, upperPadding = 0.22) {
   return [minimum - spread * lowerPadding, maximum + spread * upperPadding];
 }
 
-export function sampledTicks(values, count = 6) {
-  if (values.length <= count) return values;
-  const lastIndex = values.length - 1;
-  return Array.from({ length: count }, (_, index) => values[Math.round((index * lastIndex) / (count - 1))]);
+// Year steps an axis can count in, finest first: every tick is a round year
+// (2020, 2040 …), not whichever years an even sample of the data lands on.
+const YEAR_STEPS = [1, 2, 5, 10, 20, 25, 50, 100];
+
+/**
+ * Round-year ticks across the span of `years`: the finest step that keeps to
+ * `count` ticks or fewer, at its multiples inside the span. The axis is linear,
+ * so a tick need not be a year the data holds.
+ */
+export function yearTicks(years, count = 6) {
+  const finite = years.filter(Number.isFinite);
+  if (finite.length < 2) return finite;
+  const min = Math.min(...finite);
+  const max = Math.max(...finite);
+  if (min === max) return [min];
+  const multiples = (step) => {
+    const ticks = [];
+    for (let year = Math.ceil(min / step) * step; year <= max; year += step) ticks.push(year);
+    return ticks;
+  };
+  const step = YEAR_STEPS.find((candidate) => multiples(candidate).length <= count) ?? YEAR_STEPS.at(-1);
+  const ticks = multiples(step);
+  // A span narrower than its step (2093–2107 at 25) holds no multiple at all;
+  // its ends are better than a bare axis.
+  return ticks.length ? ticks : [min, max];
 }

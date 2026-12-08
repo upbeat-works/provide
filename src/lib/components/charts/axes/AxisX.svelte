@@ -31,8 +31,20 @@
 
   $: visibleTicks = $width / fullTicks.length < minTickSpace ? endTicks : fullTicks;
 
-  $: textAnchor = (i) => {
-    if (snapTicks) {
+  // Snapping keeps the end labels inside the plot. It is for a tick on (or
+  // close to) the edge: one further in, centred, already fits, and anchoring it
+  // to one side would set its label off the tick it names.
+  const SNAP_DISTANCE = 16;
+  $: textAnchor = (i, tick) => {
+    if (snapTicks && !isBandwidth) {
+      const position = $xScale(tick);
+      if (i === 0 && position - $xScale.range()[0] < SNAP_DISTANCE) {
+        return 'start';
+      }
+      if (i === visibleTicks.length - 1 && $xScale.range()[1] - position < SNAP_DISTANCE) {
+        return 'end';
+      }
+    } else if (snapTicks) {
       if (i === 0) {
         return 'start';
       }
@@ -68,7 +80,7 @@
       <text
         x={isBandwidth ? $xScale.bandwidth() / 2 : 0}
         y={labelOffset + labelY}
-        text-anchor={textAnchor(i)}
+        text-anchor={textAnchor(i, tick)}
         class="fill-contour-weak text-xs"
       >
         {formatTick(tick)}
