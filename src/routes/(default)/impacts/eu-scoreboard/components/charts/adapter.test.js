@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import colorTokens from '$styles/color-tokens-light.json';
 import { adaptChartResult, isChartVisible, paddedDomain, radiusForArea, RISK_BANDS, splitLineAtGaps, yearTicks } from './adapter.js';
 
 const ref = (variable, unit = 'K') => ({ variable, model: 'Model', unit });
@@ -350,6 +351,21 @@ describe('chart result adapter', () => {
     const adapted = adaptChartResult(result('line', [{ line: ref('First', 'K') }, { line: ref('Second', '°C') }], [{ line: [] }, { line: [] }]));
     expect(adapted).toMatchObject({ status: 'error', error: expect.stringContaining('same unit') });
   });
+});
+
+test('gives every line its own colour when a chart has more series than the category palette', () => {
+  const colorsFor = (count) => {
+    const names = Array.from({ length: count }, (_, index) => `Index|Part ${index}`);
+    const adapted = adaptChartResult(result('line', names.map((name) => ({ line: ref(name, 'index') })), names.map((_, index) => ({ line: [{ year: 2030, value: index }] }))));
+    return adapted.props.series.map(({ color }) => color);
+  };
+  const three = colorsFor(3);
+  const five = colorsFor(5);
+  expect(new Set(three).size).toBe(3);
+  expect(new Set(five).size).toBe(5);
+  // A chart that fits the category palette keeps the hues it had before.
+  expect(three).toEqual(Object.values(colorTokens.category.base));
+  expect(five).toEqual(Object.values(colorTokens.series.base).slice(0, 5));
 });
 
 test('bubble sizing represents value by area and equal values get usable domains', () => {

@@ -1,0 +1,89 @@
+{
+  "label": "Health",
+  "order": 10,
+  "map": {
+    "defaultIndicator": "High Heat Risk",
+    "ranking": {
+      "variable": "High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile",
+      "bins": [2, 6, 23]
+    },
+    "indicators": [
+      {
+        "name": "High Heat Risk",
+        "unit": "days/yr",
+        "variable": "High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile",
+        "type": "choropleth",
+        "europeLevel": "NUTS2",
+        "level": "NUTS2"
+      }
+    ],
+    "scenarios": [
+      {
+        "id": "CurrentPolicies"
+      },
+      {
+        "id": "1.5C"
+      },
+      {
+        "id": "2.0C"
+      },
+      {
+        "id": "STS1"
+      },
+      {
+        "id": "STS2"
+      },
+      {
+        "id": "STS3"
+      }
+    ],
+    "years": [2020, 2030, 2040, 2050, 2075, 2100]
+  },
+  "charts": [
+    {
+      "chartId": "high-heat-risk-range",
+      "title": "High heat risk",
+      "description": "Annual high heat risk over time for the selected country and scenario, showing the 50th percentile with the 5th to 95th percentile range.",
+      "chartType": "line_with_range",
+      "data": {
+        "unit": "days/yr",
+        "variables": [
+          "High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile",
+          "High Heat Risk|Absolute Values (No Change)|Annual|Area|5th Percentile",
+          "High Heat Risk|Absolute Values (No Change)|Annual|Area|95th Percentile"
+        ],
+        "line": "50th Percentile",
+        "rangeLow": "5th Percentile",
+        "rangeHigh": "95th Percentile"
+      }
+    },
+    {
+      "chartId": "mortality-indoor-workers",
+      "title": "Mortality of indoor workers due to occupational heat stress",
+      "description": "",
+      "chartType": "line",
+      "data": {
+        "variables": [
+          "Health|Mortality|Occupational Heat Stress|Indoor Workers|Universal Access by 2050|26 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Indoor Workers|Universal Access by 2050|23 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Indoor Workers|Autonomous Access|26 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Indoor Workers|Autonomous Access|23 °C [per 100,000 people]"
+        ]
+      }
+    },
+    {
+      "chartId": "mortality-outdoor-workers",
+      "title": "Mortality of outdoor workers due to occupational heat stress",
+      "description": "",
+      "chartType": "line",
+      "data": {
+        "variables": [
+          "Health|Mortality|Occupational Heat Stress|Outdoor Workers|Universal Access by 2050|26 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Outdoor Workers|Universal Access by 2050|23 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Outdoor Workers|Autonomous Access|26 °C [per 100,000 people]",
+          "Health|Mortality|Occupational Heat Stress|Outdoor Workers|Autonomous Access|23 °C [per 100,000 people]"
+        ]
+      }
+    }
+  ]
+}
