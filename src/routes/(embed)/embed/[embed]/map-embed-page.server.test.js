@@ -56,9 +56,17 @@ test.each([
   ['a choropleth without a variable', { ...definition, variable: '' }],
   ['an unknown map type', { ...definition, type: 'heatmap' }],
   ['a level the scoreboard does not draw', { ...definition, level: 'NUTS9' }],
+  ['a non-string unit', { ...definition, unit: { nested: 'people' } }],
+  ['a non-string model', { ...definition, model: { nested: 'Model' } }],
 ])('rejects %s as a bad request', async (_, map) => {
   const fetch = vi.fn(requestFetch);
   await expect(load({ fetch, params: { embed: MAP_EMBED_UID }, url: embedUrl({ map }) })).rejects.toMatchObject({ status: 400 });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('rejects an unknown region as a bad request before fetching', async () => {
+  const fetch = vi.fn(requestFetch);
+  await expect(load({ fetch, params: { embed: MAP_EMBED_UID }, url: embedUrl({ region: 'Atlantis' }) })).rejects.toMatchObject({ status: 400 });
   expect(fetch).not.toHaveBeenCalled();
 });
 

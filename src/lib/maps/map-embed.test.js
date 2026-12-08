@@ -43,10 +43,18 @@ describe('map embed links', () => {
     ['no definition', '?scenario=CurrentPolicies&region=Austria&year=2050'],
     ['a definition without a name', '?map[type]=choropleth&scenario=CurrentPolicies&region=Austria&year=2050'],
     ['no scenario', '?map[name]=Heat&region=Austria&year=2050'],
+    ['whitespace-only scenario', '?map[name]=Heat&scenario=%20&region=Austria&year=2050'],
     ['no region', '?map[name]=Heat&scenario=CurrentPolicies&year=2050'],
+    ['whitespace-only region', '?map[name]=Heat&scenario=CurrentPolicies&region=%20&year=2050'],
     ['a year that is not four digits', '?map[name]=Heat&scenario=CurrentPolicies&region=Austria&year=50'],
   ])('treats a link with %s as incomplete', (_, search) => {
     expect(parseMapEmbed(new URL(`https://provide.example/embed/map${search}`))).toBeUndefined();
+  });
+
+  test('drops whitespace-only rasterScenario values', () => {
+    const url = new URL(`https://provide.example/embed/map?${stringify(mapEmbedParams(raster, selection, scenarios), MAP_EMBED_QUERY_OPTIONS)}`);
+    url.searchParams.set('rasterScenario', '   ');
+    expect(parseMapEmbed(url).rasterScenario).toBeUndefined();
   });
 
   test('wraps the definition in a topic the scoreboard accepts', () => {

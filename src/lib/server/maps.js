@@ -2,6 +2,7 @@ import { error } from '@sveltejs/kit';
 import { HEAVY_TIMEOUT_MS, requestJson } from '$lib/requests/index.js';
 import { catalogApiUrl } from '$utils/apis.js';
 import { MAP_EMBED_SECTOR, mapEmbedTopic } from '$lib/maps/map-embed.js';
+import { scoreboardCountry } from '../../../api/scoreboard/countries.ts';
 import { validateTopic } from '../../../api/scoreboard/topics.js';
 
 function reportFailure(operation, reason) {
@@ -14,6 +15,9 @@ function reportFailure(operation, reason) {
  * request — before anything is fetched — rather than as missing data.
  */
 export function mapEmbedTopicOrFail(definition, selection) {
+  if (selection.region !== undefined && selection.region !== 'all' && !scoreboardCountry(selection.region)) {
+    error(400, 'Unknown scoreboard region');
+  }
   const topic = mapEmbedTopic(definition, selection);
   try {
     validateTopic(topic);
@@ -39,6 +43,7 @@ export async function loadMapFromTopic({ topic, scenario, region, year, fetch, s
   } catch (reason) {
     signal?.throwIfAborted();
     if (reason?.name === 'AbortError') throw reason;
+    if (reason?.status >= 400 && reason?.status < 500) error(reason.status, reason.message);
     reportFailure('load-map-definition', reason);
     return { status: 'error', values: [], metadata: null, error: 'Map data could not be loaded.' };
   }

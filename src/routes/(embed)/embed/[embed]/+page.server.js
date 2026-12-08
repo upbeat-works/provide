@@ -12,7 +12,7 @@ async function loadMapEmbed({ fetch, request, url }) {
   if (!embed) return { map: undefined };
   const { definition, scenario, rasterScenario, region, year } = embed;
   const signal = request?.signal;
-  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, year });
+  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, region, year });
   const [result, labels] = await Promise.all([
     loadMapFromTopic({ topic, scenario, region, year, fetch, signal }),
     loadScenarioLabels(fetch, { ids: [scenario], signal }),

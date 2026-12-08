@@ -54,11 +54,11 @@ export function mapEmbedTopic(definition, { scenario, rasterScenario, year }) {
  */
 export function parseMapEmbed(url) {
   const { map } = parse(url.search, { ignoreQueryPrefix: true, comma: true });
-  const scenario = url.searchParams.get('scenario');
-  const region = url.searchParams.get('region');
-  const year = url.searchParams.get('year');
-  const rasterScenario = url.searchParams.get('rasterScenario') ?? undefined;
-  if (!map || typeof map !== 'object' || typeof map.name !== 'string' || !map.name.trim()) return undefined;
+  const scenario = url.searchParams.get('scenario')?.trim();
+  const region = url.searchParams.get('region')?.trim();
+  const year = url.searchParams.get('year')?.trim();
+  const rasterScenario = url.searchParams.get('rasterScenario')?.trim() || undefined;
+  if (!map || typeof map !== 'object' || Array.isArray(map) || typeof map.name !== 'string' || !map.name.trim()) return undefined;
   if (!scenario || !region || !year || !/^\d{4}$/.test(year)) return undefined;
   // `qs` reads a one-colour ramp written without `[]` as text; a ramp is a list.
   if (typeof map.colorRamp === 'string') map.colorRamp = [map.colorRamp];

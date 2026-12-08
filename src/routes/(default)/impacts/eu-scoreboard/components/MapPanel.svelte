@@ -168,7 +168,10 @@
       return;
     }
     const url = new URL($page.url);
-    url.searchParams.set('region', country.name);
+    // Keep qs list commas in `map[...]` unencoded; URLSearchParams re-encodes them as `%2C`.
+    const params = url.search.slice(1).split('&').filter((param) => param && !new URLSearchParams(param).has('region'));
+    params.push(`region=${encodeURIComponent(country.name)}`);
+    url.search = `?${params.join('&')}`;
     void goto(url, { keepFocus: true, noScroll: true });
   }
 
