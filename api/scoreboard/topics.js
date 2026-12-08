@@ -23,10 +23,19 @@ export function validateTopic(topic) {
   requireField(map && typeof map === 'object', 'map is required');
   uniqueNames(map.indicators, 'name', 'map.indicators');
   uniqueNames(map.scenarios, 'id', 'map.scenarios');
+  for (const scenario of map.scenarios) {
+    requireField(scenario.rasterName === undefined || text(scenario.rasterName), `${scenario.id}: rasterName must be a nonempty string`);
+  }
   requireField(map.scenarios.length > 0, 'map.scenarios must not be empty');
   requireField(Array.isArray(map.years) && map.years.length > 0 && map.years.every((year) => Number.isInteger(year) && year >= 1000 && year <= 9999), 'map.years must contain four-digit numbers');
   requireField(map.defaultIndicator == null || map.indicators.some(({ name }) => name === map.defaultIndicator), 'map.defaultIndicator must name an indicator');
   for (const indicator of map.indicators) {
+    requireField(indicator.unit === undefined || text(indicator.unit), `${indicator.name}: unit must be a nonempty string`);
+    requireField(indicator.model === undefined || text(indicator.model), `${indicator.name}: model must be a nonempty string`);
+    requireField(
+      indicator.colorRamp === undefined || (Array.isArray(indicator.colorRamp) && indicator.colorRamp.every(text)),
+      `${indicator.name}: colorRamp must be a list of strings`
+    );
     if (indicator.type === 'choropleth') {
       requireField(text(indicator.variable), `${indicator.name}: variable is required`);
       requireField(['NUTS1', 'NUTS2', 'NUTS3'].includes(indicator.level), `${indicator.name}: level must be NUTS1, NUTS2 or NUTS3`);
