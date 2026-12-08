@@ -40,6 +40,7 @@
   $: if (!isOpen) {
     stagedKey = keyFor(topic?.uid, selected?.uid);
     hoveredKey = lastHovered = null;
+    term = '';
     collapsed = Object.fromEntries(topics.map(({ uid }) => [uid, uid !== topic?.uid]));
   }
   // Keep the last row previewed so the panel does not blank as the pointer
@@ -60,24 +61,27 @@
   // The sidebar owns the scroll container.
   $: if (listBox?.parentElement) (term, (listBox.parentElement.scrollTop = 0));
 
+  const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+  const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (character) => HTML_ESCAPES[character]);
+
   function highlight(text, matches) {
     const match = matches?.find((m) => m.key === 'label');
-    if (!match) return text;
+    if (!match) return escapeHtml(text);
     let marked = '';
     for (let i = 0; i < match.indices.length; i++) {
       const [start, end] = match.indices[i];
-      if (i === 0 && start !== 0) marked += text.substring(0, start);
-      marked += `<mark>${text.substring(start, end + 1)}</mark>`;
+      if (i === 0 && start !== 0) marked += escapeHtml(text.substring(0, start));
+      marked += `<mark>${escapeHtml(text.substring(start, end + 1))}</mark>`;
       const nextStart = match.indices[i + 1]?.[0] ?? text.length;
-      if (end !== text.length - 1) marked += text.substring(end + 1, nextStart);
+      if (end !== text.length - 1) marked += escapeHtml(text.substring(end + 1, nextStart));
     }
     return marked;
   }
 
   const rowsOf = (item) =>
     item.indicators.length
-      ? item.indicators.map(({ name }) => ({ key: keyFor(item.uid, name), label: name, html: name }))
-      : [{ key: item.uid, label: `${item.label} charts`, html: 'Charts only' }];
+      ? item.indicators.map(({ name }) => ({ key: keyFor(item.uid, name), label: name, text: name, html: escapeHtml(name) }))
+      : [{ key: item.uid, label: `${item.label} charts`, text: 'Charts only', html: 'Charts only' }];
 
   $: searching = term.trim().length > 0;
   $: entries = topics.flatMap((item) => rowsOf(item).map((row) => ({ ...row, topicUid: item.uid })));
@@ -99,6 +103,9 @@
     });
   }
 
+  $: visibleKeys = new Set(tree.flatMap((item) => (searching || !collapsed[item.uid] ? item.rows.map(({ key }) => key) : [])));
+  $: if (hoveredKey && !visibleKeys.has(hoveredKey)) hoveredKey = null;
+  $: if (lastHovered && !visibleKeys.has(lastHovered)) lastHovered = null;
   $: stagedIndicator = stagedTopic?.indicators.find(({ name }) => name === staged);
   $: stagedOption = stagedIndicator ? { uid: stagedIndicator.name, label: stagedIndicator.name } : undefined;
   $: details = detailsFor(hoveredKey ?? lastHovered, topics) ?? detailsFor(stagedKey, topics);
@@ -152,8 +159,9 @@
                   let:checked
                   class="block focus:bg-surface-weaker focus:outline-none"
                   on:focus={() => (hoveredKey = row.key)}
+                  on:blur={() => { if (hoveredKey === row.key) hoveredKey = null; }}
                 >
-                  <InteractiveListItem uid={row.key} label={row.html} selected={checked} focusable={false} bind:hovered={hoveredKey} />
+                  <InteractiveListItem uid={row.key} label={row.text} html={row.html} selected={checked} focusable={false} bind:hovered={hoveredKey} />
                 </RadioGroupOption>
               {/each}
             {/if}

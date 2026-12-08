@@ -24,8 +24,9 @@
   aria-expanded={open}
   {disabled}
   on:click={() => dispatch('toggle')}
+  on:keydown={(event) => { if (event.key === ' ') event.stopPropagation(); }}
 >
-  <span>{@html html ?? label}</span>
+  <span>{#if html !== undefined}{@html html}{:else}{label}{/if}</span>
   <span class="flex items-center gap-2">
     {#if count !== undefined}<span class="tabular-nums text-text-weaker">{count}</span>{/if}
     <Chevron class="h-4 w-4" isOpen={open} />

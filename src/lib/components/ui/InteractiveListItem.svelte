@@ -2,6 +2,7 @@
   let clazz = '';
   export { clazz as class };
   export let label;
+  export let html = undefined;
   export let uid;
   export let icon;
   export let selected;
@@ -34,5 +35,5 @@
   title={label}
 >
   {#if icon && !isWindows}<i class="not-italic font-emoji font-normal" aria-hidden role="presentation">{icon}</i>{/if}
-  <span class:font-bold={emphasize} class="truncate">{@html label}</span>
+  <span class:font-bold={emphasize} class="truncate">{@html html ?? label}</span>
 </span>

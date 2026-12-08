@@ -171,3 +171,66 @@ test('applies a topic without a map indicator', async () => {
 
   expect(change.mock.calls[0][0].detail).toEqual({ topic: { uid: 'charts-only', label: 'Charts only' }, indicator: undefined });
 });
+
+test('toggles a topic heading with Space inside the radio group', async () => {
+  const user = userEvent.setup();
+  render(IndicatorPicker, propsFor('testing'));
+  await user.click(screen.getByRole('button', { name: /^Indicator:/ }));
+
+  const heading = screen.getByRole('button', { name: 'Expand Socioeconomic' });
+  heading.focus();
+  await user.keyboard(' ');
+  expect(screen.getByRole('button', { name: 'Collapse Socioeconomic' }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' })).toBeTruthy();
+});
+
+test('clears the search term when closing without Apply', async () => {
+  render(IndicatorPicker, propsFor('testing'));
+  await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'fatalities' } });
+  expect(screen.queryByRole('radio', { name: 'Maximum Air Temperature' })).toBeNull();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
+
+  expect(screen.getByRole('searchbox').value).toBe('');
+  expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' })).toBeTruthy();
+});
+
+test('falls back to staged details when a previewed row blurs, collapses, or is filtered out', async () => {
+  render(IndicatorPicker, propsFor('testing'));
+  await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Socioeconomic' }));
+  const fatalities = screen.getByRole('radio', { name: 'Heat wave fatalities' });
+  await fireEvent.focus(fatalities);
+  expect(screen.getByRole('heading', { name: 'Heat wave fatalities' })).toBeTruthy();
+
+  await fireEvent.blur(fatalities);
+  await fireEvent.click(screen.getByRole('button', { name: 'Collapse Socioeconomic' }));
+  expect(screen.getByRole('heading', { name: 'Maximum Air Temperature' })).toBeTruthy();
+
+  await fireEvent.mouseOver(within(screen.getByRole('radio', { name: 'Mean Air Temperature' })).getByText('Mean Air Temperature'));
+  expect(screen.getByRole('heading', { name: 'Mean Air Temperature' })).toBeTruthy();
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'fatalities' } });
+  expect(screen.getByRole('heading', { name: 'Maximum Air Temperature' })).toBeTruthy();
+});
+
+test('keeps search tooltip titles plain and escapes HTML in topic and indicator labels', async () => {
+  const props = propsFor('testing');
+  props.topics = [
+    ...props.topics,
+    {
+      uid: 'unsafe',
+      label: 'Unsafe <img src=x onerror=alert(1)>',
+      indicators: [{ name: 'Heat <img src=x onerror=alert(2)> risk', variable: 'Heat|Risk', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' }],
+    },
+  ];
+  const { container } = render(IndicatorPicker, props);
+  await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Heat' } });
+
+  const item = within(screen.getByRole('radio', { name: 'Heat <img src=x onerror=alert(2)> risk' })).getByText((_, el) => el?.hasAttribute?.('title'));
+  expect(item.getAttribute('title')).toBe('Heat <img src=x onerror=alert(2)> risk');
+  expect(item.getAttribute('title')).not.toContain('<mark>');
+  expect(container.querySelector('img')).toBeNull();
+});
