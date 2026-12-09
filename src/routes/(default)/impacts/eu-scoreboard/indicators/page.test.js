@@ -272,7 +272,12 @@ test.each(['', 'Austria'])('keeps the selected indicator when showing all countr
 
   await fireEvent.click(screen.getByRole('button', { name: /^Geography:/ }));
   await fireEvent.input(screen.getByPlaceholderText('Search geography'), { target: { value: search } });
-  await fireEvent.click(screen.getAllByRole('button', { name: /^All .*countries/ })[0]);
+  expect(screen.getAllByRole('button', { name: 'Europe' })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /All countries/i })).toBeNull();
+  expect(screen.queryByText(/^View (scoreboard ranking|all countries)$/i)).toBeNull();
+  expect(screen.queryByText(/^Explore indicators$/i)).toBeNull();
+  expect(screen.queryByText(/Adds the Indicator filter/i)).toBeNull();
+  await fireEvent.click(screen.getByRole('button', { name: 'Europe' }));
 
   const url = goto.mock.calls[0][0];
   expect(url.pathname).toBe('/impacts/eu-scoreboard/indicators');

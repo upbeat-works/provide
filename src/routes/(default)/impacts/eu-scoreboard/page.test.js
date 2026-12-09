@@ -237,7 +237,7 @@ test('puts Geography before Topic, Scenario and Year', () => {
   render(Page, { data: dataFor('empty') });
   const fields = screen.getAllByRole('button', { name: /^(Geography|Topic|Scenario|Year):/ });
   expect(fields.map((button) => button.getAttribute('aria-label'))).toEqual([
-    'Geography: All countries - ranking', 'Topic: Heat stress', 'Scenario: CurrentPolicies', 'Year: 2050',
+    'Geography: Europe', 'Topic: Heat stress', 'Scenario: CurrentPolicies', 'Year: 2050',
   ]);
 });
 
@@ -282,11 +282,14 @@ test('opens indicators from the geography selector', async () => {
   expect(url.searchParams.get('year')).toBe('2050');
 });
 
-test('lists all countries once in the geography selector, not again as Europe', async () => {
+test('lists Europe once in the geography selector without extra section headers', async () => {
   render(Page, { data: dataFor('empty') });
   await openFilter('Geography');
-  expect(screen.getAllByRole('button', { name: /^All countries/ })).toHaveLength(1);
-  expect(screen.queryByRole('button', { name: 'Europe' })).toBeNull();
+  expect(screen.getAllByRole('button', { name: 'Europe' })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /All countries/i })).toBeNull();
+  expect(screen.queryByText(/^View (scoreboard ranking|all countries)$/i)).toBeNull();
+  expect(screen.queryByText(/^Explore indicators$/i)).toBeNull();
+  expect(screen.queryByText(/Adds the Indicator filter/i)).toBeNull();
 });
 
 test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps the other choices: %s', (hash) => {
