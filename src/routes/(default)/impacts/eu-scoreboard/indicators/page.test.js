@@ -264,20 +264,25 @@ test('colours both compared maps on one scale', async () => {
 });
 
 
-test.each(['', 'Austria'])('keeps the selected indicator when showing all countries after searching %s', async (search) => {
+test.each(['', 'Europe'])('keeps the selected indicator when selecting Europe after searching %s', async (search) => {
   render(Page, {
     data: common,
     url: new URL('http://localhost/impacts/eu-scoreboard/indicators?sector=testing&indicator=Maximum%20Air%20Temperature&region=Austria&scenario=scenario&year=2050'),
   });
 
   await fireEvent.click(screen.getByRole('button', { name: /^Geography:/ }));
-  await fireEvent.input(screen.getByPlaceholderText('Search geography'), { target: { value: search } });
+  const searchInput = screen.getByPlaceholderText('Search geography');
+  await fireEvent.input(searchInput, { target: { value: search } });
   expect(screen.getAllByRole('button', { name: 'Europe' })).toHaveLength(1);
   expect(screen.queryByRole('button', { name: /All countries/i })).toBeNull();
   expect(screen.queryByText(/^View (scoreboard ranking|all countries)$/i)).toBeNull();
   expect(screen.queryByText(/^Explore indicators$/i)).toBeNull();
   expect(screen.queryByText(/Adds the Indicator filter/i)).toBeNull();
-  await fireEvent.click(screen.getByRole('button', { name: 'Europe' }));
+
+  const europe = screen.getByRole('button', { name: 'Europe' });
+  expect(searchInput.compareDocumentPosition(europe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(europe.closest('ul').querySelectorAll('button')[0]).toBe(europe);
+  await fireEvent.click(europe);
 
   const url = goto.mock.calls[0][0];
   expect(url.pathname).toBe('/impacts/eu-scoreboard/indicators');

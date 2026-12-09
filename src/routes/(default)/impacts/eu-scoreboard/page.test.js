@@ -290,6 +290,11 @@ test('lists Europe once in the geography selector without extra section headers'
   expect(screen.queryByText(/^View (scoreboard ranking|all countries)$/i)).toBeNull();
   expect(screen.queryByText(/^Explore indicators$/i)).toBeNull();
   expect(screen.queryByText(/Adds the Indicator filter/i)).toBeNull();
+
+  const search = screen.getByPlaceholderText('Search geography');
+  const europe = screen.getByRole('button', { name: 'Europe' });
+  expect(search.compareDocumentPosition(europe) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(europe.closest('ul').querySelectorAll('button')[0]).toBe(europe);
 });
 
 test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps the other choices: %s', (hash) => {

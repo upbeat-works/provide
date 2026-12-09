@@ -42,17 +42,16 @@
     void goto(url, { keepFocus: true, noScroll: true });
   }
 
-  function showAllCountries(close) {
-    if (!ranking) {
-      close();
-      select('region', allCountries);
+  function selectRegion(option) {
+    if (!option?.uid) return;
+    if (option.uid === 'all' && ranking) {
+      const url = new URL($page.url);
+      url.pathname = base;
+      url.searchParams.delete('region');
+      void goto(url, { keepFocus: true, noScroll: true });
       return;
     }
-    const url = new URL($page.url);
-    url.pathname = base;
-    url.searchParams.delete('region');
-    close();
-    void goto(url, { keepFocus: true, noScroll: true });
+    select('region', option);
   }
 </script>
 
@@ -62,28 +61,12 @@
   {#if filter.key === 'region'}
     <FilterSelect
       label="Geography"
-      options={choicesFor(options, selected).filter(({ uid }) => uid !== 'all')}
-      selected={ranking ? undefined : selected}
+      options={[allCountries, ...choicesFor(options, selected).filter(({ uid }) => uid !== 'all')]}
+      selected={ranking ? allCountries : selected}
       placeholder="Search geography"
-      panelWidth="w-[24.5rem]"
       buttonAllLabel={allCountries.label}
-      on:change={({ detail }) => select('region', detail)}
-    >
-      <svelte:fragment slot="before-search" let:close>
-        <div class="border-b border-contour-weakest py-2">
-          <button
-            type="button"
-            class="w-full px-4 py-2 text-left text-sm hover:bg-surface-weaker"
-            class:bg-surface-weaker={ranking || selected?.uid === 'all'}
-            class:font-semibold={ranking || selected?.uid === 'all'}
-            class:text-theme-base={ranking || selected?.uid === 'all'}
-            on:click={() => showAllCountries(close)}
-          >
-            {allCountries.label}
-          </button>
-        </div>
-      </svelte:fragment>
-    </FilterSelect>
+      on:change={({ detail }) => selectRegion(detail)}
+    />
   {:else if filter.key === 'indicator'}
     <IndicatorPicker
       topics={data.scoreboard.sectors}
