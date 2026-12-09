@@ -125,6 +125,9 @@ describe('scoreboard requests', () => {
       mapPath({ indicator: 'Missing' }),
       mapPath({ scenario: 'Missing' }),
       mapPath({ region: 'Canada' }),
+      mapPath({ region: 'Albania' }),
+      mapPath({ region: 'Turkey' }),
+      mapPath({ region: 'Ukraine' }),
       mapPath({ year: '2041' }),
       mapPath({ sector: 'missing' }),
       '/api/scoreboard/map?sector=testing',
@@ -257,8 +260,16 @@ describe('scoreboard requests', () => {
     }
   });
 
-  test('accepts Ukraine when its boundary source has no regional features', async () => {
-    const response = await request(mapPath({ region: 'Ukraine' }));
+  test('accepts a country when its boundary source has no regional features', async () => {
+    const configured = getScoreboard('testing');
+    const indicator = { ...configured.indicator, level: 'NUTS3' };
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...configured,
+      indicator,
+      map: { ...configured.map, indicators: [indicator] },
+    } as never);
+
+    const response = await request(mapPath({ region: 'Bosnia and Herzegovina' }));
 
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ status: 'empty', values: [] });
@@ -342,6 +353,9 @@ test('queries country rows when the Europe level is NUTS0', async () => {
   const regions = tabulate.mock.calls[0][0].region.name_in;
   expect(regions).toContain('Austria');
   expect(regions).toContain('France');
+  expect(regions).not.toContain('Albania');
+  expect(regions).not.toContain('Turkey');
+  expect(regions).not.toContain('Ukraine');
   expect(regions).not.toContain('AT11');
 });
 

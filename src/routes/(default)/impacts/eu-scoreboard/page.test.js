@@ -124,7 +124,10 @@ test('ranks only countries covered by the shared boundary list', async () => {
     await fireEvent.click(next);
   }
 
-  expect(labels).toContain('Ukraine');
+  expect(labels).toContain('Austria');
+  expect(labels).not.toContain('Albania');
+  expect(labels).not.toContain('Turkey');
+  expect(labels).not.toContain('Ukraine');
   expect(labels).not.toContain('Moldova');
 });
 
@@ -209,15 +212,15 @@ test('view tabs add the resolved default country and keep the indicator', () => 
 
 test('view tabs retain a valid country', () => {
   const data = dataFor('empty');
-  data.selection.region = option('Ukraine');
+  data.selection.region = option('France');
   render(Page, {
     data,
     url: new URL(
-      'http://localhost/impacts/eu-scoreboard?sector=heat-stress&indicator=Maximum%20Air%20Temperature&scenario=CurrentPolicies&region=Ukraine&year=2050'
+      'http://localhost/impacts/eu-scoreboard?sector=heat-stress&indicator=Maximum%20Air%20Temperature&scenario=CurrentPolicies&region=France&year=2050'
     ),
   });
 
-  expect(new URL(screen.getByRole('link', { name: 'Indicators' }).href).searchParams.get('region')).toBe('Ukraine');
+  expect(new URL(screen.getByRole('link', { name: 'Indicators' }).href).searchParams.get('region')).toBe('France');
 });
 
 test('sector choices come from server-loaded scoreboard data', async () => {
@@ -244,10 +247,10 @@ test('puts Geography before Topic, Scenario and Year', () => {
 test('opens an unscored country polygon using the shared country list', async () => {
   render(Page, { data: dataFor('empty') });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Select Turkey' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Select Malta' }));
 
   expect(goto).toHaveBeenCalledOnce();
-  expect(new URL(goto.mock.calls[0][0], 'http://localhost').searchParams.get('region')).toBe('Turkey');
+  expect(new URL(goto.mock.calls[0][0], 'http://localhost').searchParams.get('region')).toBe('Malta');
 });
 
 test('country navigation from ranking resets a previously selected indicator', async () => {
@@ -258,11 +261,11 @@ test('country navigation from ranking resets a previously selected indicator', a
   });
   render(Page, { data });
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Select Turkey' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Select Malta' }));
 
   const mapUrl = new URL(goto.mock.calls[0][0], 'http://localhost');
   const rankingLink = rankingRows()[0].querySelector('a');
-  for (const [url, country] of [[mapUrl, 'Turkey'], [new URL(rankingLink.href), rankingLink.textContent]]) {
+  for (const [url, country] of [[mapUrl, 'Malta'], [new URL(rankingLink.href), rankingLink.textContent]]) {
     const destination = load({ data: { scoreboard }, url });
     expect(destination.selection.indicator.uid).toBe('Maximum Air Temperature');
     expect(destination.selection.region.uid).toBe(country);
@@ -284,8 +287,8 @@ test.each(['Europe', 'Austria'])('opens indicators from the geography selector: 
 
 test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps the other choices: %s', (hash) => {
   const data = dataFor('empty');
-  data.selection.region = option('Ukraine');
-  render(Page, { data, url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?sector=heat-stress&region=Ukraine${hash}`) });
+  data.selection.region = option('France');
+  render(Page, { data, url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?sector=heat-stress&region=France${hash}`) });
   const url = new URL(screen.getByRole('link', { name: 'Ranking' }).href);
   const result = load({ data, url });
   expect(result.selection.region).toEqual({ uid: 'all', label: 'Europe' });
