@@ -102,6 +102,52 @@
         "rangeLow": "5th Percentile",
         "rangeHigh": "95th Percentile"
       }
+    },
+    {
+      "chartId": "lpl-indoor-workers-low",
+      "title": "Loss of low-intensity labour productivity of indoor workers due to occupational heat stress",
+      "description": "",
+      "chartType": "line",
+      "data": {
+        "variables": [
+          "Labor Force|Productivity Loss|Indoor Workers|Low Intensity|Autonomous Access|23 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Low Intensity|Autonomous Access|26 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Low Intensity|No Air Conditioning Effect",
+          "Labor Force|Productivity Loss|Indoor Workers|Low Intensity|Universal Access by 2050|23 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Low Intensity|Universal Access by 2050|26 °C"
+        ]
+      }
+    },
+    {
+      "chartId": "lpl-indoor-workers-medium",
+      "title": "Loss of medium-intensity labour productivity of indoor workers due to occupational heat stress",
+      "description": "",
+      "chartType": "line",
+      "data": {
+        "variables": [
+          "Labor Force|Productivity Loss|Indoor Workers|Medium Intensity|Autonomous Access|23 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Medium Intensity|Autonomous Access|26 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Medium Intensity|No Air Conditioning Effect",
+          "Labor Force|Productivity Loss|Indoor Workers|Medium Intensity|Universal Access by 2050|23 °C",
+          "Labor Force|Productivity Loss|Indoor Workers|Medium Intensity|Universal Access by 2050|26 °C"
+        ]
+      }
+    },
+    {
+      "chartId": "lpl-outdoor-workers-high",
+      "title": "Loss of high-intensity labour productivity of outdoor workers due to occupational heat stress",
+      "description": "",
+      "chartType": "line",
+      "data": {
+        "variables": [
+          "Labor Force|Productivity Loss|Outdoor Workers|High Intensity|Not Protectable by Air Conditioning"
+        ]
+      }
     }
   ]
 }
+
+
+
+
+	
