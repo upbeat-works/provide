@@ -6,4 +6,4 @@
   export let selectable = false;
 </script>
 
-<div data-testid="country-outline" data-highlight={highlight} data-values={JSON.stringify(values)}></div>
+<div data-testid="country-outline" data-highlight={highlight} data-values={JSON.stringify(values)} data-countries={JSON.stringify((shape?.features ?? []).map(({ properties }) => properties?.geoId))}></div>

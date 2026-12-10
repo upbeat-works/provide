@@ -95,4 +95,13 @@ describe('scoreboard choices', () => {
     const options = createScoreboardOptions(scoreboard);
     expect(resolveSelection(scoreboard, options, { region: 'all' }).region).toEqual({ uid: 'all', label: 'Europe' });
   });
+
+  test('excludes Albania, Turkey, and Ukraine from region options and URL resolution', () => {
+    const options = createScoreboardOptions(scoreboard);
+    const names = options.regions.map(({ uid }) => uid);
+    for (const hidden of ['Albania', 'Turkey', 'Ukraine']) {
+      expect(names).not.toContain(hidden);
+      expect(resolveSelection(scoreboard, options, { region: hidden }).region).toEqual({ uid: 'all', label: 'Europe' });
+    }
+  });
 });

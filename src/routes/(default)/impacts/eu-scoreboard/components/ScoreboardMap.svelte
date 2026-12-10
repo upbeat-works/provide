@@ -98,6 +98,11 @@
   // unless it asks for `activation`.
   let interactive = false;
   const SCOREBOARD_ISO3 = SCOREBOARD_COUNTRIES.map(({ iso3 }) => iso3).filter(Boolean);
+  const SCOREBOARD_ISO3_SET = new Set(SCOREBOARD_ISO3);
+  const scoreboardShape = (shape) => ({
+    ...shape,
+    features: (shape?.features ?? []).filter(({ properties }) => SCOREBOARD_ISO3_SET.has(properties?.geoId)),
+  });
   const zoomRange = [-1, 14];
 </script>
 
@@ -105,8 +110,9 @@
   {#await shapes}
     <MapLoading />
   {:then shape}
-    {@const frame = (framedCountries.length && countriesBounds(shape, framedCountries)) || bounds}
-    {@const rasterMask = shape.features?.find(({ properties }) => properties?.geoId === selectedIso3)}
+    {@const countryShape = scoreboardShape(shape)}
+    {@const frame = (framedCountries.length && countriesBounds(countryShape, framedCountries)) || bounds}
+    {@const rasterMask = countryShape.features?.find(({ properties }) => properties?.geoId === selectedIso3)}
     <MapProvider bounds={frame} fitBoundsOptions={{ padding }} {zoomRange} {interactive}>
       <ZoomControl />
       {#if regionalState.status === 'ready'}
@@ -116,7 +122,7 @@
         <RasterGrid {grid} {classes} mask={rasterMask} />
       {/if}
       <NutsChoropleth
-        {shape}
+        shape={countryShape}
         values={regional || raster ? [] : countryValues(values, SCOREBOARD_COUNTRIES)}
         classes={regional || raster ? [] : classes}
         highlight={selectedIso3}
