@@ -8,9 +8,12 @@
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { RUNTIME_GEOGRAPHIES } from '$stores/meta.js';
   import { RUNTIME_CATALOG_SELECTION } from '$stores/state.js';
+  import { filterScoreboardAnalysisCards } from '$lib/content/feature-flags.js';
 
   export let data;
   $: ({ projectSection } = data);
+  $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
+  $: analysisCards = filterScoreboardAnalysisCards(data.analysisCards, showEuScoreboard);
   $: caseStudies = data.caseStudies.map((study) => {
     const geography = $RUNTIME_GEOGRAPHIES.geographies.find((entry) => entry.geoId === study.city.uid || entry.id === study.city.uid);
     if (!geography) return study;
@@ -38,7 +41,7 @@
 <div class="mx-auto max-w-7xl lg:px-6">
   <div class="border-x border-dashed border-contour-weakest">
     <SectionExplore />
-    <SectionAnalysis customCards={data.analysisCards} />
+    <SectionAnalysis customCards={analysisCards} />
   </div>
 </div>
 <div class="bg-gold-50 border-t border-contour-weakest py-24">

@@ -1,4 +1,6 @@
 <script>
+  import { page } from '$app/stores';
+  import { sanitizeProjectSection } from '$lib/content/feature-flags.js';
   import ProjectCard from '../components/ProjectCard.svelte';
 
   // Editorial content, straight from Strapi (`landing-project`, mapped by
@@ -6,10 +8,12 @@
   // in which case the block is skipped rather than rendered empty.
   export let content = null;
 
-  $: ({ titleLines = [], intro = null, highlights = null } = content ?? {});
+  $: showEuScoreboard = $page.data?.featureFlags?.euScoreboard === true;
+  $: visibleContent = sanitizeProjectSection(content, showEuScoreboard);
+  $: ({ titleLines = [], intro = null, highlights = null } = visibleContent ?? {});
 </script>
 
-{#if content}
+{#if visibleContent}
   <section class="pt-20 pb-12">
     <h2 class="text-3xl tracking-wide text-theme-stronger font-normal mb-8">
       {#each titleLines as line, i}{#if i > 0}<br />{/if}{line}{/each}

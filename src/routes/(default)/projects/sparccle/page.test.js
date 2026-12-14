@@ -8,10 +8,9 @@ vi.mock('../../landing-page/sections/SectionExplore.svelte', () => import('../..
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
-test('hides the EU Scoreboard card on the SPARCCLE project page by default', () => {
+test('renders the SPARCCLE page on direct visit while hiding the EU Scoreboard card by default', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   render(Page, { data: { caseStudies: [], projectSection: null } });
 
@@ -22,8 +21,7 @@ test('hides the EU Scoreboard card on the SPARCCLE project page by default', () 
 
 test('hides the EU Scoreboard card on the SPARCCLE project page when the flag is false', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  vi.stubEnv('VITE_ENABLE_EU_SCOREBOARD', 'false');
-  render(Page, { data: { caseStudies: [], projectSection: null } });
+  render(Page, { data: { caseStudies: [], projectSection: null, featureFlags: { euScoreboard: false } } });
 
   expect(screen.getByRole('heading', { level: 1, name: /SPARCCLE/ })).toBeTruthy();
   expect(screen.queryByRole('link', { name: /EU Scoreboard/ })).toBeNull();
@@ -32,8 +30,7 @@ test('hides the EU Scoreboard card on the SPARCCLE project page when the flag is
 
 test('opens the EU Scoreboard tool from the SPARCCLE project page when enabled', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  vi.stubEnv('VITE_ENABLE_EU_SCOREBOARD', 'true');
-  render(Page, { data: { caseStudies: [], projectSection: null } });
+  render(Page, { data: { caseStudies: [], projectSection: null, featureFlags: { euScoreboard: true } } });
 
   expect(screen.getByRole('heading', { level: 1, name: /SPARCCLE/ })).toBeTruthy();
   expect(screen.getByRole('link', { name: /EU Scoreboard/ }).getAttribute('href')).toBe('/impacts/eu-scoreboard');

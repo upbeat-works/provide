@@ -9,10 +9,7 @@ vi.mock('$stores/state.js', async () => {
 });
 vi.mock('$utils/url.js', () => ({ checkCurrentLink: (href, page) => page?.url?.pathname?.startsWith(href) }));
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllEnvs();
-});
+afterEach(cleanup);
 
 test('hides the EU Scoreboard from Tools by default', async () => {
   render(Fixture);
@@ -23,8 +20,7 @@ test('hides the EU Scoreboard from Tools by default', async () => {
 });
 
 test('hides the EU Scoreboard from Tools when the flag is false', async () => {
-  vi.stubEnv('VITE_ENABLE_EU_SCOREBOARD', 'false');
-  render(Fixture);
+  render(Fixture, { data: { featureFlags: { euScoreboard: false } } });
   await fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
 
   expect((await screen.findByRole('menuitem', { name: 'Avoid future impacts' })).getAttribute('href')).toBe('/impacts/avoid');
@@ -32,8 +28,7 @@ test('hides the EU Scoreboard from Tools when the flag is false', async () => {
 });
 
 test('opens the EU Scoreboard from Tools when enabled', async () => {
-  vi.stubEnv('VITE_ENABLE_EU_SCOREBOARD', 'true');
-  render(Fixture);
+  render(Fixture, { data: { featureFlags: { euScoreboard: true } } });
   await fireEvent.click(screen.getByRole('button', { name: 'Tools' }));
 
   expect((await screen.findByRole('menuitem', { name: 'Avoid future impacts' })).getAttribute('href')).toBe('/impacts/avoid');

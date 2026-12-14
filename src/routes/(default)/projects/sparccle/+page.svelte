@@ -4,7 +4,7 @@
   import SectionAnalysis from '../../landing-page/sections/SectionAnalysis.svelte';
   import SectionCaseStudies from '../../landing-page/sections/SectionCaseStudies.svelte';
   import SectionProject from '../../landing-page/sections/SectionProject.svelte';
-  import { PATH_EU_SCOREBOARD, PATH_IMPACT, isEuScoreboardEnabled } from '$config';
+  import { PATH_EU_SCOREBOARD, PATH_IMPACT } from '$config';
 
   export let data;
 
@@ -18,7 +18,8 @@
     dataSource: 'SPARCCLE',
   };
 
-  const analysisCards = isEuScoreboardEnabled() ? [scoreboardCard] : [];
+  $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
+  $: analysisCards = showEuScoreboard ? [scoreboardCard] : [];
 </script>
 
 <SparccleHero />

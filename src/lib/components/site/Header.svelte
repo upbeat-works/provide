@@ -22,7 +22,6 @@
     CLASS_SCOREBOARD_BG,
     CLASS_SCOREBOARD_TEXT,
     CLASS_SCOREBOARD_BORDER,
-    isEuScoreboardEnabled,
   } from '$config';
   import NavLink from '$lib/components/navigation/NavLink.svelte';
   import NavDropdown from '$lib/components/navigation/NavDropdown.svelte';
@@ -54,9 +53,9 @@
   // to the route-derived theme.
   $: headerClass = $HEADER_CLASS || `${theme.bg} ${theme.border}`;
 
-  const showEuScoreboard = isEuScoreboardEnabled();
+  $: showEuScoreboard = $page.data?.featureFlags?.euScoreboard === true;
 
-  const items = [
+  $: items = [
     { href: `/${PATH_IMPACT}/${PATH_EXPLORE}`, label: LABEL_EXPLORE },
     {
       label: LABEL_TOOLS,
