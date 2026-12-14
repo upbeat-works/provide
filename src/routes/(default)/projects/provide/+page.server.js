@@ -1,7 +1,12 @@
 import { load as loadLanding } from '../../+page.server.js';
+import { loadProjectPartners } from '$lib/server/site-content.js';
 import { generatePageTitle } from '$utils/meta.js';
 
-export const load = async (event) => ({
-  ...(await loadLanding(event)),
-  title: generatePageTitle('PROVIDE'),
-});
+export const load = async (event) => {
+  const [landing, partnersSection] = await Promise.all([loadLanding(event), loadProjectPartners('provide', event.fetch)]);
+  return {
+    ...landing,
+    partnersSection,
+    title: generatePageTitle('PROVIDE'),
+  };
+};

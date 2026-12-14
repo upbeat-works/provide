@@ -5,6 +5,11 @@
   import ProjectPartners from '../components/ProjectPartners.svelte';
   import SectionCaseStudies from '../../landing-page/sections/SectionCaseStudies.svelte';
   import { RESCUE_PROJECT } from '../project-data.js';
+  import { resolvePartnersSection } from '$lib/content/landing-partners.js';
+
+  export let data = undefined;
+
+  $: partnersSection = resolvePartnersSection(data?.partnersSection, RESCUE_PROJECT.partnersSection);
 </script>
 
 <ProjectHero {...RESCUE_PROJECT.hero} />
@@ -27,4 +32,4 @@
   </div>
 </div>
 
-<ProjectPartners {...RESCUE_PROJECT.partnersSection} />
+<ProjectPartners {...partnersSection} />

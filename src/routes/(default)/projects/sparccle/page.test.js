@@ -41,3 +41,27 @@ test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies
   await fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
 });
+
+test('uses Strapi partnersSection on SPARCCLE when provided', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(Page, {
+    data: {
+      caseStudies: [],
+      projectSection: null,
+      partnersSection: {
+        eyebrow: 'CONSORTIUM',
+        heading: 'Strapi SPARCCLE partners',
+        summary: 'From Strapi.',
+        linkLabel: '',
+        linkHref: '',
+        coordinatorLabel: 'COORDINATOR',
+        mobileInitialCount: 2,
+        partners: [{ name: 'Strapi IIASA', fullName: 'IIASA', country: 'AUSTRIA', coordinator: true }],
+      },
+    },
+  });
+
+  expect(screen.getByRole('heading', { level: 2, name: 'Strapi SPARCCLE partners' })).toBeTruthy();
+  expect(screen.getByText('Strapi IIASA')).toBeTruthy();
+  expect(screen.queryByText('E3M')).toBeNull();
+});

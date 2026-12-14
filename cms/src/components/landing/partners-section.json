@@ -1,0 +1,55 @@
+{
+  "collectionName": "components_landing_partners_sections",
+  "info": {
+    "displayName": "PartnersSection",
+    "icon": "apps",
+    "description": "Consortium partners block with coordinator highlight, partner grid, and mobile expand count."
+  },
+  "options": {},
+  "attributes": {
+    "Eyebrow": {
+      "type": "string",
+      "default": "CONSORTIUM"
+    },
+    "Heading": {
+      "type": "string",
+      "required": true
+    },
+    "Summary": {
+      "type": "text"
+    },
+    "LinkLabel": {
+      "type": "string"
+    },
+    "LinkUrl": {
+      "type": "string"
+    },
+    "CoordinatorLabel": {
+      "type": "string",
+      "default": "COORDINATOR"
+    },
+    "Coordinator": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.partner-item"
+    },
+    "Partners": {
+      "type": "component",
+      "repeatable": true,
+      "component": "landing.partner-item"
+    },
+    "MobileInitialCount": {
+      "type": "integer",
+      "default": 5,
+      "min": 1
+    },
+    "ShowAllLabel": {
+      "type": "string",
+      "default": "Show all {count} partners"
+    },
+    "ShowFewerLabel": {
+      "type": "string",
+      "default": "Show fewer partners"
+    }
+  }
+}

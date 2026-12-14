@@ -26,7 +26,7 @@
     "db:cms:import": "docker compose run --rm cms yarn strapi import --file dumps/strapi-transfer.tar.gz --force",
     "db:cms:rekey": "docker compose run --rm cms node scripts/rekey-scenario-uids.js",
     "db:cms:coverage": "docker compose run --rm cms node scripts/seed-case-study-coverage.js",
-    "test:content": "node --test src/lib/content/landing-analysis-cards.test.mjs test/*.test.mjs",
+    "test:content": "node --test src/lib/content/landing-analysis-cards.test.mjs src/lib/content/landing-partners.test.mjs test/*.test.mjs",
     "test:cms": "cd cms && yarn test",
     "test:cms:migration": "bash scripts/test-cms-upgrade.sh"
   },

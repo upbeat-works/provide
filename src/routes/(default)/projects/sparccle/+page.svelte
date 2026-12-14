@@ -8,12 +8,13 @@
   import SectionAnalysis from '../../landing-page/sections/SectionAnalysis.svelte';
   import SectionCaseStudies from '../../landing-page/sections/SectionCaseStudies.svelte';
   import { SPARCCLE_PROJECT } from '../project-data.js';
+  import { resolvePartnersSection } from '$lib/content/landing-partners.js';
   import { PATH_EU_SCOREBOARD, PATH_IMPACT } from '$config';
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { RUNTIME_CATALOG_SELECTION } from '$stores/state.js';
 
   export let data = undefined;
-  $: void data;
+  $: partnersSection = resolvePartnersSection(data?.partnersSection, SPARCCLE_PROJECT.partnersSection);
 
   // Kept in a dedicated array + conditional block so PR #127's
   // `isEuScoreboardEnabled()` gate can wrap `analysisCards` without touching layout.
@@ -73,4 +74,4 @@
   </div>
 </div>
 
-<ProjectPartners {...SPARCCLE_PROJECT.partnersSection} />
+<ProjectPartners {...partnersSection} />

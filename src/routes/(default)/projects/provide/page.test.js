@@ -37,3 +37,32 @@ test('renders PROVIDE project page without the Provider typo and with tool, fall
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(toggle.textContent).toContain('Show fewer partners');
 });
+
+test('uses Strapi partnersSection when provided and falls back when null', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(Page, {
+    data: {
+      caseStudies: [],
+      projectSection: null,
+      partnersSection: {
+        eyebrow: 'CMS CONSORTIUM',
+        heading: 'Strapi PROVIDE partners',
+        summary: 'Loaded from Strapi.',
+        linkLabel: '',
+        linkHref: '',
+        coordinatorLabel: 'HOST',
+        mobileInitialCount: 1,
+        partners: [
+          { name: 'Strapi Lead', fullName: 'Strapi Lead Org', country: 'AUSTRIA', coordinator: true },
+          { name: 'Strapi Member', fullName: 'Strapi Member Org', country: 'GERMANY', coordinator: false },
+        ],
+      },
+    },
+  });
+
+  expect(screen.getByRole('heading', { level: 2, name: 'Strapi PROVIDE partners' })).toBeTruthy();
+  expect(screen.getByText('HOST')).toBeTruthy();
+  expect(screen.getByText('Strapi Lead')).toBeTruthy();
+  expect(screen.queryByText('HU Berlin')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Show all 2 partners' })).toBeTruthy();
+});

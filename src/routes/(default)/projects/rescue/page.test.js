@@ -35,3 +35,31 @@ test('renders RESCUE project page with 4 highlights, 3 case studies, 17 partners
   expect(screen.queryByText(/View results/)).toBeNull();
   expect(screen.queryByText(/Go deeper/)).toBeNull();
 });
+
+test('uses Strapi partnersSection on RESCUE when provided and falls back when null', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(Page, {
+    data: {
+      partnersSection: {
+        eyebrow: 'CONSORTIUM',
+        heading: 'Strapi RESCUE partners',
+        summary: 'From Strapi.',
+        linkLabel: '',
+        linkHref: '',
+        coordinatorLabel: 'LEAD',
+        mobileInitialCount: 2,
+        partners: [
+          { name: 'Strapi BSC', fullName: 'Barcelona Supercomputing Center', country: 'SPAIN', coordinator: true },
+          { name: 'Strapi GEOMAR', fullName: 'GEOMAR', country: 'GERMANY', coordinator: false },
+          { name: 'Strapi ETH', fullName: 'ETH', country: 'SWITZERLAND', coordinator: false },
+        ],
+      },
+    },
+  });
+
+  expect(screen.getByRole('heading', { level: 2, name: 'Strapi RESCUE partners' })).toBeTruthy();
+  expect(screen.getByText('LEAD')).toBeTruthy();
+  expect(screen.getByText('Strapi BSC')).toBeTruthy();
+  expect(screen.queryByText('UPSaclay')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Show all 3 partners' })).toBeTruthy();
+});
