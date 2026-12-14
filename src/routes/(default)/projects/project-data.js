@@ -69,7 +69,7 @@ export const PROVIDE_PROJECT = {
   },
   scenarios: {
     eyebrow: 'PATHWAYS',
-    heading: 'Scenarios explaines',
+    heading: 'Scenarios explained',
     description:
       'PROVIDE uses a set of 10 emission scenarios that cover a wide range of near-term warming, peak warming and overshoot outcomes. They draw on the IPCC AR6 Illustrative Mitigation Pathways and on SSP-based scenarios, including the high-overshoot SSP5-3.4-OS, plus a stylised pathway in which warming is held at 1.5 °C. Together they span outcomes from current policies to pathways consistent with the Paris Agreement. To assess long-term and overshoot impacts, they are extended to 2300, either stabilising warming or bringing it back down to 1.5 °C, 1 °C or close to pre-industrial levels.',
     link: { label: 'Learn more about the PROVIDE scenarios', href: SCENARIOS_HREF },
@@ -193,7 +193,7 @@ export const SPARCCLE_PROJECT = {
   },
   scenarios: {
     eyebrow: 'PATHWAYS',
-    heading: 'Scenarios explaines',
+    heading: 'Scenarios explained',
     description:
       'SPARCCLE uses stress-test scenarios that combine extreme but plausible climate and socio-economic shocks, developed together with policymakers and sectoral experts. They all start from an SSP3 world, with an ageing population and rising inequality. On top of that they place compound events: extreme heat and drought, multi-year drought followed by flooding, and geopolitical fragmentation that threatens energy security and climate mitigation. Each scenario combines a narrative storyline with modelling from global down to regional EU scale, to assess impacts on health, the economy, public finances and society, and to test how resilient European systems are.',
     link: { label: 'Learn more about the SPARCCLE scenarios', href: SCENARIOS_HREF },
@@ -324,7 +324,7 @@ export const RESCUE_PROJECT = {
   },
   scenarios: {
     eyebrow: 'PATHWAYS',
-    heading: 'Scenarios explaines',
+    heading: 'Scenarios explained',
     description:
       'PLACEHOLDER TEXT uses a set of 10 emission scenarios that cover a wide range of near-term warming, peak warming and overshoot outcomes. They draw on the IPCC AR6 Illustrative Mitigation Pathways and on SSP-based scenarios, including the high-overshoot SSP5-3.4-OS, plus a stylised pathway in which warming is held at 1.5 °C. Together they span outcomes from current policies to pathways consistent with the Paris Agreement. To assess long-term and overshoot impacts, they are extended to 2300, either stabilising warming or bringing it back down to 1.5 °C, 1 °C or close to pre-industrial levels.',
     link: { label: 'Learn more about the SPARCCLE scenarios', href: SCENARIOS_HREF },

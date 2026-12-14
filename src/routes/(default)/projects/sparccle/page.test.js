@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 
@@ -11,7 +11,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies and 13 partners', () => {
+test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies and 13 partners', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   // Even when Strapi returns PROVIDE city case studies, SPARCCLE shows its own placeholder cards.
   render(Page, {
@@ -22,6 +22,8 @@ test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies
   });
 
   expect(screen.getByRole('heading', { level: 1, name: /Sparccle/i })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 2, name: 'Scenarios explained' })).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/explaines/i);
   expect(screen.getByRole('link', { name: /EU Scoreboard/ }).getAttribute('href')).toBe('/impacts/eu-scoreboard');
 
   expect(screen.queryByText('Nassau')).toBeNull();
@@ -33,4 +35,9 @@ test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies
   expect(screen.getByText('IIASA')).toBeTruthy();
   expect(screen.getByText('COORDINATOR')).toBeTruthy();
   expect(screen.getByText('IOŚ-PIB / CAKE-KOBiZE')).toBeTruthy();
+
+  const toggle = screen.getByRole('button', { name: 'Show all 13 partners' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  await fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
 });

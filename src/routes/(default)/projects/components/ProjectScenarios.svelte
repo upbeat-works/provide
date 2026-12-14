@@ -1,6 +1,6 @@
 <script>
   export let eyebrow = 'PATHWAYS';
-  export let heading = 'Scenarios explaines';
+  export let heading = 'Scenarios explained';
   export let description = '';
   export let link = null;
   export let imageSrc = null;

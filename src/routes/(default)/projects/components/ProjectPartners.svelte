@@ -5,6 +5,15 @@
   export let linkLabel = '';
   export let linkHref = '';
   export let partners = [];
+
+  const MOBILE_INITIAL_COUNT = 5;
+  let showAllMobile = false;
+
+  $: hasMoreMobile = partners.length > MOBILE_INITIAL_COUNT;
+  $: listId = `${(heading || 'consortium')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')}-partners`;
 </script>
 
 <section class="bg-white py-16 lg:py-[72px]">
@@ -19,16 +28,20 @@
         {summary}
         {#if linkHref && linkLabel}
           <br />
-          <a href={linkHref} target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-from-font underline-offset-2 hover:text-theme-base transition-colors">
+          <a href={linkHref} target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-base">
             {linkLabel}
           </a>
         {/if}
       </p>
     </div>
 
-    <ul class="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
-      {#each partners as partner}
-        <li class={`flex min-h-[104px] flex-col justify-between border px-3.5 pb-3 pt-3.5 ${partner.coordinator ? 'border-[#602483] bg-[#faf7fc]' : 'border-[#d9e3ea] bg-white'}`}>
+    <ul id={listId} class="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
+      {#each partners as partner, i}
+        <li
+          class={`${hasMoreMobile && !showAllMobile && i >= MOBILE_INITIAL_COUNT ? 'hidden sm:flex' : 'flex'} min-h-[104px] flex-col justify-between border px-3 py-3 sm:px-3.5 sm:pb-3 sm:pt-3.5 ${
+            partner.coordinator ? 'col-span-2 border-[#602483] bg-[#faf7fc] sm:col-span-1' : 'border-[#d9e3ea] bg-white'
+          }`}
+        >
           <div class="space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <p class="text-[13px] font-semibold leading-normal text-theme-800">{partner.name}</p>
@@ -44,5 +57,20 @@
         </li>
       {/each}
     </ul>
+
+    {#if hasMoreMobile}
+      <button
+        type="button"
+        aria-expanded={showAllMobile}
+        aria-controls={listId}
+        on:click={() => (showAllMobile = !showAllMobile)}
+        class="mt-4 flex w-full items-center justify-center gap-2 border border-theme-200 bg-white px-4 py-2.5 text-sm font-semibold text-theme-800 transition-colors hover:bg-surface-weaker focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base sm:hidden"
+      >
+        <span>{showAllMobile ? 'Show fewer partners' : `Show all ${partners.length} partners`}</span>
+        <svg class={`h-4 w-4 transition-transform duration-150 motion-reduce:transition-none ${showAllMobile ? 'rotate-180' : ''}`} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </button>
+    {/if}
   </div>
 </section>

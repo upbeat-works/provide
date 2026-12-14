@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import Page from './+page.svelte';
 
@@ -11,13 +11,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('renders PROVIDE project page without the Provider typo and with tool, fallback case studies, and 17 partners', () => {
+test('renders PROVIDE project page without the Provider typo and with tool, fallback case studies, and 17 partners', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   render(Page, { data: { caseStudies: [], projectSection: null } });
 
   const h1 = screen.getByRole('heading', { level: 1 });
   expect(h1.textContent).toContain('PROVIDE’s contribution to the Climate Risk Dashboard');
   expect(h1.textContent).not.toMatch(/Provider/i);
+  expect(screen.getByRole('heading', { level: 2, name: 'Scenarios explained' })).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/explaines/i);
 
   expect(screen.getByRole('link', { name: /Avoiding future impacts/ }).getAttribute('href')).toBe('/impacts/avoid');
   expect(screen.getByText('Nassau')).toBeTruthy();
@@ -28,4 +30,10 @@ test('renders PROVIDE project page without the Provider typo and with tool, fall
   expect(screen.getByText('HU Berlin')).toBeTruthy();
   expect(screen.getByText('COORDINATOR')).toBeTruthy();
   expect(screen.getByText('Uni Hamburg')).toBeTruthy();
+
+  const toggle = screen.getByRole('button', { name: 'Show all 17 partners' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  await fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.textContent).toContain('Show fewer partners');
 });

@@ -11,7 +11,7 @@
 </script>
 
 <header class={`relative overflow-hidden ${bgClass}`}>
-  <HeroGrain id={grainId} />
+  <HeroGrain id={grainId} baseFrequency={0.75} numOctaves={3} opacity={0.18} />
 
   <div class="relative z-10 mx-auto max-w-[1400px] px-6 py-16 md:py-20 lg:px-[192px] lg:pb-[104px] lg:pt-[95px]">
     <img src={logoSrc} alt={logoAlt} class={`mb-10 lg:mb-[94px] ${logoClass}`} />
