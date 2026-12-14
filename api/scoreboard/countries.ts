@@ -1,7 +1,6 @@
 import { countryIso3 } from '../db/import/country-iso3';
 
 const countryCodes = [
-  ['Albania', 'AL'],
   ['Austria', 'AT'],
   ['Bosnia and Herzegovina', 'BA'],
   ['Belgium', 'BE'],
@@ -37,8 +36,6 @@ const countryCodes = [
   ['Sweden', 'SE'],
   ['Slovenia', 'SI'],
   ['Slovakia', 'SK'],
-  ['Turkey', 'TR'],
-  ['Ukraine', 'UA'],
   ['United Kingdom', 'UK'],
   ['Kosovo', 'XK'],
 ] as const;
