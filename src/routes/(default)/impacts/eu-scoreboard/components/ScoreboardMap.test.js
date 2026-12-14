@@ -209,3 +209,19 @@ test.each(['NUTS2', 'NUTS3'])('draws Europe with %s shapes and can switch back t
   expect(screen.queryByRole('img', { name: 'Regional map layer' })).toBeNull();
   expect(JSON.parse(screen.getByTestId('country-outline').dataset.values)).toEqual([{ uid: 'AUT', value: 5 }]);
 });
+
+test('filters out hidden countries (ALB, TUR, UKR) from the country map shape', async () => {
+  const withExcluded = {
+    type: 'FeatureCollection',
+    features: [
+      country('AUT', [9, 46, 17, 49]),
+      country('ALB', [19, 39, 21, 43]),
+      country('TUR', [26, 36, 45, 42]),
+      country('UKR', [22, 44, 40, 52]),
+    ],
+  };
+  stubFetch(async () => Response.json(withExcluded));
+  render(ScoreboardMap, { countryName: 'all', level: 'NUTS0' });
+  await waitFor(() => expect(screen.getByTestId('country-outline')).toBeTruthy());
+  expect(JSON.parse(screen.getByTestId('country-outline').dataset.countries)).toEqual(['AUT']);
+});

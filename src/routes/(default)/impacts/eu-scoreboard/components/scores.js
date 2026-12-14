@@ -10,9 +10,9 @@ export const RISK_CLASSES = [
 ];
 
 // Keyed on the alpha-3 geo id the NUTS country features carry. Covers the
-// EU-27, the EEA/EFTA states, the UK and the accession countries — the extent
-// the scoreboard speaks for. Anything outside it (Russia, Türkiye, north
-// Africa) is deliberately unscored and stays basemap. Moldova is scored but
+// EU-27, the EEA/EFTA states, the UK and the Western Balkans/accession
+// countries — the extent the scoreboard speaks for. Excluded countries (Russia,
+// Türkiye, Ukraine, Albania, north Africa) stay basemap. Moldova is scored but
 // cannot be drawn: it is outside NUTS, so the country map has no shape for it.
 const EUROPE = [
   { uid: 'ESP', label: 'Spain', score: 92 },
@@ -20,7 +20,6 @@ const EUROPE = [
   { uid: 'CYP', label: 'Cyprus', score: 89 },
   { uid: 'ITA', label: 'Italy', score: 88 },
   { uid: 'PRT', label: 'Portugal', score: 86 },
-  { uid: 'ALB', label: 'Albania', score: 79 },
   { uid: 'MKD', label: 'North Macedonia', score: 78 },
   { uid: 'FRA', label: 'France', score: 78 },
   { uid: 'BGR', label: 'Bulgaria', score: 76 },
@@ -33,7 +32,6 @@ const EUROPE = [
   { uid: 'BIH', label: 'Bosnia and Herzegovina', score: 70 },
   { uid: 'MDA', label: 'Moldova', score: 70 },
   { uid: 'SVN', label: 'Slovenia', score: 68 },
-  { uid: 'UKR', label: 'Ukraine', score: 66 },
   { uid: 'SVK', label: 'Slovakia', score: 64 },
   { uid: 'AUT', label: 'Austria', score: 62 },
   { uid: 'CZE', label: 'Czechia', score: 60 },
