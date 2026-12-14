@@ -25,6 +25,9 @@ export const PATH_PROVIDE = 'provide';
 export const PATH_SPARCCLE = 'sparccle';
 export const PATH_EU_SCOREBOARD = 'eu-scoreboard';
 
+// Build-time feature flag (default OFF); baked by Vite from VITE_ENABLE_EU_SCOREBOARD.
+export const isEuScoreboardEnabled = () => import.meta.env.VITE_ENABLE_EU_SCOREBOARD === 'true';
+
 // EU scoreboard (SPARCCLE) purple, shared by the page hero and the header theme
 // so the two can't drift. Literal class strings — Tailwind scans src/**/*.js,
 // but only for classes it can see spelled out.

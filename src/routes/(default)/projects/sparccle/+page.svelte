@@ -4,7 +4,7 @@
   import SectionAnalysis from '../../landing-page/sections/SectionAnalysis.svelte';
   import SectionCaseStudies from '../../landing-page/sections/SectionCaseStudies.svelte';
   import SectionProject from '../../landing-page/sections/SectionProject.svelte';
-  import { PATH_EU_SCOREBOARD, PATH_IMPACT } from '$config';
+  import { PATH_EU_SCOREBOARD, PATH_IMPACT, isEuScoreboardEnabled } from '$config';
 
   export let data;
 
@@ -17,13 +17,17 @@
     geography: 'Europe',
     dataSource: 'SPARCCLE',
   };
+
+  const analysisCards = isEuScoreboardEnabled() ? [scoreboardCard] : [];
 </script>
 
 <SparccleHero />
 <div class="mx-auto max-w-7xl lg:px-6">
   <div class="border-x border-dashed border-contour-weakest">
     <SectionExplore />
-    <SectionAnalysis customCards={[scoreboardCard]} customHeading="Explore the tools developed under SPARCCLE" />
+    {#if analysisCards.length > 0}
+      <SectionAnalysis customCards={analysisCards} customHeading="Explore the tools developed under SPARCCLE" />
+    {/if}
   </div>
 </div>
 <div class="border-t border-contour-weakest bg-gold-50 py-24">
