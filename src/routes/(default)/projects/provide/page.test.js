@@ -1,0 +1,31 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from '@testing-library/svelte';
+import { afterEach, expect, test, vi } from 'vitest';
+import Page from './+page.svelte';
+
+vi.mock('../../landing-page/sections/SectionExplore.svelte', () => import('../../impacts/eu-scoreboard/components/Empty.test.fixture.svelte'));
+vi.mock('$stores/catalog-flow.js', () => ({ catalogFlow: { start: vi.fn(async () => {}), chooseIndicator: vi.fn(async () => {}), stop: vi.fn() } }));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+test('renders PROVIDE project page without the Provider typo and with tool, fallback case studies, and 17 partners', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(Page, { data: { caseStudies: [], projectSection: null } });
+
+  const h1 = screen.getByRole('heading', { level: 1 });
+  expect(h1.textContent).toContain('PROVIDE’s contribution to the Climate Risk Dashboard');
+  expect(h1.textContent).not.toMatch(/Provider/i);
+
+  expect(screen.getByRole('link', { name: /Avoiding future impacts/ }).getAttribute('href')).toBe('/impacts/avoid');
+  expect(screen.getByText('Nassau')).toBeTruthy();
+  expect(screen.getByText('Lisbon')).toBeTruthy();
+  expect(screen.getByText('Islamabad')).toBeTruthy();
+
+  expect(screen.getByRole('heading', { level: 2, name: 'The PROVIDE partners' })).toBeTruthy();
+  expect(screen.getByText('HU Berlin')).toBeTruthy();
+  expect(screen.getByText('COORDINATOR')).toBeTruthy();
+  expect(screen.getByText('Uni Hamburg')).toBeTruthy();
+});

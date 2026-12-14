@@ -17,3 +17,12 @@ test('opens the EU Scoreboard from Tools', async () => {
 
   expect((await screen.findByRole('menuitem', { name: 'EU Scoreboard' })).getAttribute('href')).toBe('/impacts/eu-scoreboard');
 });
+
+test.each([
+  ['http://localhost/projects/provide', 'bg-sky-800'],
+  ['http://localhost/projects/sparccle', 'bg-[#5A0F6B]'],
+  ['http://localhost/projects/rescue', 'bg-[#205B4E]'],
+])('applies the project header theme for %s', (href, expectedClass) => {
+  const { container } = render(Fixture, { url: new URL(href) });
+  expect(container.querySelector('nav')?.className).toContain(expectedClass);
+});

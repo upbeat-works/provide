@@ -9,6 +9,7 @@
   import Button from '$lib/components/ui/Button.svelte';
 
   export let heading = 'From cities to continents: assess climate risk with the Explorer';
+  export let borderTop = true;
 
   $: isValidSelection = !$IS_EMPTY_GEOGRAPHY && !$IS_EMPTY_INDICATOR && $IS_COMBINATION_AVAILABLE_INDICATOR;
 
@@ -22,7 +23,7 @@
   }
 </script>
 
-<section class="border-t border-contour-weakest">
+<section class={borderTop ? 'border-t border-contour-weakest' : ''}>
   <header class="grid lg:grid-cols-2 gap-x-16 gap-y-4 mb-12 mt-16 px-6">
     <h2 class="text-3xl text-theme-800 leading-tight max-w-sm">
       {heading}
