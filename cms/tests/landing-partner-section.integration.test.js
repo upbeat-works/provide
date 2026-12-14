@@ -63,13 +63,19 @@ test('landing-partner-section seeds provide, sparccle, and rescue with public re
     assert.equal(body.data[0].Block.Coordinator.Name, 'HU Berlin');
     assert.equal(body.data[0].Block.Partners.length, 16);
 
+    const provideDraft = await strapi.documents(UID).findFirst({
+      locale: 'en-EU',
+      status: 'draft',
+      filters: { Slug: 'provide' },
+      populate,
+    });
     await strapi.documents(UID).update({
-      documentId: provide.documentId,
+      documentId: provideDraft.documentId,
       locale: 'en-EU',
       status: 'published',
       data: {
         Block: {
-          ...provide.Block,
+          ...provideDraft.Block,
           Heading: 'Edited PROVIDE partners',
           MobileInitialCount: 3,
         },
@@ -88,6 +94,8 @@ test('landing-partner-section seeds provide, sparccle, and rescue with public re
     });
     assert.equal(afterRestart.Block.Heading, 'Edited PROVIDE partners');
     assert.equal(afterRestart.Block.MobileInitialCount, 3);
+    assert.equal(afterRestart.Block.Coordinator.Name, 'HU Berlin');
+    assert.equal(afterRestart.Block.Partners.length, 16);
 
     const permissionsCount = await strapi.db.query('plugin::users-permissions.permission').count({
       where: { role: publicRole.id, action: `${UID}.find` },
