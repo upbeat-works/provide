@@ -6,9 +6,9 @@ const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
 const { createStrapi } = require('@strapi/strapi');
-const { UID } = require('../src/api/feature-flag/lib/seed');
+const { DEFAULT_ALT_TEXT, UID } = require('../src/api/feature-flag/lib/seed');
 
-test('feature-flag single type seeds false by default, grants public read, and survives restarts', async () => {
+test('feature-flag single type seeds false + default alt texts, grants public read, and survives restarts', async () => {
   const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'feature-flags-'));
   let strapi;
   try {
@@ -34,9 +34,12 @@ test('feature-flag single type seeds false by default, grants public read, and s
     strapi = createStrapi({ appDir, distDir: appDir });
     await strapi.load();
 
-    // Bootstrap created the entry with euScoreboard=false and granted public read.
+    // Bootstrap created the entry with euScoreboard=false, default alt texts, and public read.
     const initial = await strapi.documents(UID).findFirst();
     assert.equal(initial.euScoreboard, false);
+    for (const [key, value] of Object.entries(DEFAULT_ALT_TEXT)) {
+      assert.equal(initial[key], value);
+    }
 
     const publicRole = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'public' } });
     const permission = await strapi.db.query('plugin::users-permissions.permission').findOne({
@@ -44,14 +47,15 @@ test('feature-flag single type seeds false by default, grants public read, and s
     });
     assert.ok(permission);
 
-    // Toggle the flag to true as an admin would and verify query + restart persistence.
+    // Toggle the flag and customize alt text as an editor would, then verify restart persistence.
     await strapi.documents(UID).update({
       documentId: initial.documentId,
-      data: { euScoreboard: true },
+      data: { euScoreboard: true, homeHeroTextWhenOff: 'Custom editor subtitle', sparccleHeroTextWhenOff: '' },
     });
 
     const queriedLikeFrontend = await strapi.documents(UID).findFirst({ locale: 'en-EU', populate: '*' });
     assert.equal(queriedLikeFrontend.euScoreboard, true);
+    assert.equal(queriedLikeFrontend.homeHeroTextWhenOff, 'Custom editor subtitle');
 
     await strapi.destroy();
     strapi = createStrapi({ appDir, distDir: appDir });
@@ -59,6 +63,8 @@ test('feature-flag single type seeds false by default, grants public read, and s
 
     const afterRestart = await strapi.documents(UID).findFirst();
     assert.equal(afterRestart.euScoreboard, true);
+    assert.equal(afterRestart.homeHeroTextWhenOff, 'Custom editor subtitle');
+    assert.equal(afterRestart.sparccleHeroTextWhenOff, '');
 
     const permissionsCount = await strapi.db.query('plugin::users-permissions.permission').count({
       where: { role: publicRole.id, action: `${UID}.find` },

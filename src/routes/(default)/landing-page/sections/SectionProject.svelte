@@ -9,7 +9,7 @@
   export let content = null;
 
   $: showEuScoreboard = $page.data?.featureFlags?.euScoreboard === true;
-  $: visibleContent = sanitizeProjectSection(content, showEuScoreboard);
+  $: visibleContent = sanitizeProjectSection(content, showEuScoreboard, $page.data?.featureFlags);
   $: ({ titleLines = [], intro = null, highlights = null } = visibleContent ?? {});
 </script>
 
