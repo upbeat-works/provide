@@ -1,6 +1,9 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { hasContext, onDestroy } from 'svelte';
+  import { readable } from 'svelte/store';
   import { browser } from '$app/environment';
+  import { page } from '$app/stores';
+  import { filterGatedFacetGroups } from '$lib/content/feature-flags.js';
   import Button from '$lib/components/ui/Button.svelte';
   import ExpandIcon from '$lib/components/icons/Expand.svelte';
   import FilterPill from '$lib/components/ui/FilterPill.svelte';
@@ -29,12 +32,15 @@
   onDestroy(() => {
     if (browser && isOpen) catalogFlow.closeAdvancedFilters();
   });
+  const pageStore = typeof window !== 'undefined' || hasContext('__svelte__') ? page : readable({ data: {} });
+  $: showEuScoreboard = $pageStore.data?.featureFlags?.euScoreboard === true;
   $: view = advancedFilterControlView({
     request: $FILTER_GROUPS_REQUEST,
     filteredRequest: $FILTERED_INDICATORS_REQUEST,
     filters: $FACET_FILTERS,
     region,
   });
+  $: visibleGroups = filterGatedFacetGroups(view.items, showEuScoreboard);
 
   function togglePanel() {
     isOpen = !isOpen;
@@ -70,7 +76,7 @@
       <p class="mt-3 text-sm text-text-weaker" role="status">No advanced filters are available.</p>
     {:else}
       <div class="mt-3 p-4 bg-surface-weaker border border-contour-weakest rounded grid grid-cols-3 gap-x-6 gap-y-5">
-        {#each view.items as group (group.key)}
+        {#each visibleGroups as group (group.key)}
           <div>
             <div class="flex items-center justify-between mb-2">
               <div class="flex items-center gap-1.5">

@@ -53,13 +53,15 @@
   // to the route-derived theme.
   $: headerClass = $HEADER_CLASS || `${theme.bg} ${theme.border}`;
 
-  const items = [
+  $: showEuScoreboard = $page.data?.featureFlags?.euScoreboard === true;
+
+  $: items = [
     { href: `/${PATH_IMPACT}/${PATH_EXPLORE}`, label: LABEL_EXPLORE },
     {
       label: LABEL_TOOLS,
       submenu: [
         { href: `/${PATH_IMPACT}/${PATH_AVOID}`, label: LABEL_AVOID_IMPACTS_NAV },
-        { href: `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}`, label: LABEL_EU_SCOREBOARD },
+        ...(showEuScoreboard ? [{ href: `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}`, label: LABEL_EU_SCOREBOARD }] : []),
       ],
     },
     { href: `/${PATH_ADAPTATION}`, label: LABEL_ADAPTATION },

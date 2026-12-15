@@ -8,6 +8,11 @@ import { runtimeCatalog } from '$stores/runtime-catalog.js';
 import { SELECTION_MODE } from '$stores/state.js';
 import IndicatorSelection from './IndicatorSelection.svelte';
 
+vi.mock('$app/stores', async () => {
+  const { writable } = await import('svelte/store');
+  return { page: writable({ url: new URL('http://localhost/'), data: { featureFlags: { euScoreboard: true } } }) };
+});
+
 afterEach(() => {
   cleanup();
   catalogFlow.stop();
@@ -22,29 +27,67 @@ test('updates other filter counts, disables empty options, and restores them whe
   const biodiversity = { id: 'Pollinators', label: 'Pollinators', instance: 'provide', unit: '%' };
   const heat = { id: 'Heat', label: 'Heat', instance: 'sparccle', unit: 'days' };
   const filters = [
-    { key: 'Sector', label: 'Sector', color: 'grass', options: [{ value: 'Biodiversity', count: 1 }, { value: 'Health', count: 1 }] },
-    { key: 'Project', label: 'Project', color: 'pink', options: [{ value: 'PROVIDE', count: 1 }, { value: 'SPARCCLE', count: 1 }] },
+    {
+      key: 'Sector',
+      label: 'Sector',
+      color: 'grass',
+      options: [
+        { value: 'Biodiversity', count: 1 },
+        { value: 'Health', count: 1 },
+      ],
+    },
+    {
+      key: 'Project',
+      label: 'Project',
+      color: 'pink',
+      options: [
+        { value: 'PROVIDE', count: 1 },
+        { value: 'SPARCCLE', count: 1 },
+      ],
+    },
     { key: 'Data Source', label: 'Data Source', color: 'gray', options: [{ value: 'CMIP6', count: 2 }] },
-    { key: 'Spatial Resolution', label: 'Spatial Resolution', color: 'orange', options: [{ value: 'Global', count: 1 }, { value: 'National', count: 1 }] },
-    { key: 'Temporal Resolution', label: 'Temporal', color: 'sky', options: [{ value: 'Annual', count: 1 }, { value: 'Monthly', count: 1 }] },
+    {
+      key: 'Spatial Resolution',
+      label: 'Spatial Resolution',
+      color: 'orange',
+      options: [
+        { value: 'Global', count: 1 },
+        { value: 'National', count: 1 },
+      ],
+    },
+    {
+      key: 'Temporal Resolution',
+      label: 'Temporal',
+      color: 'sky',
+      options: [
+        { value: 'Annual', count: 1 },
+        { value: 'Monthly', count: 1 },
+      ],
+    },
   ];
   const scopedFilters = filters.map((group) => ({
     ...group,
     options: group.options.map((option) => ({ ...option, count: ['SPARCCLE', 'National', 'Monthly'].includes(option.value) ? 0 : 1 })),
   }));
-  vi.stubGlobal('fetch', vi.fn(async (input) => {
-    const url = new URL(String(input), 'http://localhost');
-    if (url.pathname === '/api/indicators/filters') return Response.json({ filters, failedInstances: [] });
-    if (url.pathname !== '/api/indicators') throw new Error(`Unexpected request: ${url}`);
-    if (url.searchParams.get('Sector') === 'Biodiversity') {
-      return Response.json({ indicators: [biodiversity], filters: scopedFilters, failedInstances: [] });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname === '/api/indicators/filters') return Response.json({ filters, failedInstances: [] });
+      if (url.pathname !== '/api/indicators') throw new Error(`Unexpected request: ${url}`);
+      if (url.searchParams.get('Sector') === 'Biodiversity') {
+        return Response.json({ indicators: [biodiversity], filters: scopedFilters, failedInstances: [] });
+      }
+      return Response.json({ indicators: [biodiversity, heat], filters, failedInstances: [] });
+    })
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
     }
-    return Response.json({ indicators: [biodiversity, heat], filters, failedInstances: [] });
-  }));
-  vi.stubGlobal('IntersectionObserver', class {
-    observe() {}
-    disconnect() {}
-  });
+  );
   HTMLElement.prototype.scrollTo = vi.fn();
   SELECTION_MODE.set('indicator');
   await runtimeCatalog.loadIndicatorIndex({ refresh: true });
@@ -80,19 +123,25 @@ test('offers filters after the region indicator request fails', async () => {
   const filters = [{ ...sector, options: [health, water] }];
   const scopedFilters = [{ ...sector, options: [health, water] }];
   const franceResponse = Promise.withResolvers();
-  vi.stubGlobal('fetch', vi.fn(async (input) => {
-    const url = new URL(String(input), 'http://localhost');
-    if (url.pathname.endsWith('/api/indicators/filters')) return Response.json({ filters, failedInstances: [] });
-    if (!url.pathname.endsWith('/api/indicators')) throw new Error(`Unexpected request: ${url}`);
-    if (!url.searchParams.has('region')) return Response.json({ indicators: [heat, flood], failedInstances: [] });
-    if (url.searchParams.get('region') === 'France') return franceResponse.promise;
-    if (url.searchParams.get('Sector') === 'Health') return Response.json({ indicators: [heat], failedInstances: [], filters: scopedFilters });
-    return Response.json({ error: 'Offline' }, { status: 503 });
-  }));
-  vi.stubGlobal('IntersectionObserver', class {
-    observe() {}
-    disconnect() {}
-  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input) => {
+      const url = new URL(String(input), 'http://localhost');
+      if (url.pathname.endsWith('/api/indicators/filters')) return Response.json({ filters, failedInstances: [] });
+      if (!url.pathname.endsWith('/api/indicators')) throw new Error(`Unexpected request: ${url}`);
+      if (!url.searchParams.has('region')) return Response.json({ indicators: [heat, flood], failedInstances: [] });
+      if (url.searchParams.get('region') === 'France') return franceResponse.promise;
+      if (url.searchParams.get('Sector') === 'Health') return Response.json({ indicators: [heat], failedInstances: [], filters: scopedFilters });
+      return Response.json({ error: 'Offline' }, { status: 503 });
+    })
+  );
+  vi.stubGlobal(
+    'IntersectionObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    }
+  );
   HTMLElement.prototype.scrollTo = vi.fn();
   runtimeCatalog.selectGeography('Spain');
   await runtimeCatalog.loadIndicatorIndex();

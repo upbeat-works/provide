@@ -19,9 +19,15 @@
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
   import InteractiveListItem from '$lib/components/ui/InteractiveListItem.svelte';
   import { RadioGroup, RadioGroupOption } from '@rgossiaux/svelte-headlessui';
-  import { derived } from 'svelte/store';
+  import { hasContext } from 'svelte';
+  import { derived, readable } from 'svelte/store';
+  import { page } from '$app/stores';
   import Fuse from 'fuse.js';
   import Button from '$lib/components/ui/Button.svelte';
+  import { stripGatedScoreboardLinks } from '$lib/content/feature-flags.js';
+
+  const pageStore = typeof window !== 'undefined' || hasContext('__svelte__') ? page : readable({ data: {} });
+  $: showEuScoreboard = $pageStore.data?.featureFlags?.euScoreboard === true;
 
   export let label = 'Indicator';
 
@@ -120,7 +126,7 @@
         <div class="p-8">
           <h3 class="font-bold mb-2 text-lg">{detailsItem.label}</h3>
           {#if detailsItem.description}
-            <p class="text-text-weaker text-sm">{@html detailsItem.description}</p>
+            <p class="text-text-weaker text-sm">{@html showEuScoreboard ? detailsItem.description : stripGatedScoreboardLinks(detailsItem.description)}</p>
           {/if}
         </div>
       {/if}

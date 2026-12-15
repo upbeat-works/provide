@@ -17,13 +17,18 @@
     geography: 'Europe',
     dataSource: 'SPARCCLE',
   };
+
+  $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
+  $: analysisCards = showEuScoreboard ? [scoreboardCard] : [];
 </script>
 
-<SparccleHero />
+<SparccleHero {showEuScoreboard} />
 <div class="mx-auto max-w-7xl lg:px-6">
   <div class="border-x border-dashed border-contour-weakest">
     <SectionExplore />
-    <SectionAnalysis customCards={[scoreboardCard]} customHeading="Explore the tools developed under SPARCCLE" />
+    {#if analysisCards.length > 0}
+      <SectionAnalysis customCards={analysisCards} customHeading="Explore the tools developed under SPARCCLE" />
+    {/if}
   </div>
 </div>
 <div class="border-t border-contour-weakest bg-gold-50 py-24">

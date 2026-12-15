@@ -18,17 +18,22 @@
   import SearchInput from '$lib/components/ui/SearchInput.svelte';
   import InteractiveListItem from '$lib/components/ui/InteractiveListItem.svelte';
   import { RadioGroup, RadioGroupOption } from '@rgossiaux/svelte-headlessui';
-  import { derived } from 'svelte/store';
-  import { onDestroy, tick } from 'svelte';
+  import { derived, readable } from 'svelte/store';
+  import { hasContext, onDestroy, tick } from 'svelte';
   import { browser } from '$app/environment';
+  import { page } from '$app/stores';
   import Fuse from 'fuse.js';
   import { indicatorTags } from '$lib/catalog/indicator-tags.js';
+  import { filterGatedTags, stripGatedScoreboardLinks } from '$lib/content/feature-flags.js';
   import Button from '$lib/components/ui/Button.svelte';
   import Spinner from '$lib/components/ui/Spinner.svelte';
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { indicatorControlAdapter, indicatorFilterInput, listRequestView } from '$stores/catalog-adapters.js';
   import { createCatalogRequest } from '$stores/request-state.js';
   import { requestResources } from '$lib/requests/index.js';
+
+  const pageStore = typeof window !== 'undefined' || hasContext('__svelte__') ? page : readable({ data: {} });
+  $: showEuScoreboard = $pageStore.data?.featureFlags?.euScoreboard === true;
 
   export let label = 'Indicator';
   // Explore narrows the list to what has data for the current geography, and
@@ -227,13 +232,13 @@
     </svelte:fragment>
     <svelte:fragment slot="content">
       {#if detailsItem}
-        {@const tags = indicatorTags({ ...detailsItem, ...previewDetails })}
+        {@const tags = filterGatedTags(indicatorTags({ ...detailsItem, ...previewDetails }), showEuScoreboard)}
         <!-- min-w-0 lets this shrink inside the flex parent; without it the
              widest line sets the panel width and scrolls it sideways. -->
         <div class="p-8 min-w-0 w-full">
           <h3 class="font-bold mb-2 text-lg text-theme-stronger break-words">{detailsItem.label}</h3>
           {#if description}
-            <p class="text-theme-base text-sm break-words">{@html description}</p>
+            <p class="text-theme-base text-sm break-words">{@html showEuScoreboard ? description : stripGatedScoreboardLinks(description)}</p>
           {/if}
           {#if $previewState.status === 'loading'}
             <div class="mt-4" role="status" aria-label="Loading details">

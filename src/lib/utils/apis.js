@@ -22,6 +22,13 @@ export const catalogApiUrl = (path) => {
   return joinUrl(ENV_URL_API, path);
 };
 
+export const cmsApiUrl = (path) => {
+  if (typeof ENV_URL_CONTENT === 'undefined' || !ENV_URL_CONTENT) {
+    throw new Error('Content URL is not defined. Check environment variables.');
+  }
+  return joinUrl(ENV_URL_CONTENT, `api/${path}`);
+};
+
 export const catalogContentUrl = (collection, id) => {
   const query = ['fields[0]=UID', 'fields[1]=Description', `locale=${CMS_LOCALE}`, 'pagination[limit]=1', `filters[UID][$eq]=${encodeURIComponent(id)}`].join('&');
   return `${joinUrl(ENV_URL_CONTENT, `api/${collection}`)}?${query}`;
