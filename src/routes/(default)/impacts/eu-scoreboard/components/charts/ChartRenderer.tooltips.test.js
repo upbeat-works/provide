@@ -161,6 +161,8 @@ test.each(chartCases)('formats %s tooltip values and unique value-axis ticks to 
   if (chartType === 'scatter' || chartType === 'bubble') {
     const xTicks = Array.from(figure.querySelectorAll('svg > g > g:first-child text')).map(directText).filter(Boolean);
     const yTicks = Array.from(figure.querySelectorAll('svg > g > g:nth-child(2) text')).map(directText).filter(Boolean);
+    expect(xTicks.length).toBeGreaterThan(0);
+    expect(yTicks.length).toBeGreaterThan(0);
     expect(new Set(xTicks).size).toBe(xTicks.length);
     expect(new Set(yTicks).size).toBe(yTicks.length);
   } else {
@@ -308,6 +310,12 @@ test('updates BubbleChart tooltips and axis ticks reactively when decimals chang
 
   await component.$set({ decimals: 0 });
   await waitFor(() => {
-    for (const label of tickLabels(figure)) expect(label).not.toMatch(/\d+\.\d+/);
+    const xTicks = Array.from(figure.querySelectorAll('svg > g > g:first-child text')).map(directText).filter(Boolean);
+    const yTicks = Array.from(figure.querySelectorAll('svg > g > g:nth-child(2) text')).map(directText).filter(Boolean);
+    expect(xTicks.length).toBeGreaterThan(0);
+    expect(yTicks.length).toBeGreaterThan(0);
+    expect(new Set(xTicks).size).toBe(xTicks.length);
+    expect(new Set(yTicks).size).toBe(yTicks.length);
+    for (const label of [...xTicks, ...yTicks]) expect(label).not.toMatch(/\d+\.\d+/);
   });
 });
