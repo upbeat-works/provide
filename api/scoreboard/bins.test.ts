@@ -59,6 +59,19 @@ describe('scoreboard bin config', () => {
       mode: 'fixed',
       bounds: { min: null, max: null },
     });
+    expect(resolveBinPolicy('preview', 'Heat wave fatalities', 'Heat stress')).toEqual({
+      mode: 'scenario',
+      min: { scenario: '1.5C', year: 2020 },
+      max: { scenario: 'STS3', year: 2100 },
+    });
+    expect(resolveBinPolicy('preview', 'Heat wave fatalities', 'Heat wave fatalities')).toEqual({
+      mode: 'fixed',
+      bounds: { min: null, max: null },
+    });
+    expect(resolveBinPolicy('preview', 'Heat wave fatalities')).toEqual({
+      mode: 'fixed',
+      bounds: { min: null, max: null },
+    });
   });
 
   test('guards against Object.prototype keys in sectorUid, topicLabel, and indicatorName', () => {
@@ -343,9 +356,30 @@ describe('loadMapWithBinBounds', () => {
 
     expect(settled.binBounds).toEqual({ min: 1, max: null });
     expect(slowAborted).toBe(true);
-    expect(onAnchorError).toHaveBeenCalled();
+    expect(onAnchorError).toHaveBeenCalledOnce();
+    expect(onAnchorError.mock.calls[0][1]).toMatchObject({ name: 'TimeoutError' });
     // Only the settled min anchor stays cached; the timed-out max anchor was evicted.
     expect(cache.size()).toBe(1);
+  });
+
+  test('skips anchor leases when signal is already aborted', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const loadAnchor = vi.fn();
+    const settled = await loadMapWithBinBounds<MapResult>({
+      policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2020 }, max: { scenario: 'STS3', year: 2100 } },
+      currentScenario: 'CurrentPolicies',
+      currentYear: 2050,
+      signal: controller.signal,
+      loadMain: async () => ready([5, 15]),
+      loadAnchor,
+      isReady: (result) => result.status === 'ready',
+      extractMin: (result) => valuesMin(result.values),
+      extractMax: (result) => valuesMax(result.values),
+    });
+
+    expect(loadAnchor).not.toHaveBeenCalled();
+    expect(settled.binBounds).toBeUndefined();
   });
 
   test('discards anchor bound on unit mismatch and isolates anchor failures', async () => {

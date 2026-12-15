@@ -147,9 +147,8 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
         signal: c.req.raw.signal,
         loadMain: () => loadRaster(scenario, year, c.req.raw.signal),
         loadAnchor: async (anchor, anchorSignal) => {
-          const combinedSignal = AbortSignal.any([c.req.raw.signal, anchorSignal]);
           try {
-            return await loadRaster(anchor.scenario, anchor.year, combinedSignal, anchor.rasterName);
+            return await loadRaster(anchor.scenario, anchor.year, anchorSignal, anchor.rasterName);
           } catch (reason) {
             if (reason instanceof ImpactGeoCoverageNotFoundError) return emptyRasterMapResult(indicator);
             throw reason;
@@ -191,11 +190,12 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   try {
     const level = mapBoundaryLevel(indicator, region);
     const aggregateCountry = level === 'NUTS0' && indicator.aggregate === 'sum';
+    const queryLevel = aggregateCountry ? indicator.level : level;
     let targetRegions: string[];
     if (level === 'NUTS0' && !aggregateCountry) {
       targetRegions = SCOREBOARD_COUNTRIES.map(({ name }) => name);
     } else {
-      const boundaries = await loadRegionalBoundaries(level === 'NUTS0' ? undefined : country?.code, (aggregateCountry ? indicator.level : level) as NutsLevel);
+      const boundaries = await loadRegionalBoundaries(level === 'NUTS0' ? undefined : country?.code, queryLevel as NutsLevel);
       targetRegions = [...new Set(boundaries.features.flatMap(({ properties }) => (typeof properties?.NUTS_ID === 'string' ? [properties.NUTS_ID] : [])))];
     }
     const toResult = aggregateCountry ? aggregatedCountryMapResult : regionalMapResult;
@@ -224,6 +224,7 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
           model,
           indicator.unit ?? '',
           level,
+          queryLevel,
           aggregateCountry ? 'sum' : '',
           region,
           kind,

@@ -1,6 +1,7 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { scoreboard } from './scoreboard';
 import * as platform from '../platform';
+import { __resetBinAnchorCache } from '../scoreboard/bins';
 
 const topic = {
   label: 'Draft heat',
@@ -8,7 +9,11 @@ const topic = {
   charts: [{ chartId: 'draft', title: 'Draft chart', description: '', chartType: 'line', data: { variables: ['Draft variable'] } }],
 };
 const post = (path, draft = topic) => scoreboard.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, { DB: {}, IXMP4_USERNAME: 'test', IXMP4_PASSWORD: 'test' } as never);
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => __resetBinAnchorCache());
+afterEach(() => {
+  __resetBinAnchorCache();
+  vi.restoreAllMocks();
+});
 
 test('previews an unsaved topic without changing the published definition', async () => {
   const before = await (await scoreboard.request('/definition')).json();

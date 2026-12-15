@@ -124,7 +124,7 @@ export function resolveBinPolicy(sectorUid: string, indicatorName: string, topic
   if (!override && sectorUid === 'preview' && topicLabel) {
     override = findOverrideByKeyOrAlias(config.overrides, topicUidSlug(topicLabel));
   }
-  if (!override && sectorUid === 'preview') {
+  if (!override && sectorUid === 'preview' && (!topicLabel || topicLabel === indicatorName)) {
     for (const name of Object.keys(config.overrides)) {
       const candidate = config.overrides[name];
       if (own(candidate?.indicators, indicatorName) !== undefined) {
@@ -446,23 +446,24 @@ export async function loadMapWithBinBounds<T>(options: {
   let minLease: AnchorLease | null = null;
   let maxLease: AnchorLease | null = null;
 
-  if (sameAnchor && !minMatchesCurrent && !maxMatchesCurrent) {
-    minLease = startScalarLease('both', policy.min);
-    maxLease = minLease;
-    leases.push(minLease);
-  } else {
-    if (!minMatchesCurrent) {
-      minLease = startScalarLease('min', policy.min);
-      leases.push(minLease);
-    }
-    if (!maxMatchesCurrent) {
-      maxLease = startScalarLease('max', policy.max);
-      leases.push(maxLease);
-    }
-  }
-
   const onClientAbort = () => releaseAll();
-  signal?.addEventListener('abort', onClientAbort, { once: true });
+  if (!signal?.aborted) {
+    if (sameAnchor && !minMatchesCurrent && !maxMatchesCurrent) {
+      minLease = startScalarLease('both', policy.min);
+      maxLease = minLease;
+      leases.push(minLease);
+    } else {
+      if (!minMatchesCurrent) {
+        minLease = startScalarLease('min', policy.min);
+        leases.push(minLease);
+      }
+      if (!maxMatchesCurrent) {
+        maxLease = startScalarLease('max', policy.max);
+        leases.push(maxLease);
+      }
+    }
+    signal?.addEventListener('abort', onClientAbort, { once: true });
+  }
 
   let result: T;
   try {
@@ -480,12 +481,14 @@ export async function loadMapWithBinBounds<T>(options: {
   }
 
   const awaitLease = (lease: AnchorLease | null, anchor: BinAnchor): Promise<AnchorScalar | null> => {
-    if (!lease) return Promise.resolve(null);
+    if (!lease || signal?.aborted) return Promise.resolve(null);
+    let timedOut = false;
     const guarded = lease.promise.catch((reason) => {
-      onAnchorError?.(anchor, reason);
+      if (!timedOut) onAnchorError?.(anchor, reason);
       return null;
     });
     return raceWithDeadline(guarded, anchorTimeoutMs, () => {
+      timedOut = true;
       lease.release();
       onAnchorError?.(anchor, new DOMException('Bin anchor timed out', 'TimeoutError'));
       return null;

@@ -702,4 +702,122 @@ describe('scoreboard map bin bounds', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  test('keeps coalesced raster anchor alive for Request B when Request A aborts', async () => {
+    const indicator = {
+      name: 'Mean Temperature', type: 'raster', indicator: 'mean-temperature',
+      reference: '1850-1900-pre-industrial', time: 'annual', spatial: 'area', unit: '°C',
+    };
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...getScoreboard('heat-stress'),
+      indicator,
+      map: {
+        indicators: [indicator],
+        scenarios: [{ id: 'CurrentPolicies', rasterName: 'current-policies' }, { id: '2.0C' }, { id: '1.5C' }, { id: 'STS3' }],
+        years: [2020, 2030, 2050, 2100],
+      },
+    } as never);
+    const makeTiff = (values: number[]) =>
+      writeArrayBuffer(new Float32Array(values), {
+        width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+        GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+      });
+
+    let releaseAnchors!: () => void;
+    const anchorsGate = new Promise<void>((resolve) => {
+      releaseAnchors = resolve;
+    });
+    let anchorFetchesStarted = 0;
+    let resolveBothAnchorsStarted!: () => void;
+    const bothAnchorsStarted = new Promise<void>((resolve) => {
+      resolveBothAnchorsStarted = resolve;
+    });
+    const anchorAborts: boolean[] = [];
+
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const coverageId = new URL(String(input)).searchParams.get('coverageId') ?? '';
+      if (coverageId.includes('_1-5c_') || coverageId.includes('_sts3_')) {
+        anchorFetchesStarted += 1;
+        if (anchorFetchesStarted === 2) resolveBothAnchorsStarted();
+        await anchorsGate;
+        anchorAborts.push(Boolean(init?.signal?.aborted));
+        const values = coverageId.includes('_1-5c_') ? [0.5, -9999, 2, 3] : [10, -9999, 20, 42];
+        return new Response(makeTiff(values), { headers: { 'content-type': 'image/tiff' } });
+      }
+      return new Response(makeTiff([3, -9999, 1, 2]), { headers: { 'content-type': 'image/tiff' } });
+    }) as typeof fetch;
+
+    try {
+      const { api } = await import('../index');
+      const abortA = new AbortController();
+      const reqA = api.request(rasterMapPath({ scenario: 'CurrentPolicies', year: '2030' }), { signal: abortA.signal }, env);
+      const reqB = api.request(rasterMapPath({ scenario: '2.0C', year: '2050' }), {}, env);
+
+      await bothAnchorsStarted;
+      abortA.abort();
+      releaseAnchors();
+
+      const [, resB] = await Promise.all([reqA, reqB]);
+      expect(resB.status).toBe(200);
+      expect(await resB.json()).toMatchObject({
+        status: 'ready',
+        binBounds: { min: 0.5, max: 42 },
+      });
+      expect(anchorAborts).toEqual([false, false]);
+      expect(anchorFetchesStarted).toBe(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('does not collide in anchor cache when aggregated NUTS0 sums differ by level (NUTS2 vs NUTS3)', async () => {
+    const baseIndicator = {
+      name: 'Heat wave fatalities',
+      variable: 'Vulnerability|Fatalities',
+      type: 'choropleth' as const,
+      europeLevel: 'NUTS0' as const,
+      aggregate: 'sum' as const,
+    };
+    const configured = getScoreboard('testing');
+    const indicatorNuts2 = { ...baseIndicator, level: 'NUTS2' as const };
+    const indicatorNuts3 = { ...baseIndicator, level: 'NUTS3' as const };
+
+    tabulate.mockImplementation(async (query) => {
+      const isNuts3 = query.region.name_in.includes('AT111');
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) {
+        return {
+          columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020'],
+          values: [[baseIndicator.variable, '1.5C', isNuts3 ? 'AT111' : 'AT11', 'Model', 'people', isNuts3 ? 100 : 1]],
+        };
+      }
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) {
+        return {
+          columns: ['variable', 'scenario', 'region', 'model', 'unit', '2100'],
+          values: [[baseIndicator.variable, 'STS3', isNuts3 ? 'AT111' : 'AT11', 'Model', 'people', isNuts3 ? 900 : 50]],
+        };
+      }
+      return frame([[baseIndicator.variable, 'CurrentPolicies', isNuts3 ? 'AT111' : 'AT11', 'Model', 'people', null, 10, null]]);
+    });
+
+    const spy = vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...configured,
+      indicator: indicatorNuts2,
+      map: { indicators: [indicatorNuts2], scenarios: [{ id: 'CurrentPolicies' }, { id: '1.5C' }, { id: 'STS3' }], years: [2020, 2050, 2100] },
+    } as never);
+
+    const first = await request(mapPath({ region: 'all', indicator: baseIndicator.name, scenario: 'CurrentPolicies', year: '2050' }));
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ binBounds: { min: 1, max: 50 } });
+
+    spy.mockReturnValue({
+      ...configured,
+      indicator: indicatorNuts3,
+      map: { indicators: [indicatorNuts3], scenarios: [{ id: 'CurrentPolicies' }, { id: '1.5C' }, { id: 'STS3' }], years: [2020, 2050, 2100] },
+    } as never);
+
+    const second = await request(mapPath({ region: 'all', indicator: baseIndicator.name, scenario: 'CurrentPolicies', year: '2050' }));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ binBounds: { min: 100, max: 900 } });
+  });
 });
