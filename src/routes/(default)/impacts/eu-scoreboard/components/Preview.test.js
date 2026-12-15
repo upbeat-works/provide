@@ -159,15 +159,19 @@ test('skips country-only charts in a Europe preview and loads them after selecti
 });
 
 test('loads Europe-only charts in a Europe preview and skips them after selecting a country', async () => {
-  const topic = { ...draft, charts: [{ ...draft.charts[0], showOnlyInEuropeView: true }] };
+  const normal = { ...draft.charts[0], chartId: 'normal-chart', title: 'Normal chart' };
+  const europeOnly = { ...draft.charts[0], chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true };
+  const topic = { ...draft, charts: [normal, europeOnly] };
   const hash = `#preview=${await encodePreview(topic)}`;
   page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=all${hash}`) });
   render(Preview, { data });
-  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/new-chart') && url.includes('region=all'))).toBe(true));
-  const chartCallsInEurope = fetcher.mock.calls.filter(([url]) => url.includes('/charts/')).length;
+  await waitFor(() => {
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/normal-chart') && url.includes('region=all'))).toBe(true);
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/europe-only-chart') && url.includes('region=all'))).toBe(true);
+  });
   page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=Austria${hash}`) });
-  await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => url.includes('/definition?'))).toHaveLength(2));
-  expect(fetcher.mock.calls.filter(([url]) => url.includes('/charts/'))).toHaveLength(chartCallsInEurope);
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/normal-chart') && url.includes('region=Austria'))).toBe(true));
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/europe-only-chart') && url.includes('region=Austria'))).toBe(false);
 });
 
 test('rejects a preview draft when both hideInEuropeView and showOnlyInEuropeView are true', async () => {

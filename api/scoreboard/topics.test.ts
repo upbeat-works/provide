@@ -116,12 +116,21 @@ test.each(['true', 1, null])('rejects showOnlyInEuropeView value %s', (showOnlyI
 });
 
 test.each([
+  [true, undefined],
+  [undefined, true],
   [true, false],
   [false, true],
   [false, false],
 ])('accepts non-contradictory Europe visibility flags hideInEuropeView=%s showOnlyInEuropeView=%s', (hideInEuropeView, showOnlyInEuropeView) => {
   const value = topic();
-  save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView, showOnlyInEuropeView })) });
+  save('flood-risk.json', {
+    ...value,
+    charts: value.charts.map((chart) => ({
+      ...chart,
+      ...(hideInEuropeView !== undefined ? { hideInEuropeView } : {}),
+      ...(showOnlyInEuropeView !== undefined ? { showOnlyInEuropeView } : {}),
+    })),
+  });
   expect(() => load()).not.toThrow();
 });
 

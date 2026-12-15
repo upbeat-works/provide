@@ -105,11 +105,13 @@ describe('scoreboard config', () => {
   });
 
   test.each([
-    ['all', ['normal', 'europe-only']],
-    ['Austria', ['normal', 'country-only']],
+    ['all', ['normal', 'explicit-false', 'europe-only']],
+    [undefined, ['normal', 'explicit-false', 'europe-only']],
+    ['Austria', ['normal', 'explicit-false', 'country-only']],
   ])('filters charts by Europe visibility flags for region %s', (region, expected) => {
     const charts = [
       { chartId: 'normal' },
+      { chartId: 'explicit-false', hideInEuropeView: false, showOnlyInEuropeView: false },
       { chartId: 'country-only', hideInEuropeView: true },
       { chartId: 'europe-only', showOnlyInEuropeView: true },
       { chartId: 'contradictory', hideInEuropeView: true, showOnlyInEuropeView: true },

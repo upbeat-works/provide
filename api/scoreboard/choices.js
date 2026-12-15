@@ -16,7 +16,7 @@ export function mapBoundaryLevel(indicator, region) {
 
 export { SCOREBOARD_COUNTRIES };
 
-export function chartsForRegion(charts, region) {
+export function chartsForRegion(charts, region = 'all') {
   return charts.filter((chart) => (region === 'all' ? !chart.hideInEuropeView : !chart.showOnlyInEuropeView));
 }
 
