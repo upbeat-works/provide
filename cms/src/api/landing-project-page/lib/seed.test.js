@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { LANDING_PROJECT_PAGES, PARTNER_SECTION_UID, UID, seedLandingProjectPages } = require('./seed');
+const { LANDING_PROJECT_PAGES, UID, seedLandingProjectPages } = require('./seed');
 const collectionSchema = require('../content-types/landing-project-page/schema.json');
 const heroSchema = require('../../../components/landing/project-hero.json');
 const learnAboutSchema = require('../../../components/landing/project-learn-about.json');
@@ -77,7 +77,12 @@ test('seeded pages match expected counts and structure for provide, sparccle, an
   assert.equal(bySlug.rescue.Explorer, null);
   assert.equal(bySlug.rescue.Tools, null);
   assert.equal(bySlug.provide.CaseStudies.UseCmsCaseStudies, true);
-  assert.equal(bySlug.sparccle.CaseStudies.UseCmsCaseStudies, false);
+  assert.equal(bySlug.provide.CaseStudies.ProjectFilter, 'provide');
+  assert.equal(bySlug.provide.Tools.Cards[0].Project, 'PROVIDE');
+  assert.equal(bySlug.sparccle.CaseStudies, null);
+  assert.equal(bySlug.provide.Hero.Title, 'PROVIDE’s contribution to the Climate Risk Dashboard');
+  assert.equal(bySlug.sparccle.Hero.Title, 'SPARCCLE’s contribution to the Climate Risk Dashboard');
+  assert.equal(bySlug.rescue.Hero.Title, 'RESCUE’s contribution to the Climate Risk Dashboard');
   assert.equal(bySlug.sparccle.LearnAbout.Highlights, null);
   assert.ok(!/PROVIDE/i.test(bySlug.sparccle.Explorer.Heading));
   assert.equal(bySlug.rescue.Scenarios, null);
@@ -86,10 +91,9 @@ test('seeded pages match expected counts and structure for provide, sparccle, an
   }
 });
 
-function makeStrapi({ existing = [], contentTypes = {}, legacyPartnerSections = [] } = {}) {
+function makeStrapi({ existing = [] } = {}) {
   const state = { entries: [...existing], permissions: [], creates: [], permissionCreates: [], locales: ['en-EU'], completed: false };
   const strapi = {
-    contentTypes,
     store: () => ({
       get: async () => state.completed,
       set: async ({ value }) => {
@@ -118,12 +122,6 @@ function makeStrapi({ existing = [], contentTypes = {}, legacyPartnerSections = 
       },
     },
     documents(uid) {
-      if (uid === PARTNER_SECTION_UID) {
-        return {
-          findFirst: async ({ locale, status, filters }) =>
-            legacyPartnerSections.find((entry) => entry.locale === locale && entry.Slug === filters.Slug && (!status || status === entry.status)) ?? null,
-        };
-      }
       assert.equal(uid, UID);
       return {
         findFirst: async ({ locale, filters }) => state.entries.find((entry) => entry.locale === locale && entry.Slug === filters.Slug),
@@ -177,69 +175,6 @@ test('is idempotent and preserves editor changes and deletions across restarts',
   state.permissions = [];
   await seedLandingProjectPages(strapi, ['en-EU']);
   assert.equal(state.permissionCreates.length, 2);
-});
-
-test('migrates existing landing-partner-section edits into newly seeded project page when legacy type exists', async () => {
-  const { strapi, state } = makeStrapi({
-    contentTypes: { [PARTNER_SECTION_UID]: {} },
-    legacyPartnerSections: [
-      {
-        Slug: 'provide',
-        locale: 'en-EU',
-        status: 'published',
-        Block: {
-          id: 99,
-          Eyebrow: 'CUSTOM',
-          Heading: 'Editor custom partners heading',
-          Coordinator: { id: 101, Name: 'Custom Lead', FullName: 'Custom Lead Org', Country: 'AT', Logo: { id: 77, url: '/uploads/lead.png' }, Order: 0 },
-          Partners: [{ id: 102, Name: 'Custom Member', FullName: 'Custom Member Org', Country: 'DE', Order: 1 }],
-        },
-      },
-    ],
-  });
-
-  await seedLandingProjectPages(strapi, ['en-EU']);
-  const provide = state.entries.find((entry) => entry.Slug === 'provide');
-  assert.equal(provide.Partners.Heading, 'Editor custom partners heading');
-  assert.equal(provide.Partners.id, undefined);
-  assert.equal(provide.Partners.Coordinator.Logo, 77);
-  assert.equal(provide.Partners.Partners.length, 1);
-});
-
-test('does not publish draft-only legacy partner sections and logs errors instead of swallowing silently', async () => {
-  const logs = [];
-  const { strapi, state } = makeStrapi({
-    contentTypes: { [PARTNER_SECTION_UID]: {} },
-    legacyPartnerSections: [
-      {
-        Slug: 'provide',
-        locale: 'en-EU',
-        status: 'draft',
-        Block: {
-          Heading: 'Draft-only partners heading',
-          Coordinator: { Name: 'Draft Lead', Order: 0 },
-          Partners: [],
-        },
-      },
-    ],
-  });
-
-  const origDocuments = strapi.documents.bind(strapi);
-  strapi.documents = (uid) => {
-    const api = origDocuments(uid);
-    if (uid !== PARTNER_SECTION_UID) return api;
-    return {
-      findFirst: async ({ filters, status }) => {
-        if (filters.Slug === 'sparccle') throw new Error('legacy read failure');
-        return api.findFirst({ locale: 'en-EU', status, filters });
-      },
-    };
-  };
-
-  await seedLandingProjectPages(strapi, ['en-EU'], (msg) => logs.push(msg));
-  const provide = state.entries.find((entry) => entry.Slug === 'provide');
-  assert.equal(provide.Partners.Heading, 'The PROVIDE partners');
-  assert.ok(logs.some((msg) => msg.includes('failed to read legacy') && msg.includes('legacy read failure')));
 });
 
 test('recovers from partial seed failure without duplicating pages', async () => {

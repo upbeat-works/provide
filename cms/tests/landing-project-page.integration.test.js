@@ -61,10 +61,16 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
 
     const provide = entries.find((entry) => entry.Slug === 'provide');
     assert.equal(provide.ThemePreset, 'provide');
+    assert.equal(provide.CaseStudies.ProjectFilter, 'provide');
     assert.equal(provide.Partners.Coordinator.Name, 'HU Berlin');
     assert.equal(provide.Partners.Partners.length, 16);
 
+    const sparccle = entries.find((entry) => entry.Slug === 'sparccle');
+    assert.equal(sparccle.Hero.Title, 'SPARCCLE’s contribution to the Climate Risk Dashboard');
+    assert.equal(sparccle.CaseStudies, null);
+
     const rescue = entries.find((entry) => entry.Slug === 'rescue');
+    assert.equal(rescue.Hero.Title, 'RESCUE’s contribution to the Climate Risk Dashboard');
     assert.equal(rescue.Scenarios, null);
     assert.equal(rescue.Explorer, null);
     assert.equal(rescue.Tools, null);

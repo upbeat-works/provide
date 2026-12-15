@@ -3,7 +3,6 @@
 const { CMS_LOCALE } = require('../../../lib/english-locale');
 
 const UID = 'api::landing-project-page.landing-project-page';
-const PARTNER_SECTION_UID = 'api::landing-partner-section.landing-partner-section';
 const SEED_STORE = { type: 'core', name: 'landing-project-pages', key: 'initial-content' };
 
 const DEFAULT_PARTNER_LABELS = {
@@ -89,7 +88,7 @@ const LANDING_PROJECT_PAGES = [
           LogoUrl: '/img/provide-logo.png',
           LogoAlt: 'PROVIDE',
           Description: 'Avoiding future impacts explores which scenarios minimise the risk from certain impacts in cities and their rural surroundings.',
-          Project: 'Provide',
+          Project: 'PROVIDE',
           Geography: 'Cities',
           DataSource: 'CMIP6',
         },
@@ -100,7 +99,7 @@ const LANDING_PROJECT_PAGES = [
       Description: 'Learn how to use climate data for overshoot-risk-informed adaptation in three cities.',
       ViewAllLabel: 'View all ↗',
       UseCmsCaseStudies: true,
-      ProjectFilter: '',
+      ProjectFilter: 'provide',
       Cards: [
         {
           Uid: 'nassau',
@@ -165,7 +164,7 @@ const LANDING_PROJECT_PAGES = [
     HeroLogoUrl: '/img/sparccle-logo-white.svg',
     LogoUrl: '/img/projects/sparccle-logo.svg',
     Hero: {
-      Title: 'Sparccle’s contribution to the Climate Risk Dashboard',
+      Title: 'SPARCCLE’s contribution to the Climate Risk Dashboard',
       Intro: 'Explore stress-test scenarios, compare EU-wide risk indicators and find evidence co-developed with policymakers, scientists and civil society.',
       LogoAlt: 'SPARCCLE',
       LogoSize: 'lg',
@@ -217,42 +216,7 @@ const LANDING_PROJECT_PAGES = [
         },
       ],
     },
-    CaseStudies: {
-      Heading: 'SPARCCLE case studies',
-      Description: 'SPARCCLE is co-developing three climate stress-test scenarios with sectoral experts.',
-      ViewAllLabel: 'View all ↗',
-      UseCmsCaseStudies: false,
-      ProjectFilter: '',
-      Cards: [
-        {
-          Uid: 'stress-test-1',
-          Title: '[Stress-test scenario 1]',
-          Category: 'Stress test 1',
-          Abstract: '[One-line summary]',
-          ImageUrl: '/img/projects/case-study-nassau.jpg',
-          Href: '/case-studies',
-          PreserveTitleCase: true,
-        },
-        {
-          Uid: 'stress-test-2',
-          Title: '[Stress-test scenario 2]',
-          Category: 'Stress test 2',
-          Abstract: '[One-line summary]',
-          ImageUrl: '/img/projects/case-study-lisbon.jpg',
-          Href: '/case-studies',
-          PreserveTitleCase: true,
-        },
-        {
-          Uid: 'stress-test-3',
-          Title: '[Stress-test scenario 3]',
-          Category: 'Stress test 3',
-          Abstract: '[One-line summary]',
-          ImageUrl: '/img/projects/case-study-islamabad.jpg',
-          Href: '/case-studies',
-          PreserveTitleCase: true,
-        },
-      ],
-    },
+    CaseStudies: null,
     Partners: {
       ...DEFAULT_PARTNER_LABELS,
       Heading: 'The SPARCCLE partners',
@@ -283,7 +247,7 @@ const LANDING_PROJECT_PAGES = [
     HeroLogoUrl: '/img/projects/rescue-logo-white.svg',
     LogoUrl: '/img/projects/rescue-logo.svg',
     Hero: {
-      Title: 'Rescue’s contribution to the Climate Risk Dashboard',
+      Title: 'RESCUE’s contribution to the Climate Risk Dashboard',
       Intro: [
         '[RESCUE](https://rescue-climate.eu/) investigates the potential response of the Earth system to implementing carbon dioxide removal (CDR) technologies, and designs new climate projection scenarios with representation of CDR portfolios.',
         'It covers land- and ocean-based CDR methods and builds on the Horizon 2020 projects LANDMARC and OceanNETs.',
@@ -394,53 +358,6 @@ const LANDING_PROJECT_PAGES = [
   },
 ];
 
-function stripPartnerIds(partner) {
-  if (!partner || typeof partner !== 'object') return null;
-  const { id: _id, Logo, ...rest } = partner;
-  return {
-    ...rest,
-    ...(Logo && typeof Logo === 'object' && Logo.id ? { Logo: Logo.id } : Logo ? { Logo } : {}),
-  };
-}
-
-function stripPartnersBlockIds(block) {
-  if (!block || typeof block !== 'object') return null;
-  const { id: _id, Coordinator, Partners, ...rest } = block;
-  return {
-    ...rest,
-    Coordinator: stripPartnerIds(Coordinator),
-    Partners: Array.isArray(Partners) ? Partners.map(stripPartnerIds).filter(Boolean) : [],
-  };
-}
-
-/**
- * If an older deployment already had `api::landing-partner-section.landing-partner-section`
- * (from PR #128), copy its editor-customized `Block` into the new page entry once.
- */
-async function readLegacyPartnersBlock(strapi, slug, locale, log = () => {}) {
-  if (!strapi.contentTypes?.[PARTNER_SECTION_UID]) return null;
-  const populate = {
-    Block: {
-      populate: {
-        Coordinator: { populate: ['Logo'] },
-        Partners: { populate: ['Logo'] },
-      },
-    },
-  };
-  try {
-    const published = await strapi.documents(PARTNER_SECTION_UID).findFirst({
-      locale,
-      status: 'published',
-      filters: { Slug: slug },
-      populate,
-    });
-    return stripPartnersBlockIds(published?.Block);
-  } catch (error) {
-    log(`${locale}: failed to read legacy ${PARTNER_SECTION_UID} for ${slug}: ${error?.message ?? error}`);
-    return null;
-  }
-}
-
 async function grantPublicRead(strapi, log = () => {}) {
   const action = `${UID}.find`;
   const role = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'public' } });
@@ -488,11 +405,6 @@ async function seedLandingProjectPages(strapi, locales = [CMS_LOCALE], log = () 
     for (const [index, locale] of locales.entries()) {
       if (entries[index]) continue;
       const data = structuredClone(page);
-      const migratedPartners = await readLegacyPartnersBlock(strapi, page.Slug, locale, log);
-      if (migratedPartners) {
-        data.Partners = migratedPartners;
-        log(`${locale}: migrated partners block from ${PARTNER_SECTION_UID} for ${page.Slug}`);
-      }
       const options = { locale, status: 'published', data };
       let entry;
       if (documentId) entry = await strapi.documents(UID).update({ documentId, ...options });
@@ -507,7 +419,6 @@ async function seedLandingProjectPages(strapi, locales = [CMS_LOCALE], log = () 
 
 module.exports = {
   UID,
-  PARTNER_SECTION_UID,
   SEED_STORE,
   LANDING_PROJECT_PAGES,
   grantPublicRead,

@@ -31,10 +31,10 @@ function toPartnerItem(item, cmsUrl, { coordinator = false } = {}) {
 }
 
 /**
- * Map a Strapi `landing-partner-section` entry (or its `Block` component) to
- * the props expected by `ProjectPartners.svelte`.
+ * Map a Strapi `landing.partners-section` component (or wrapper containing `Block`)
+ * to the props expected by `ProjectPartners.svelte`.
  * Returns `null` when absent, empty, or lacking any valid partner items so the
- * caller can fall back cleanly.
+ * section stays hidden.
  */
 export function toPartnersSection(entry, cmsUrl) {
   const block = entry?.Block ?? (entry && (entry.Heading || entry.Partners || entry.Coordinator) ? entry : null);

@@ -18,17 +18,22 @@ describe('toProjectPage', () => {
     assert.equal(bySlug.provide.learnAbout.highlights.items.length, 3);
     assert.equal(bySlug.provide.learnAbout.highlights.items[0].number, '01');
     assert.equal(bySlug.provide.tools.cards.length, 1);
+    assert.equal(bySlug.provide.tools.cards[0].project, 'PROVIDE');
     assert.equal(bySlug.provide.caseStudies.useCmsCaseStudies, true);
+    assert.equal(bySlug.provide.caseStudies.projectFilter, 'provide');
     assert.equal(bySlug.provide.partners.partners.length, 17);
 
     assert.equal(bySlug.sparccle.theme.heroBg, 'bg-[#5A0F6B]');
+    assert.equal(bySlug.sparccle.hero.title, 'SPARCCLE’s contribution to the Climate Risk Dashboard');
     assert.equal(bySlug.sparccle.learnAbout.highlights, null);
     assert.doesNotMatch(bySlug.sparccle.explorer.heading, /PROVIDE/i);
     assert.equal(bySlug.sparccle.scenarios.showPlaceholder, true);
     assert.equal(bySlug.sparccle.tools.cards[0].path, '/impacts/eu-scoreboard');
+    assert.equal(bySlug.sparccle.caseStudies, null);
     assert.equal(bySlug.sparccle.partners.partners.length, 13);
 
     assert.equal(bySlug.rescue.theme.heroBg, 'bg-[#205B4E]');
+    assert.equal(bySlug.rescue.hero.title, 'RESCUE’s contribution to the Climate Risk Dashboard');
     assert.equal(bySlug.rescue.learnAbout.highlights.items.length, 4);
     assert.equal(bySlug.rescue.scenarios, null);
     assert.equal(bySlug.rescue.explorer, null);

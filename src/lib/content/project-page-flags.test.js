@@ -9,7 +9,7 @@ describe('applyProjectPageFeatureFlags', () => {
     Title: 'SPARCCLE',
     ThemePreset: 'sparccle',
     Hero: {
-      Title: 'Sparccle’s contribution',
+      Title: 'SPARCCLE’s contribution',
       Intro: 'See the [EU Scoreboard](/impacts/eu-scoreboard) and [home](/).',
     },
     LearnAbout: {

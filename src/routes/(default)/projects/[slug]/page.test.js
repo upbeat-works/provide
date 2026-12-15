@@ -59,11 +59,13 @@ test('hides EU Scoreboard tool, Tools heading, and replaces hero text on SPARCCL
     },
   });
 
-  expect(screen.getByRole('heading', { level: 1, name: /Sparccle/i })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'SPARCCLE’s contribution to the Climate Risk Dashboard' })).toBeTruthy();
   expect(screen.getByText(SPARCCLE_HERO_DESCRIPTION_WHEN_OFF)).toBeTruthy();
   expect(screen.queryByText(/Explore stress-test scenarios, compare EU-wide risk indicators/)).toBeNull();
   expect(screen.queryByRole('link', { name: /EU Scoreboard/ })).toBeNull();
   expect(screen.queryByRole('heading', { name: /Go deeper with the EU Scoreboard/ })).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'SPARCCLE case studies' })).toBeNull();
+  expect(screen.queryByText(/\[Stress-test scenario/i)).toBeNull();
   expect(screen.getByRole('heading', { level: 2, name: 'The SPARCCLE partners' })).toBeTruthy();
   expect(screen.getByRole('link', { name: /Meet the partners on sparccle\.eu/ }).getAttribute('href')).toBe('https://sparccle.eu/');
 });
@@ -80,6 +82,7 @@ test('shows original SPARCCLE hero copy, EU Scoreboard tool card, and 13 partner
 
   expect(screen.getByText(/Explore stress-test scenarios, compare EU-wide risk indicators/)).toBeTruthy();
   expect(screen.getByRole('link', { name: /EU Scoreboard/ }).getAttribute('href')).toBe('/impacts/eu-scoreboard');
+  expect(screen.queryByRole('heading', { name: 'SPARCCLE case studies' })).toBeNull();
   expect(screen.getByRole('heading', { level: 2, name: 'The SPARCCLE partners' })).toBeTruthy();
 
   const toggle = screen.getByRole('button', { name: 'Show all 13 partners' });
@@ -98,7 +101,7 @@ test('renders seeded RESCUE page with 4 highlights, 3 case studies, 17 partners,
     },
   });
 
-  expect(screen.getByRole('heading', { level: 1, name: /Rescue’s contribution to the Climate Risk Dashboard/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { level: 1, name: 'RESCUE’s contribution to the Climate Risk Dashboard' })).toBeTruthy();
   expect(screen.getByText('04')).toBeTruthy();
   expect(screen.getByText('Less uncertainty')).toBeTruthy();
   expect(screen.getByText('NET-ZERO PATHWAYS')).toBeTruthy();

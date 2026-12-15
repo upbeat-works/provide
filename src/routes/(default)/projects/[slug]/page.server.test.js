@@ -66,7 +66,7 @@ describe('/projects/[slug] +page.server.js', () => {
             Slug: 'rescue',
             Title: 'RESCUE',
             ThemePreset: 'rescue',
-            Hero: { Title: 'Rescue Hero', Intro: 'Investigating carbon dioxide removal portfolios.' },
+            Hero: { Title: 'RESCUE Hero', Intro: 'Investigating carbon dioxide removal portfolios.' },
             CaseStudies: { Heading: 'Case studies', UseCmsCaseStudies: false, Cards: [{ Title: 'CDR', Abstract: 'Study' }] },
           },
         ],
@@ -91,7 +91,7 @@ describe('/projects/[slug] +page.server.js', () => {
             Slug: 'sparccle',
             Title: 'SPARCCLE',
             ThemePreset: 'sparccle',
-            Hero: { Title: 'Sparccle’s contribution', Intro: 'Secret SPARCCLE stress-test copy' },
+            Hero: { Title: 'SPARCCLE’s contribution', Intro: 'Secret SPARCCLE stress-test copy' },
             Tools: {
               Heading: 'Go deeper with the EU Scoreboard',
               Cards: [{ Key: 'eu-scoreboard', Path: '/impacts/eu-scoreboard', Description: 'EU Scoreboard card', Project: 'SPARCCLE' }],
