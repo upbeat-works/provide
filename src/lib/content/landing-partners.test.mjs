@@ -67,6 +67,22 @@ describe('toPartnersSection', () => {
     assert.equal(mapped.partners[1].linkUrl, null);
   });
 
+  test('maps the direct Partners component shape used by landing-project-page callers', () => {
+    const mapped = toPartnersSection(entry.Block, CMS_URL);
+    assert.equal(mapped.eyebrow, 'CONSORTIUM');
+    assert.equal(mapped.heading, 'The PROVIDE partners');
+    assert.equal(mapped.coordinatorLabel, 'LEAD');
+    assert.equal(mapped.mobileInitialCount, 3);
+    assert.equal(mapped.linkHref, 'https://www.provide-h2020.eu/');
+    assert.deepEqual(
+      mapped.partners.map((partner) => partner.name),
+      ['HU Berlin', 'Climate Analytics', 'VITO']
+    );
+    assert.equal(mapped.partners[0].coordinator, true);
+    assert.equal(mapped.partners[0].logo, 'https://cms.example.test/uploads/hu-berlin.svg');
+    assert.equal(mapped.partners[1].linkUrl, null);
+  });
+
   test('drops header link when label or safe URL is missing and falls back invalid MobileInitialCount to default', () => {
     const partial = {
       Block: {
