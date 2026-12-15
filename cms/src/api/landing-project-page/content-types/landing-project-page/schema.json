@@ -1,0 +1,159 @@
+{
+  "kind": "collectionType",
+  "collectionName": "landing_project_pages",
+  "info": {
+    "singularName": "landing-project-page",
+    "pluralName": "landing-project-pages",
+    "displayName": "Landing: Project page",
+    "description": "Templated project landing pages served at /projects/[slug] with fixed optional section blocks."
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": true
+    }
+  },
+  "attributes": {
+    "Slug": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "regex": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Title": {
+      "type": "string",
+      "required": true,
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "ThemePreset": {
+      "type": "enumeration",
+      "enum": ["provide", "sparccle", "rescue", "default"],
+      "default": "default",
+      "required": true,
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "HeroLogo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"],
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "HeroLogoUrl": {
+      "type": "string",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Logo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"],
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "LogoUrl": {
+      "type": "string",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Hero": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-hero",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "LearnAbout": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-learn-about",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Scenarios": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-scenarios",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Explorer": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-explorer",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Tools": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-tools",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "CaseStudies": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-case-studies",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Partners": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.partners-section",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    }
+  }
+}

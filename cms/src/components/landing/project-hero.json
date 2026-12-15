@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_landing_project_heroes",
+  "info": {
+    "displayName": "ProjectHero",
+    "icon": "star",
+    "description": "Hero banner headline, intro markdown, and logo sizing for a project landing page."
+  },
+  "options": {},
+  "attributes": {
+    "Title": {
+      "type": "string",
+      "required": true
+    },
+    "Intro": {
+      "type": "richtext"
+    },
+    "LogoAlt": {
+      "type": "string"
+    },
+    "LogoSize": {
+      "type": "enumeration",
+      "enum": ["sm", "md", "lg"],
+      "default": "md"
+    }
+  }
+}
