@@ -10,6 +10,7 @@
 
   $: hasContent = Boolean(intro || highlights);
   $: gridCols = intro && highlights ? 'lg:grid-cols-2' : 'lg:grid-cols-1';
+  $: showSrOnlyLogoAlt = Boolean(!logoSrc && logoAlt && !heading.toLowerCase().includes(logoAlt.toLowerCase()));
 </script>
 
 {#if hasContent}
@@ -19,7 +20,7 @@
         <span>{heading}</span>
         {#if logoSrc}
           <img src={logoSrc} alt={logoAlt} class="h-10 w-auto md:h-[50px]" />
-        {:else if logoAlt}
+        {:else if showSrOnlyLogoAlt}
           <span class="sr-only"> {logoAlt}</span>
         {/if}
       </h2>

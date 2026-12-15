@@ -30,8 +30,7 @@ describe('toProjectPage', () => {
 
     assert.equal(bySlug.rescue.theme.heroBg, 'bg-[#205B4E]');
     assert.equal(bySlug.rescue.learnAbout.highlights.items.length, 4);
-    assert.equal(bySlug.rescue.scenarios.description, '');
-    assert.equal(bySlug.rescue.scenarios.link, null);
+    assert.equal(bySlug.rescue.scenarios, null);
     assert.equal(bySlug.rescue.explorer, null);
     assert.equal(bySlug.rescue.tools, null);
     assert.equal(bySlug.rescue.partners.partners.length, 17);
@@ -143,6 +142,23 @@ describe('toProjectPage', () => {
     assert.equal(noCmsUrl.learnAbout, null);
   });
 
+  test('neutralizes HTML-entity smuggling in markdown links and images', () => {
+    const smuggled = toProjectPage({
+      Slug: 'entity-smuggling',
+      Title: 'Entity Smuggling',
+      Hero: {
+        Title: 'Title',
+        Intro: 'Links: [a](/&#47;evil.example) [b](/&#x2f;evil.example) [c](/&#92;evil.example) ![img](/&#47;evil.example/a.png)',
+      },
+    });
+
+    assert.match(smuggled.hero.introHtml, /href="\/&amp;#47;evil\.example"/);
+    assert.match(smuggled.hero.introHtml, /href="\/&amp;#x2f;evil\.example"/);
+    assert.match(smuggled.hero.introHtml, /href="\/&amp;#92;evil\.example"/);
+    assert.match(smuggled.hero.introHtml, /src="\/&amp;#47;evil\.example\/a\.png"/);
+    assert.doesNotMatch(smuggled.hero.introHtml, /\/&#47;|\/&#x2f;|\/&#92;/i);
+  });
+
   test('returns null sections cleanly when optional components are empty or disabled', () => {
     const emptySections = toProjectPage({
       Slug: 'minimal',
@@ -174,5 +190,12 @@ describe('extractMetaDescription', () => {
     assert.ok(!desc.includes('<'));
     assert.ok(desc.length <= 120);
     assert.ok(desc.endsWith('…'));
+  });
+
+  test('avoids stray space before punctuation immediately after closing HTML tags', () => {
+    const desc = extractMetaDescription({
+      hero: { introHtml: '<p>Learn about <a href="https://provide-h2020.eu/">PROVIDE</a>, our project; and <strong>more</strong>.</p>' },
+    });
+    assert.equal(desc, 'Learn about PROVIDE, our project; and more.');
   });
 });

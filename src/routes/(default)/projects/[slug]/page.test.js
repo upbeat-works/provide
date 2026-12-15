@@ -65,6 +65,7 @@ test('hides EU Scoreboard tool, Tools heading, and replaces hero text on SPARCCL
   expect(screen.queryByRole('link', { name: /EU Scoreboard/ })).toBeNull();
   expect(screen.queryByRole('heading', { name: /Go deeper with the EU Scoreboard/ })).toBeNull();
   expect(screen.getByRole('heading', { level: 2, name: 'The SPARCCLE partners' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: /Meet the partners on sparccle\.eu/ }).getAttribute('href')).toBe('https://sparccle.eu/');
 });
 
 test('shows original SPARCCLE hero copy, EU Scoreboard tool card, and 13 partners when euScoreboard is enabled', async () => {
@@ -102,8 +103,9 @@ test('renders seeded RESCUE page with 4 highlights, 3 case studies, 17 partners,
   expect(screen.getByText('Less uncertainty')).toBeTruthy();
   expect(screen.getByText('NET-ZERO PATHWAYS')).toBeTruthy();
   expect(screen.getByRole('heading', { level: 2, name: 'The RESCUE partners' })).toBeTruthy();
+  expect(screen.queryByRole('heading', { level: 2, name: 'Scenarios explained' })).toBeNull();
   expect(screen.getByText('BSC')).toBeTruthy();
-  expect(container.querySelectorAll('section')).toHaveLength(4);
+  expect(container.querySelectorAll('section')).toHaveLength(3);
 });
 
 test('hides every empty or null section completely without empty headings or wrapper gaps', () => {
@@ -212,4 +214,119 @@ test('renders unavailable shell and fallback h1 when Hero is null', () => {
 
   expect(screen.getByRole('heading', { level: 1, name: 'Headless Project' })).toBeTruthy();
   expect(screen.getByRole('img', { name: 'Coastal flood defense' })).toBeTruthy();
+});
+
+test('does not stop a newer startCatalog session on stale async completion and recovers from rejection', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+
+  let resolveFirst;
+  catalogFlow.start
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveFirst = resolve;
+        })
+    )
+    .mockImplementationOnce(async () => {});
+
+  const { rerender } = render(Page, {
+    data: {
+      projectPage: seededBySlug.provide,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  await rerender({
+    data: {
+      projectPage: seededBySlug.rescue,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  await rerender({
+    data: {
+      projectPage: seededBySlug.provide,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  resolveFirst();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(catalogFlow.start).toHaveBeenCalledTimes(2);
+  expect(catalogFlow.stop).toHaveBeenCalledTimes(1);
+  cleanup();
+  vi.clearAllMocks();
+
+  catalogFlow.start.mockRejectedValueOnce(new Error('network glitch')).mockResolvedValueOnce(undefined);
+  const view = render(Page, {
+    data: {
+      projectPage: seededBySlug.provide,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  await view.rerender({
+    data: {
+      projectPage: seededBySlug.rescue,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+  await view.rerender({
+    data: {
+      projectPage: seededBySlug.sparccle,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+  expect(catalogFlow.start).toHaveBeenCalledTimes(2);
+});
+
+test('avoids duplicating project name inside LearnAbout h2 sr-only text when heading already includes it', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const withoutDuplicate = toProjectPage({
+    Slug: 'horizon',
+    Title: 'Horizon',
+    LearnAbout: {
+      Heading: 'Learn about Horizon',
+      LogoAlt: 'Horizon',
+      Intro: { Text: 'Summary.' },
+    },
+  });
+
+  render(Page, {
+    data: {
+      projectPage: withoutDuplicate,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+  expect(screen.getByRole('heading', { level: 2 }).textContent.trim()).toBe('Learn about Horizon');
+
+  cleanup();
+  const withFallback = toProjectPage({
+    Slug: 'horizon',
+    Title: 'Horizon',
+    LearnAbout: {
+      Heading: 'Learn about',
+      LogoAlt: 'Horizon',
+      Intro: { Text: 'Summary.' },
+    },
+  });
+
+  render(Page, {
+    data: {
+      projectPage: withFallback,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+  expect(screen.getByRole('heading', { level: 2 }).textContent.trim()).toBe('Learn about Horizon');
 });

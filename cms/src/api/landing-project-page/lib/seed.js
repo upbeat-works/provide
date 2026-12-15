@@ -326,16 +326,7 @@ const LANDING_PROJECT_PAGES = [
         LinkUrl: '/methodology',
       },
     },
-    Scenarios: {
-      Eyebrow: 'PATHWAYS',
-      Heading: 'Scenarios explained',
-      Description: '',
-      LinkLabel: '',
-      LinkUrl: '',
-      ImageUrl: null,
-      ImageAlt: '',
-      ShowPlaceholder: true,
-    },
+    Scenarios: null,
     Explorer: null,
     Tools: null,
     CaseStudies: {

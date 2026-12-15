@@ -34,13 +34,13 @@ safeRenderer.link = (href, title, text) => {
   if (!safeHref) return text;
   const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
   const relAttrs = isExternalHttpUrl(safeHref) ? ' target="_blank" rel="noopener noreferrer"' : '';
-  return `<a href="${escapeAttr(safeHref)}"${titleAttr}${relAttrs}>${text}</a>`;
+  return `<a href="${escapeHtml(safeHref)}"${titleAttr}${relAttrs}>${text}</a>`;
 };
 safeRenderer.image = (href, title, text) => {
   const safeSrc = sanitizeUrl(href, { allowHash: false });
   if (!safeSrc) return escapeHtml(text || '');
   const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
-  return `<img src="${escapeAttr(safeSrc)}" alt="${escapeAttr(text || '')}"${titleAttr}>`;
+  return `<img src="${escapeHtml(safeSrc)}" alt="${escapeAttr(text || '')}"${titleAttr}>`;
 };
 
 const safeMarked = new Marked({ renderer: safeRenderer });
@@ -269,6 +269,7 @@ export function extractMetaDescription(projectPage, maxLength = 160) {
       .replace(/<[^>]*>/g, ' ')
       .replace(/&(amp|lt|gt|quot|#39|nbsp);/gi, (match) => ENTITY_DECODE_MAP[match.toLowerCase()] ?? match)
       .replace(/\s+/g, ' ')
+      .replace(/\s+([.,;:!?])/g, '$1')
       .trim();
     if (!plain) continue;
     if (plain.length <= maxLength) return plain;

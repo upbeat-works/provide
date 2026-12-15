@@ -65,6 +65,7 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
     assert.equal(provide.Partners.Partners.length, 16);
 
     const rescue = entries.find((entry) => entry.Slug === 'rescue');
+    assert.equal(rescue.Scenarios, null);
     assert.equal(rescue.Explorer, null);
     assert.equal(rescue.Tools, null);
     assert.equal(rescue.LearnAbout.Highlights.Items.length, 4);
@@ -116,10 +117,25 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
       },
     });
 
+    const { id: _draftHeroId, ...provideHeroRest } = provide.Hero;
+    await strapi.documents(UID).update({
+      documentId: provide.documentId,
+      locale: 'en-EU',
+      status: 'draft',
+      data: {
+        Hero: {
+          ...provideHeroRest,
+          Title: 'Unpublished draft PROVIDE edit',
+        },
+      },
+    });
+
     for (const draftUrl of [
       `${base}/api/landing-project-pages?locale=en-EU`,
       `${base}/api/landing-project-pages?locale=en-EU&status=draft`,
-      `${base}/api/landing-project-pages?locale=en-EU&status=draft&filters[Slug][$eq]=secret-draft`,
+      `${base}/api/landing-project-pages?locale=en-EU&publicationFilter=modified&populate[Hero]=true`,
+      `${base}/api/landing-project-pages?locale=en-EU&hasPublishedVersion=false`,
+      `${base}/api/landing-project-pages?locale=en-EU&status=draft&hasPublishedVersion=false`,
     ]) {
       const res = await fetch(draftUrl);
       assert.equal(res.status, 200);
@@ -129,7 +145,52 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
         false,
         `Public API leaked draft entry on ${draftUrl}`
       );
+      assert.deepEqual(json.data.map((entry) => entry.Slug).sort(), ['provide', 'rescue', 'sparccle']);
+      const pubProvide = json.data.find((entry) => entry.Slug === 'provide');
+      if (pubProvide?.Hero) {
+        assert.equal(pubProvide.Hero.Title, 'PROVIDE’s contribution to the Climate Risk Dashboard');
+      }
     }
+
+    const filteredDraftRes = await fetch(`${base}/api/landing-project-pages?locale=en-EU&status=draft&filters[Slug][$eq]=secret-draft`);
+    assert.equal(filteredDraftRes.status, 200);
+    assert.deepEqual((await filteredDraftRes.json()).data, []);
+
+    const authRole = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'authenticated' } });
+    if (authRole) {
+      await strapi.db.query('plugin::users-permissions.permission').create({ data: { action: `${UID}.find`, role: authRole.id } });
+      const authUser = await strapi.db.query('plugin::users-permissions.user').create({
+        data: {
+          username: 'reader',
+          email: 'reader@example.test',
+          provider: 'local',
+          confirmed: true,
+          blocked: false,
+          role: authRole.id,
+        },
+      });
+      const jwt = strapi.plugin('users-permissions').service('jwt').issue({ id: authUser.id });
+      const authRes = await fetch(`${base}/api/landing-project-pages?locale=en-EU&status=draft&publicationFilter=modified&populate[Hero]=true`, {
+        headers: { Authorization: `Bearer ${jwt}` },
+      });
+      assert.equal(authRes.status, 200);
+      const authJson = await authRes.json();
+      assert.deepEqual(authJson.data.map((entry) => entry.Slug).sort(), ['provide', 'rescue', 'sparccle']);
+      assert.equal(authJson.data.find((entry) => entry.Slug === 'provide').Hero.Title, 'PROVIDE’s contribution to the Climate Risk Dashboard');
+    }
+
+    const apiToken = await strapi.admin.services['api-token-content-api'].create({
+      name: 'test-preview-token',
+      type: 'read-only',
+      lifespan: null,
+    });
+    const tokenRes = await fetch(`${base}/api/landing-project-pages?locale=en-EU&status=draft&filters[Slug][$eq]=secret-draft`, {
+      headers: { Authorization: `Bearer ${apiToken.accessKey}` },
+    });
+    assert.equal(tokenRes.status, 200);
+    const tokenJson = await tokenRes.json();
+    assert.equal(tokenJson.data.length, 1);
+    assert.equal(tokenJson.data[0].Slug, 'secret-draft');
 
     await assert.rejects(
       strapi.documents(UID).create({

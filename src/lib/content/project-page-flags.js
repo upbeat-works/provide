@@ -41,7 +41,7 @@ function filterCaseStudies(caseStudies) {
 
 function filterPartners(partners) {
   if (!partners) return null;
-  const hasGatedHeaderLink = isGatedScoreboardPath(partners.linkHref) || mentionsGatedBrand(partners.linkLabel);
+  const hasGatedHeaderLink = isGatedScoreboardPath(partners.linkHref);
   const filteredPartners = (partners.partners ?? []).map((partner) => (isGatedScoreboardPath(partner?.linkUrl) ? { ...partner, linkUrl: null } : partner));
   return {
     ...partners,

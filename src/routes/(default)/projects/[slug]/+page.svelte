@@ -52,16 +52,20 @@
     if (catalogRunning) return;
     catalogRunning = true;
     const token = ++catalogRunToken;
-    await catalogFlow.start();
-    if (!mounted || token !== catalogRunToken || !hasExplorer) {
-      if (catalogRunning) {
-        catalogRunning = false;
-        catalogFlow.stop();
+    try {
+      await catalogFlow.start();
+      if (token !== catalogRunToken) return;
+      if (!mounted || !hasExplorer) {
+        stopCatalog();
+        return;
       }
-      return;
+      const indicator = $RUNTIME_CATALOG_SELECTION.indicator;
+      if (indicator) await catalogFlow.chooseIndicator(indicator);
+    } catch {
+      if (token === catalogRunToken) {
+        catalogRunning = false;
+      }
     }
-    const indicator = $RUNTIME_CATALOG_SELECTION.indicator;
-    if (indicator) await catalogFlow.chooseIndicator(indicator);
   }
 
   function stopCatalog() {

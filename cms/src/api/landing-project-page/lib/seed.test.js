@@ -80,8 +80,7 @@ test('seeded pages match expected counts and structure for provide, sparccle, an
   assert.equal(bySlug.sparccle.CaseStudies.UseCmsCaseStudies, false);
   assert.equal(bySlug.sparccle.LearnAbout.Highlights, null);
   assert.ok(!/PROVIDE/i.test(bySlug.sparccle.Explorer.Heading));
-  assert.equal(bySlug.rescue.Scenarios.Description, '');
-  assert.equal(bySlug.rescue.Scenarios.LinkLabel, '');
+  assert.equal(bySlug.rescue.Scenarios, null);
   for (const page of LANDING_PROJECT_PAGES) {
     assert.ok(!JSON.stringify(page).includes('PLACEHOLDER TEXT'));
   }

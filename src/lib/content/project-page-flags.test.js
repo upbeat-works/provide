@@ -97,4 +97,21 @@ describe('applyProjectPageFeatureFlags', () => {
     expect(filtered.partners.partners[0].linkUrl).toBeNull();
     expect(filtered.partners.partners[1].linkUrl).toBe('https://example.org');
   });
+
+  test('preserves external project consortium links such as https://sparccle.eu/ when euScoreboard is false', () => {
+    const sparcclePage = toProjectPage({
+      Slug: 'sparccle',
+      Title: 'SPARCCLE',
+      Partners: {
+        Heading: 'The SPARCCLE partners',
+        LinkLabel: 'Meet the partners on sparccle.eu ↗',
+        LinkUrl: 'https://sparccle.eu/',
+        Coordinator: { Name: 'IIASA', Order: 0 },
+      },
+    });
+
+    const filtered = applyProjectPageFeatureFlags(sparcclePage, { euScoreboard: false });
+    expect(filtered.partners.linkHref).toBe('https://sparccle.eu/');
+    expect(filtered.partners.linkLabel).toBe('Meet the partners on sparccle.eu ↗');
+  });
 });
