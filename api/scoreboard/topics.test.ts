@@ -91,16 +91,31 @@ test('reports malformed JSON and an empty topic directory', () => {
   expect(() => load()).toThrow(/broken\.json/);
 });
 
-test.each([-1, 1.5, 7, '2', null])('rejects decimals value %s', (decimals) => {
+test.each([-1, 1.5, 7, '2', null])('rejects chart decimals value %s', (decimals) => {
   const value = topic();
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, decimals })) });
   expect(() => load()).toThrow('decimals must be a whole number from 0 to 6');
 });
 
-test.each([0, 2, 6])('accepts decimals value %s', (decimals) => {
+test.each([0, 2, 6])('accepts chart decimals value %s', (decimals) => {
   const value = topic();
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, decimals })) });
   expect(() => load()).not.toThrow();
+});
+
+test.each([-1, 1.5, 7, '2', null])('rejects topic decimals value %s', (decimals) => {
+  save('flood-risk.json', { ...topic(), decimals });
+  expect(() => load()).toThrow('decimals must be a whole number from 0 to 6');
+});
+
+test.each([0, 2, 6])('accepts topic decimals value %s and surfaces it on the scoreboard definition', (decimals) => {
+  save('flood-risk.json', { ...topic(), decimals });
+  expect(load('flood-risk').decimals).toBe(decimals);
+});
+
+test('leaves topic decimals undefined when unset', () => {
+  save('flood-risk.json', topic());
+  expect(load('flood-risk')).not.toHaveProperty('decimals');
 });
 
 test.each(['true', 1, null])('rejects hideInEuropeView value %s', (hideInEuropeView) => {

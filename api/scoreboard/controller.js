@@ -20,6 +20,7 @@ function scoreboardDefinition(definition, topics, indicatorName) {
     instance: SCOREBOARD_INSTANCE,
     sectors: topics.map(({ uid, label, map }) => ({ uid, label, indicators: map.indicators, defaultIndicator: selectMapIndicator(map)?.name })),
     sector: { uid: definition.uid, label: definition.label },
+    ...(definition.decimals !== undefined ? { decimals: definition.decimals } : {}),
     map: definition.map,
     charts: definition.charts,
     indicator: selectMapIndicator(definition.map, indicatorName),

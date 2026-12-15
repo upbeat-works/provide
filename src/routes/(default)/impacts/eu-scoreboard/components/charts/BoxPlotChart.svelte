@@ -46,7 +46,10 @@
   );
   $: format = (d) => formatValue(d, unit, { decimals: valueDecimals, addSuffix: false });
   // Bare, compact numbers on the axis: the caption under it names the unit.
-  $: formatTick = (d) => formatCompact(d, unit);
+  $: formatTick = (d) =>
+    decimals !== undefined
+      ? formatValue(d, unit, { decimals, addSuffix: false })
+      : formatCompact(d, unit);
 
   const rangeRow = (row, low, high, format) =>
     Number.isFinite(row[low]) && Number.isFinite(row[high])

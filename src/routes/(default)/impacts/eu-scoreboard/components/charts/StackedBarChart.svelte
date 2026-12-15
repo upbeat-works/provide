@@ -53,7 +53,7 @@
     return 2;
   }
 
-  $: tickDecimals = decimalsForStep(tickStep);
+  $: tickDecimals = decimals ?? decimalsForStep(tickStep);
 
   // Bare numbers on the axis: the caption under it already names the unit, and
   // a natural-language unit would otherwise be suffixed onto every tick.
