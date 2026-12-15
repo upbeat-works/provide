@@ -1,4 +1,5 @@
 import { REPRESENTATIVE_VALUE } from '../conventions';
+import type { Env } from '../types';
 
 export interface ImpactGeoSelection {
   indicator: string;
@@ -8,11 +9,10 @@ export interface ImpactGeoSelection {
   spatial: string;
 }
 
-export interface GeoServerConfig {
+export interface ScseSpatialConfig {
   url: string;
-  workspace: string;
-  username?: string;
-  password?: string;
+  platform: string;
+  hierarchyId: number;
   timeoutMs?: number;
 }
 
@@ -21,86 +21,204 @@ export interface ImpactGeoParams extends ImpactGeoSelection {
   year: number;
 }
 
-export type ImpactGeoDownloadFormat = 'netcdf' | 'geotiff';
+export type MapOperation = 'LookupRaster' | 'FetchGeoTiff';
 
-export class ImpactGeoCoverageNotFoundError extends Error {}
+export class ImpactGeoCoverageNotFoundError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ImpactGeoCoverageNotFoundError';
+  }
+}
+
 export class ImpactGeoUpstreamError extends Error {
   readonly code: string;
   readonly upstreamStatus?: number;
   readonly timeoutMs?: number;
+  readonly operation?: MapOperation;
 
-  constructor(message: string, details: { code?: string; upstreamStatus?: number; timeoutMs?: number } = {}) {
+  constructor(
+    message: string,
+    details: { code?: string; upstreamStatus?: number; timeoutMs?: number; operation?: MapOperation } = {},
+  ) {
     super(message);
-    this.code = details.code ?? 'GEOSERVER_UPSTREAM_ERROR';
+    this.name = 'ImpactGeoUpstreamError';
+    this.code = details.code ?? 'MAP_UPSTREAM_ERROR';
     this.upstreamStatus = details.upstreamStatus;
     this.timeoutMs = details.timeoutMs;
+    this.operation = details.operation;
   }
 }
-export class ImpactGeoConfigurationError extends Error {}
 
-const WCS_TIMEOUT_MS = 30_000;
+export class ImpactGeoConfigurationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ImpactGeoConfigurationError';
+  }
+}
+
+const MAP_TIMEOUT_MS = 30_000;
+const LOCAL_HTTP_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function coverageIdSegment(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-function coverageFamily(selection: ImpactGeoSelection, scenario: string): string {
-  const variable = `${selection.indicator} ${selection.reference}`;
-  return [scenario, selection.geography, variable, selection.time,
-    selection.spatial, REPRESENTATIVE_VALUE].map(coverageIdSegment).join('_');
+function parseSpatialBaseUrl(rawUrl: string): URL {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl.trim());
+  } catch {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must be a valid URL');
+  }
+  if (parsed.username || parsed.password) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must not contain embedded credentials');
+  }
+  const isHttps = parsed.protocol === 'https:';
+  const isLocalHttp = parsed.protocol === 'http:' && LOCAL_HTTP_HOSTS.has(parsed.hostname);
+  if (!isHttps && !isLocalHttp) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must use https (http is allowed only for localhost)');
+  }
+  return parsed;
 }
 
-export function coverageId(params: ImpactGeoParams): string {
-  return `${coverageFamily(params, params.scenario)}_${params.year}`;
+export function scseSpatialConfig(
+  env: Pick<Env['Bindings'], 'SCSE_SPATIAL_URL' | 'SCSE_SPATIAL_PLATFORM' | 'SCSE_SPATIAL_HIERARCHY_ID'>,
+): ScseSpatialConfig {
+  const url = env.SCSE_SPATIAL_URL?.trim();
+  if (!url) throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL is not configured');
+  const parsed = parseSpatialBaseUrl(url);
+
+  const platform = env.SCSE_SPATIAL_PLATFORM?.trim();
+  if (!platform || !/^[a-zA-Z0-9._-]+$/.test(platform)) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_PLATFORM is missing or invalid');
+  }
+
+  const rawHierarchyId = env.SCSE_SPATIAL_HIERARCHY_ID?.trim();
+  if (!rawHierarchyId || !/^[1-9]\d*$/.test(rawHierarchyId)) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_HIERARCHY_ID must be a positive integer');
+  }
+  const hierarchyId = Number(rawHierarchyId);
+  if (!Number.isSafeInteger(hierarchyId)) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_HIERARCHY_ID must be a positive integer');
+  }
+
+  return {
+    url: parsed.href.replace(/\/$/, ''),
+    platform,
+    hierarchyId,
+  };
 }
 
-function wcsUrl(config: GeoServerConfig): URL {
-  return new URL(`${config.url.replace(/\/$/, '')}/${encodeURIComponent(config.workspace)}/wcs`);
+export function buildRasterParameters(params: ImpactGeoParams) {
+  return {
+    indicator: coverageIdSegment(params.indicator),
+    scenario: coverageIdSegment(params.scenario),
+    geography: coverageIdSegment(params.geography),
+    reference_period: coverageIdSegment(params.reference),
+    temporal: coverageIdSegment(params.time),
+    spatial: coverageIdSegment(params.spatial),
+    percentile: coverageIdSegment(REPRESENTATIVE_VALUE),
+    year: params.year,
+  };
 }
 
-export function buildGetCoverageUrl(config: GeoServerConfig, id: string, format: ImpactGeoDownloadFormat = 'geotiff'): URL {
-  const url = wcsUrl(config);
-  let outputFormat = 'image/tiff';
-  if (format === 'netcdf') outputFormat = 'application/x-netcdf';
-  url.search = new URLSearchParams({
-    service: 'WCS', version: '2.0.1', request: 'GetCoverage', coverageId: `${config.workspace}__${id}`,
-    format: outputFormat, outputCrs: 'http://www.opengis.net/def/crs/EPSG/0/4326',
-  }).toString();
+export function buildRastersLookupUrl(config: ScseSpatialConfig): URL {
+  const base = parseSpatialBaseUrl(config.url);
+  const basePath = base.pathname.replace(/\/$/, '');
+  const url = new URL(`${basePath}/v1/${encodeURIComponent(config.platform)}/rasters`, base.origin);
+  url.search = 'limit=1';
   return url;
 }
 
-async function boundedRequest<T>(url: URL, config: GeoServerConfig, fetcher: typeof fetch, callerSignal: AbortSignal | undefined, consume: (response: Response) => Promise<T>): Promise<T> {
-  if (Boolean(config.username) !== Boolean(config.password)) {
-    throw new ImpactGeoConfigurationError('GeoServer username and password must be configured together');
+export function resolveGeoTiffUrl(baseUrl: string, geotiffPath: string): URL {
+  const base = parseSpatialBaseUrl(baseUrl);
+  const invalid = (reason: string) =>
+    new ImpactGeoUpstreamError(`Map service returned an invalid GeoTIFF path: ${reason}`, {
+      code: 'MAP_INVALID_RESPONSE',
+      operation: 'FetchGeoTiff',
+    });
+
+  if (typeof geotiffPath !== 'string' || !geotiffPath) throw invalid('empty path');
+  if (/[\x00-\x1f\x7f\s?#]/.test(geotiffPath)) throw invalid('disallowed characters');
+  if (geotiffPath.includes('\\') || geotiffPath.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(geotiffPath)) {
+    throw invalid('must be a relative path');
   }
-  const headers = new Headers();
-  if (config.username !== undefined && config.password !== undefined) {
-    headers.set('authorization', `Basic ${Buffer.from(`${config.username}:${config.password}`).toString('base64')}`);
+
+  const trimmed = geotiffPath.replace(/^\/+/, '');
+  const segments = trimmed.split('/');
+  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
+    throw invalid('invalid path segment');
   }
-  const timeoutMs = config.timeoutMs ?? WCS_TIMEOUT_MS;
+  if (segments[0] === 'data') segments.shift();
+  if (segments.length === 0) throw invalid('missing file path');
+
+  const basePath = base.pathname.replace(/\/$/, '');
+  const dataRoot = new URL(`${basePath}/data/`, base.origin);
+  const resolved = new URL(segments.map(encodeURIComponent).join('/'), dataRoot);
+  if (
+    resolved.origin !== base.origin ||
+    !resolved.pathname.startsWith(dataRoot.pathname) ||
+    resolved.pathname.length <= dataRoot.pathname.length
+  ) {
+    throw invalid('escaped data directory');
+  }
+  return resolved;
+}
+
+async function boundedRequest<T>(
+  url: URL,
+  init: RequestInit,
+  operation: MapOperation,
+  deadlineAt: number,
+  timeoutMs: number,
+  fetcher: typeof fetch,
+  callerSignal: AbortSignal | undefined,
+  consume: (response: Response) => Promise<T>,
+): Promise<T> {
+  const remainingMs = deadlineAt - Date.now();
+  if (remainingMs <= 0) {
+    throw new ImpactGeoUpstreamError(`Map service did not respond within ${timeoutMs / 1000} seconds. Please try again.`, {
+      code: 'MAP_TIMEOUT',
+      timeoutMs,
+      operation,
+    });
+  }
+
   const controller = new AbortController();
   const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
   signal.throwIfAborted();
+
   let timer: ReturnType<typeof setTimeout>;
   let onAbort: () => void;
   let response: Response | undefined;
+
   const cancellation = new Promise<never>((_resolve, reject) => {
     onAbort = () => reject(signal.reason);
     signal.addEventListener('abort', onAbort, { once: true });
     timer = setTimeout(() => {
-      const error = new ImpactGeoUpstreamError(`GeoServer did not respond within ${timeoutMs / 1000} seconds. Please try again.`, {
-        code: 'GEOSERVER_TIMEOUT', timeoutMs,
-      });
+      const error = new ImpactGeoUpstreamError(
+        `Map service did not respond within ${timeoutMs / 1000} seconds. Please try again.`,
+        { code: 'MAP_TIMEOUT', timeoutMs, operation },
+      );
       controller.abort(error);
-    }, timeoutMs);
+    }, remainingMs);
   });
+
   try {
     const request = (async () => {
-      response = await fetcher(url, { headers, signal });
+      response = await fetcher(url, { ...init, redirect: 'manual', signal });
       if (signal.aborted) {
         void response.body?.cancel().catch(() => {});
         throw signal.reason;
+      }
+      if (response.type === 'opaqueredirect' || (response.status >= 300 && response.status < 400)) {
+        void response.body?.cancel().catch(() => {});
+        throw new ImpactGeoUpstreamError(`Map service returned unexpected redirect HTTP ${response.status}`, {
+          code: 'MAP_HTTP_ERROR',
+          upstreamStatus: response.status,
+          operation,
+        });
       }
       return consume(response);
     })();
@@ -109,61 +227,110 @@ async function boundedRequest<T>(url: URL, config: GeoServerConfig, fetcher: typ
     void response?.body?.cancel().catch(() => {});
     callerSignal?.throwIfAborted();
     if (error instanceof ImpactGeoUpstreamError || error instanceof ImpactGeoCoverageNotFoundError) throw error;
-    const message = response ? 'Could not read the GeoServer response.' : 'Could not connect to GeoServer.';
-    throw new ImpactGeoUpstreamError(message, { code: 'GEOSERVER_NETWORK_ERROR', upstreamStatus: response?.status });
+    const message = response ? 'Could not read the map service response.' : 'Could not connect to the map service.';
+    throw new ImpactGeoUpstreamError(message, {
+      code: 'MAP_NETWORK_ERROR',
+      upstreamStatus: response?.status,
+      operation,
+    });
   } finally {
     clearTimeout(timer!);
     signal.removeEventListener('abort', onAbort!);
   }
 }
 
-function wcsExceptionCode(body: string): string | undefined {
-  return body.match(/<(?:[\w.-]+:)?Exception\b[^>]*(?:exceptionCode|code)=["']([^"']+)["']/i)?.[1]
-    ?? body.match(/<(?:[\w.-]+:)?ServiceException\b[^>]*code=["']([^"']+)["']/i)?.[1];
-}
-
-function isMissingCoverageCode(code?: string): boolean {
-  return code === 'NoSuchCoverage' || code === 'CoverageNotDefined';
-}
-
 export async function fetchImpactGeoRaster(
-  config: GeoServerConfig, params: ImpactGeoParams, fetcher: typeof fetch = fetch, signal?: AbortSignal,
+  config: ScseSpatialConfig,
+  params: ImpactGeoParams,
+  fetcher: typeof fetch = fetch,
+  signal?: AbortSignal,
 ): Promise<Response> {
-  return fetchImpactGeoCoverage(config, params, 'geotiff', fetcher, signal);
-}
+  const timeoutMs = config.timeoutMs ?? MAP_TIMEOUT_MS;
+  const deadlineAt = Date.now() + timeoutMs;
 
-async function fetchImpactGeoCoverage(
-  config: GeoServerConfig, params: ImpactGeoParams, format: ImpactGeoDownloadFormat, fetcher: typeof fetch, signal?: AbortSignal,
-): Promise<Response> {
-  const id = coverageId(params);
-  return boundedRequest(buildGetCoverageUrl(config, id, format), config, fetcher, signal, async (response) => {
-    const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
-    let isExpectedFormat = contentType.includes('image/tiff') || contentType.includes('application/octet-stream');
-    if (format === 'netcdf') isExpectedFormat = contentType.includes('application/x-netcdf');
-    if (!isExpectedFormat) {
-      const body = await response.text();
-      const exceptionCode = wcsExceptionCode(body);
-      if (isMissingCoverageCode(exceptionCode)) {
-        throw new ImpactGeoCoverageNotFoundError(`GeoServer has no coverage for ${id}`);
+  const geotiffPath = await boundedRequest(
+    buildRastersLookupUrl(config),
+    {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        hierarchy_id: config.hierarchyId,
+        parameters: buildRasterParameters(params),
+      }),
+    },
+    'LookupRaster',
+    deadlineAt,
+    timeoutMs,
+    fetcher,
+    signal,
+    async (response) => {
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        throw new ImpactGeoUpstreamError(`Map service lookup failed with HTTP ${response.status}`, {
+          code: 'MAP_HTTP_ERROR',
+          upstreamStatus: response.status,
+          operation: 'LookupRaster',
+        });
       }
-      if (exceptionCode || /ExceptionReport|ServiceException/i.test(body)) {
-        throw new ImpactGeoUpstreamError('GeoServer returned a WCS exception for the map', { code: 'GEOSERVER_WCS_ERROR' });
+      let payload: { results?: Array<{ geotiff_path?: unknown }> };
+      try {
+        payload = (await response.json()) as { results?: Array<{ geotiff_path?: unknown }> };
+      } catch {
+        throw new ImpactGeoUpstreamError('Map service returned an invalid JSON lookup response', {
+          code: 'MAP_INVALID_RESPONSE',
+          operation: 'LookupRaster',
+        });
       }
-      if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`, {
-        code: 'GEOSERVER_HTTP_ERROR', upstreamStatus: response.status,
-      });
-      throw new ImpactGeoUpstreamError(`GeoServer returned an invalid ${format} WCS response`, { code: 'GEOSERVER_INVALID_RESPONSE' });
-    }
-    if (!response.ok) throw new ImpactGeoUpstreamError(`GeoServer WCS request failed with HTTP ${response.status}`, {
-      code: 'GEOSERVER_HTTP_ERROR', upstreamStatus: response.status,
-    });
-    return response;
-  });
-}
+      if (!payload || !Array.isArray(payload.results)) {
+        throw new ImpactGeoUpstreamError('Map service returned an unexpected lookup payload', {
+          code: 'MAP_INVALID_RESPONSE',
+          operation: 'LookupRaster',
+        });
+      }
+      if (payload.results.length === 0) {
+        throw new ImpactGeoCoverageNotFoundError(`No map layer found for ${params.indicator} (${params.scenario}, ${params.year})`);
+      }
+      const rawPath = payload.results[0]?.geotiff_path;
+      if (rawPath === null || rawPath === undefined || rawPath === '') {
+        throw new ImpactGeoCoverageNotFoundError(`Map layer has no GeoTIFF for ${params.indicator} (${params.scenario}, ${params.year})`);
+      }
+      if (typeof rawPath !== 'string') {
+        throw new ImpactGeoUpstreamError('Map service returned a non-string geotiff_path', {
+          code: 'MAP_INVALID_RESPONSE',
+          operation: 'LookupRaster',
+        });
+      }
+      return rawPath;
+    },
+  );
 
-export async function fetchImpactGeoDownload(
-  config: GeoServerConfig, params: ImpactGeoParams, format: ImpactGeoDownloadFormat,
-  fetcher: typeof fetch = fetch, signal?: AbortSignal,
-): Promise<Response> {
-  return fetchImpactGeoCoverage(config, params, format, fetcher, signal);
+  const tiffUrl = resolveGeoTiffUrl(config.url, geotiffPath);
+  return boundedRequest(
+    tiffUrl,
+    { method: 'GET' },
+    'FetchGeoTiff',
+    deadlineAt,
+    timeoutMs,
+    fetcher,
+    signal,
+    async (response) => {
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        throw new ImpactGeoUpstreamError(`Map service GeoTIFF request failed with HTTP ${response.status}`, {
+          code: response.status === 404 ? 'MAP_ASSET_NOT_FOUND' : 'MAP_HTTP_ERROR',
+          upstreamStatus: response.status,
+          operation: 'FetchGeoTiff',
+        });
+      }
+      const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
+      if (!contentType.includes('image/tiff') && !contentType.includes('application/octet-stream')) {
+        void response.body?.cancel().catch(() => {});
+        throw new ImpactGeoUpstreamError('Map service returned an invalid GeoTIFF response', {
+          code: 'MAP_INVALID_RESPONSE',
+          operation: 'FetchGeoTiff',
+        });
+      }
+      return response;
+    },
+  );
 }

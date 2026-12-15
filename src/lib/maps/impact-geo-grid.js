@@ -28,11 +28,11 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
   const resolutionX = (boundingBox[2] - boundingBox[0]) / width;
   const resolutionY = (boundingBox[3] - boundingBox[1]) / height;
   if (Math.abs(resolutionX - resolutionY) > 1e-9) {
-    throw new Error('GeoServer returned non-square impact-geo cells');
+    throw new Error('Map service returned non-square impact-geo cells');
   }
   const values = await image.readRasters({ interleave: true, samples: [0] });
   if (values.length !== width * height) {
-    throw new Error('GeoServer returned an unexpected raster size');
+    throw new Error('Map service returned an unexpected raster size');
   }
   const rawNoData = image.getGDALNoData();
   const noData = rawNoData == null ? undefined : Number(rawNoData);
@@ -49,7 +49,7 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
     resolution: resolutionX, resolutions: [resolutionX], data,
     parameters: { indicator: params.indicator, geography: params.geography, reference: params.reference,
       time: params.time, spatial: params.spatial, scenario: params.scenario, frequency: 0.5 },
-    formats: ['netcdf', 'geotiff'], year: params.year, showDifference: false,
+    formats: ['geotiff'], year: params.year, showDifference: false,
   };
 }
 

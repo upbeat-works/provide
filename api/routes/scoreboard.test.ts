@@ -12,7 +12,7 @@ let createPlatform;
 
 const env = {
   IXMP4_USERNAME: 'user', IXMP4_PASSWORD: 'secret', DB: {} as never,
-  GEOSERVER_URL: 'http://geo.test/geoserver', GEOSERVER_WORKSPACE: 'provide',
+  SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'sparccle', SCSE_SPATIAL_HIERARCHY_ID: '3',
 };
 const variable = 'Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
 const meanVariable = 'Mean Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
@@ -224,13 +224,18 @@ describe('scoreboard requests', () => {
     });
   });
 
-  test('loads a configured GeoServer raster for the selected country and IAMC scenario', async () => {
+  test('loads a configured scse-spatial raster for the selected country and IAMC scenario', async () => {
     const indicator = configureRaster();
     const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
       width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
       GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
     });
-    const fetcher = vi.fn(async () => new Response(tiff, { headers: { 'content-type': 'image/tiff' } }));
+    let calls = 0;
+    const fetcher = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) return Response.json({ results: [{ geotiff_path: 'sparccle/germany_2030.tif' }] });
+      return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+    });
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetcher as typeof fetch;
 
@@ -238,36 +243,53 @@ describe('scoreboard requests', () => {
       const response = await request(rasterMapPath());
 
       expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.json()).toEqual({
         definition: indicator,
         status: 'ready',
         grid: { coordinatesOrigin: [11, 21], resolution: 2, data: [[1, 3], [2, null]] },
         metadata: { unit: '°C' },
       });
-      const url = new URL(String(fetcher.mock.calls[0][0]));
-      expect(url.searchParams.get('coverageId')).toBe(
-        'provide__current-policies_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2030'
-      );
+      expect(String(fetcher.mock.calls[0][0])).toBe('https://spatial.test/v1/sparccle/rasters?limit=1');
+      expect(JSON.parse(String((fetcher.mock.calls[0][1] as RequestInit).body))).toEqual({
+        hierarchy_id: 3,
+        parameters: {
+          indicator: 'mean-temperature',
+          scenario: 'current-policies',
+          geography: 'germany',
+          reference_period: '1850-1900-pre-industrial',
+          temporal: 'annual',
+          spatial: 'area',
+          percentile: '50th-percentile',
+          year: 2030,
+        },
+      });
+      expect(String(fetcher.mock.calls[1][0])).toBe('https://spatial.test/data/sparccle/germany_2030.tif');
     } finally {
       globalThis.fetch = originalFetch;
     }
   });
 
-  test('returns an empty raster map when GeoServer has no matching coverage', async () => {
+  test('returns an empty raster map with cache-control: no-store when scse-spatial has no matching layer', async () => {
     configureRaster();
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async () => new Response(
-      '<ows:ExceptionReport><ows:Exception exceptionCode="NoSuchCoverage"/></ows:ExceptionReport>',
-      { status: 400, headers: { 'content-type': 'application/xml' } },
-    )) as typeof fetch;
+    globalThis.fetch = (async () => Response.json({ results: [] })) as typeof fetch;
 
     try {
       const response = await request(rasterMapPath());
       expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.json()).toMatchObject({ status: 'empty', values: [], grid: null, metadata: { unit: '°C' } });
     } finally {
       globalThis.fetch = originalFetch;
     }
+  });
+
+  test('returns 503 when scse-spatial config is missing for a raster map', async () => {
+    configureRaster();
+    const { api } = await import('../index');
+    const response = await api.request(rasterMapPath(), {}, { ...env, SCSE_SPATIAL_URL: undefined });
+    expect(response.status).toBe(503);
   });
 
   test('accepts a country when its boundary source has no regional features', async () => {

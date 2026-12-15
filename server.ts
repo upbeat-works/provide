@@ -25,10 +25,9 @@ app.use('*', async (c, next) => {
     DB: db,
     IXMP4_USERNAME: process.env.IXMP4_USERNAME ?? '',
     IXMP4_PASSWORD: process.env.IXMP4_PASSWORD ?? '',
-    GEOSERVER_URL: process.env.GEOSERVER_URL,
-    GEOSERVER_WORKSPACE: process.env.GEOSERVER_WORKSPACE,
-    GEOSERVER_USERNAME: process.env.GEOSERVER_USERNAME,
-    GEOSERVER_PASSWORD: process.env.GEOSERVER_PASSWORD,
+    SCSE_SPATIAL_URL: process.env.SCSE_SPATIAL_URL,
+    SCSE_SPATIAL_PLATFORM: process.env.SCSE_SPATIAL_PLATFORM,
+    SCSE_SPATIAL_HIERARCHY_ID: process.env.SCSE_SPATIAL_HIERARCHY_ID,
   };
   await next();
 });

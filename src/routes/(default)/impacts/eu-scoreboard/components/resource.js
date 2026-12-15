@@ -21,7 +21,7 @@ export function startResource(resource, sector, selection, fetcher = fetch, { pr
     options.body = JSON.stringify(preview);
   } else {
     options.persist = true;
-    options.cacheWhen = (data) => data.status !== 'error';
+    options.cacheWhen = resource === 'map' ? (data) => data.status === 'ready' : (data) => data.status !== 'error';
   }
   const lease = requestResources.acquire(url, options);
   const result = onError ? lease.promise.catch(onError) : lease.promise;

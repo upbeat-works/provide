@@ -20,7 +20,7 @@ test('decodes a north-up raster into the grid used by map rendering and download
   const grid = await loadImpactGeoGrid('https://app.test/api/impact-geo/', params, async () => response());
   expect(grid).toMatchObject({
     coordinatesOrigin: [11, 21], resolution: 2, resolutions: [2], data: [[1, 3], [2, null]],
-    year: 2050, formats: ['netcdf', 'geotiff'], parameters: { indicator: params.indicator, scenario: params.scenario, frequency: 0.5 },
+    year: 2050, formats: ['geotiff'], parameters: { indicator: params.indicator, scenario: params.scenario, frequency: 0.5 },
   });
 });
 

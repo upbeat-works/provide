@@ -17,9 +17,9 @@ export async function rasterMapResult(response: Response, definition: RasterMapI
   const boundingBox = image.getBoundingBox();
   const resolutionX = (boundingBox[2] - boundingBox[0]) / width;
   const resolutionY = (boundingBox[3] - boundingBox[1]) / height;
-  if (Math.abs(resolutionX - resolutionY) > 1e-9) throw new Error('GeoServer returned non-square scoreboard cells');
+  if (Math.abs(resolutionX - resolutionY) > 1e-9) throw new Error('Map service returned non-square scoreboard cells');
   const raster = await image.readRasters({ interleave: true, samples: [0] });
-  if (raster.length !== width * height) throw new Error('GeoServer returned an unexpected scoreboard raster size');
+  if (raster.length !== width * height) throw new Error('Map service returned an unexpected scoreboard raster size');
 
   const rawNoData = image.getGDALNoData();
   const noData = rawNoData == null ? undefined : Number(rawNoData);

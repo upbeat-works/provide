@@ -13,8 +13,9 @@ import { definitionGroupingError, loadScoreboardChart } from '../scoreboard/char
 import type { Definition, RasterMapIndicator, Selection } from '../scoreboard/types';
 import {
   fetchImpactGeoRaster,
+  ImpactGeoConfigurationError,
   ImpactGeoCoverageNotFoundError,
-  type GeoServerConfig,
+  scseSpatialConfig,
 } from '../views/impact-geo';
 
 const scoreboard = new Hono<Env>();
@@ -47,16 +48,6 @@ function failure(c: Context<Env>, message: string, reason: unknown) {
   if (c.req.raw.signal.aborted) return c.body(null, 499);
   console.error(message, { path: c.req.path, sector: c.req.query('sector'), reasonName: reason instanceof Error ? reason.name : typeof reason });
   return c.json({ error: message }, 502);
-}
-
-function geoServerConfig(c: Context<Env>): GeoServerConfig | Response {
-  if (!c.env.GEOSERVER_URL) return c.json({ error: 'GEOSERVER_URL is not configured' }, 503);
-  const username = c.env.GEOSERVER_USERNAME || undefined;
-  const password = c.env.GEOSERVER_PASSWORD || undefined;
-  if (Boolean(username) !== Boolean(password)) {
-    return c.json({ error: 'GeoServer username and password must be configured together' }, 503);
-  }
-  return { url: c.env.GEOSERVER_URL, workspace: c.env.GEOSERVER_WORKSPACE || 'provide', username, password };
 }
 
 function validRasterIndicator(indicator: RasterMapIndicator) {
@@ -111,8 +102,13 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   if (indicator.type === 'raster') {
     if (!country) return c.json({ status: 'unavailable', values: [], metadata: null });
     if (!validRasterIndicator(indicator)) return c.json({ error: 'Invalid scoreboard map configuration' }, 400);
-    const config = geoServerConfig(c);
-    if (config instanceof Response) return config;
+    let config;
+    try {
+      config = scseSpatialConfig(c.env);
+    } catch (reason) {
+      if (reason instanceof ImpactGeoConfigurationError) return c.json({ error: reason.message }, 503);
+      return failure(c, 'Map data unavailable', reason);
+    }
     try {
       const raster = await fetchImpactGeoRaster(config, {
         indicator: indicator.indicator,
@@ -123,9 +119,14 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
         scenario: scenarioDefinition.rasterName ?? scenario,
         year,
       }, fetch, c.req.raw.signal);
+      c.header('cache-control', 'no-store');
       return c.json(await rasterMapResult(raster, indicator));
     } catch (reason) {
-      if (reason instanceof ImpactGeoCoverageNotFoundError) return c.json(emptyRasterMapResult(indicator));
+      if (c.req.raw.signal.aborted) return c.body(null, 499);
+      if (reason instanceof ImpactGeoCoverageNotFoundError) {
+        c.header('cache-control', 'no-store');
+        return c.json(emptyRasterMapResult(indicator));
+      }
       return failure(c, 'Map data unavailable', reason);
     }
   }
