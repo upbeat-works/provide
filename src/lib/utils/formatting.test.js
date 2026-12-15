@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { formatCompact, formatRange, formatPercentPoints, formatValue, rescaleToBaseUnit } from './formatting.js';
+import { filterTicksForDecimals, formatCompact, formatRange, formatPercentPoints, formatValue, rescaleToBaseUnit } from './formatting.js';
 
 describe('formatValue with natural-language units', () => {
   test('appends a natural-language unit (not in the registry) as a suffix', () => {
@@ -91,4 +91,37 @@ test('shows exact zero without decimal padding alongside small nonzero values', 
   expect(formatValue(-0, '1/return period', { decimals: 3 })).toBe('0 1/return period');
   expect(formatValue(0.0000296, '1/return period', { decimals: 3 })).toBe('2.96×10⁻⁵ 1/return period');
   expect(formatRange([0, 0.125, 0.126], '1/return period').values).toEqual(['0 1/return period', '0.125 1/return period', '0.126 1/return period']);
+});
+
+describe('formatValue with addSuffix: false on registry units', () => {
+  test('omits % and € suffixes when addSuffix is false, including scientific notation', () => {
+    expect(formatValue(0.25, 'percent', { decimals: 2, addSuffix: false })).toBe('25.00');
+    expect(formatValue(0.0000296, 'percent', { decimals: 2, addSuffix: false })).toBe('2.96×10⁻³');
+    expect(formatValue(0.0000296, 'currency', { decimals: 2, addSuffix: false })).toBe('2.96×10⁻⁵');
+    expect(formatValue(0.25, 'percent', { decimals: 2 })).toBe('25.00 %');
+  });
+});
+
+describe('filterTicksForDecimals', () => {
+  test('keeps exact step multiples and drops half-steps when decimals is coarser', () => {
+    expect(filterTicksForDecimals([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4], 0)).toEqual([0, 1, 2, 3, 4]);
+    expect(filterTicksForDecimals([10, 10.5, 11, 11.5, 12, 12.5], 0)).toEqual([10, 11, 12]);
+  });
+
+  test('deduplicates narrow sub-step domains by formatted label keeping closest value', () => {
+    const formatTick = (d) => formatValue(d, '°C', { decimals: 0 });
+    const filtered = filterTicksForDecimals([2.44, 2.46, 2.48, 2.5, 2.52, 2.54, 2.56], 0, { unit: '°C', formatTick });
+    const labels = filtered.map(formatTick);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(filtered).toEqual([2.44, 2.56]);
+  });
+
+  test('scales percent unit by 100 when checking exact tick multiples', () => {
+    expect(filterTicksForDecimals([0, 0.005, 0.01, 0.015, 0.02], 0, { unit: 'percent' })).toEqual([0, 0.01, 0.02]);
+  });
+
+  test('leaves ticks untouched when decimals is undefined', () => {
+    const ticks = [0, 0.5, 1, 1.5];
+    expect(filterTicksForDecimals(ticks, undefined)).toBe(ticks);
+  });
 });

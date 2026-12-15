@@ -6,6 +6,9 @@ import * as platform from '../../../../../../../api/platform';
 import { load } from '$routes/(embed)/embed/[embed]/+page.server.js';
 import Fixture from './ChartRenderer.test.fixture.svelte';
 import BubbleChart from './BubbleChart.svelte';
+import BoxPlotChart from './BoxPlotChart.svelte';
+import StackedBarChart from './StackedBarChart.svelte';
+import LineTimeSeries from '$lib/components/charts/LineTimeSeries.svelte';
 
 const selections = { scenario: 'SSP1', region: 'Austria', year: '2050' };
 const queryOptions = { arrayFormat: 'comma', commaRoundTrip: true, encodeValuesOnly: true };
@@ -25,8 +28,8 @@ function tickLabels(figure) {
     .filter(Boolean);
 }
 
-async function renderChartWithDecimals(chartType, data, decimals) {
-  const values = { X: 1.25, Y: 2.5, Size: 3.75, Mean: 2.5, Low: 1.25, High: 3.75, 'Part A': 1.25, 'Part B': 2.5 };
+async function renderChartWithDecimals(chartType, data, decimals, valueOverrides = {}) {
+  const values = { X: 1.25, Y: 2.5, Size: 3.75, Mean: 2.5, Low: 1.25, High: 3.75, 'Part A': 1.25, 'Part B': 2.5, ...valueOverrides };
   const tabulate = vi.fn(async (query) => {
     const value = values[query.variable.name.split('|').at(-1)];
     return {
@@ -119,7 +122,24 @@ const chartCases = [
 
 test.each(chartCases)('formats %s tooltip values and value-axis ticks to 3 decimals', async (chartType, data) => {
   const { figure, tooltip } = await renderChartWithDecimals(chartType, data, 3);
-  expect(tooltip.textContent).toMatch(/\b(1\.250|2\.500)\b/);
+  if (chartType === 'scatter') {
+    expect(tooltip.textContent).toContain('1.250 days/yr');
+    expect(tooltip.textContent).toContain('2.500 days/yr');
+  } else if (chartType === 'bubble') {
+    expect(tooltip.textContent).toContain('1.250 days/yr');
+    expect(tooltip.textContent).toContain('2.500 days/yr');
+    expect(tooltip.textContent).toContain('3.750 days/yr');
+  } else if (chartType === 'line') {
+    expect(tooltip.textContent).toContain('2.500 days/yr');
+  } else if (chartType === 'line_with_range') {
+    expect(tooltip.textContent).toContain('2.500 days/yr');
+    expect(tooltip.textContent).toContain('1.250 days/yr – 3.750 days/yr');
+  } else if (chartType === 'stacked_bar') {
+    expect(tooltip.textContent).toMatch(/\b(1\.250|2\.500)\b/);
+  } else if (chartType === 'box_plot') {
+    expect(tooltip.textContent).toContain('2.500 days/yr');
+    expect(tooltip.textContent).toContain('1.250 – 3.750');
+  }
   const ticks = tickLabels(figure);
   const yearTick = (label) => /^20\d{2}$/.test(label);
   const numericValueTicks = ticks.filter((label) => label !== 'Austria' && label !== '0' && !yearTick(label));
@@ -132,19 +152,139 @@ test.each(chartCases)('formats %s tooltip values and value-axis ticks to 3 decim
   }
 });
 
-test.each(chartCases)('formats %s tooltip values and value-axis ticks to 0 decimals', async (chartType, data) => {
+test.each(chartCases)('formats %s tooltip values and unique value-axis ticks to 0 decimals', async (chartType, data) => {
   const { figure, tooltip } = await renderChartWithDecimals(chartType, data, 0);
   expect(tooltip.textContent).not.toMatch(/\d+\.\d+/);
   const ticks = tickLabels(figure).filter((label) => label !== 'Austria');
   expect(ticks.length).toBeGreaterThan(0);
   for (const label of ticks) expect(label).not.toMatch(/\d+\.\d+/);
+  if (chartType === 'scatter' || chartType === 'bubble') {
+    const xTicks = Array.from(figure.querySelectorAll('svg > g > g:first-child text')).map(directText).filter(Boolean);
+    const yTicks = Array.from(figure.querySelectorAll('svg > g > g:nth-child(2) text')).map(directText).filter(Boolean);
+    expect(new Set(xTicks).size).toBe(xTicks.length);
+    expect(new Set(yTicks).size).toBe(yTicks.length);
+  } else {
+    expect(new Set(ticks).size).toBe(ticks.length);
+  }
 });
 
 test.each(chartCases)('keeps %s default formatting unchanged when decimals is unset', async (chartType, data) => {
-  const { figure, tooltip } = await renderChartWithDecimals(chartType, data, undefined);
+  const large = chartType === 'bubble' || chartType === 'box_plot'
+    ? { X: 41844, Y: 41844, Size: 50000, Mean: 41844, Low: 35000, High: 50000 }
+    : {};
+  const { figure, tooltip } = await renderChartWithDecimals(chartType, data, undefined, large);
   expect(tooltip.textContent).not.toMatch(/\.\d{3}\b/);
   const ticks = tickLabels(figure).filter((label) => label !== 'Austria');
+  expect(ticks.length).toBeGreaterThan(0);
   expect(ticks.some((label) => /\.\d{3}\b/.test(label))).toBe(false);
+  if (chartType === 'bubble' || chartType === 'box_plot') {
+    expect(ticks.some((label) => /\dk\b/.test(label))).toBe(true);
+  }
+});
+
+test('avoids duplicate half-step ticks on StackedBarChart and LineTimeSeries with decimals: 0', () => {
+  const barView = render(StackedBarChart, {
+    rows: [{ uid: 'at', label: 'Austria', total: 4, values: [{ uid: '0', label: 'Part', value: 4, start: 0, end: 4, color: '#000' }] }],
+    layers: [{ uid: '0', label: 'Part', color: '#000' }],
+    unit: '°C',
+    decimals: 0,
+  });
+  const barTicks = tickLabels(barView.container).filter((label) => label !== 'Austria');
+  expect(barTicks).toEqual(['0', '1', '2', '3', '4']);
+  barView.unmount();
+
+  const lineView = render(LineTimeSeries, {
+    data: [{ uid: '0', label: 'Temp', color: '#000', values: [{ year: 2040, value: 9.8 }, { year: 2050, value: 12.7 }] }],
+    unit: '°C',
+    yDomain: [9.8, 12.7],
+    yTicks: 6,
+    decimals: 0,
+  });
+  const lineYTicks = tickLabels(lineView.container).filter((label) => !/^20\d{2}$/.test(label));
+  expect(lineYTicks).toEqual(['10 °C', '11 °C', '12 °C']);
+  expect(new Set(lineYTicks).size).toBe(lineYTicks.length);
+});
+
+test('renders bare percent ticks without % suffix when decimals is set on BoxPlotChart and BubbleChart', () => {
+  const boxView = render(BoxPlotChart, {
+    rows: [{ uid: 'at', label: 'Austria', boxLow: 0.1, median: 0.25, boxHigh: 0.4 }],
+    labels: { boxLow: 'Low', median: 'Median', boxHigh: 'High' },
+    xDomain: [0.1, 0.4],
+    unit: 'percent',
+    fill: '#ccc',
+    stroke: '#000',
+    decimals: 2,
+  });
+  const boxTicks = tickLabels(boxView.container).filter((label) => label !== 'Austria');
+  expect(boxTicks.length).toBeGreaterThan(0);
+  for (const label of boxTicks) {
+    expect(label).not.toContain('%');
+    expect(label).toMatch(/^\d+\.\d{2}$/);
+  }
+  boxView.unmount();
+
+  const bubbleView = render(BubbleChart, {
+    points: [{ uid: 'at', label: 'Austria', x: 0.1, y: 0.25, size: 0.5 }],
+    xDomain: [0.1, 0.4],
+    xUnit: 'percent',
+    yUnit: 'percent',
+    sizeUnit: 'percent',
+    decimals: 2,
+  });
+  const bubbleTicks = tickLabels(bubbleView.container);
+  expect(bubbleTicks.length).toBeGreaterThan(0);
+  for (const label of bubbleTicks) {
+    expect(label).not.toContain('%');
+    expect(label).toMatch(/^\d+\.\d{2}$/);
+  }
+});
+
+test('sizes left margin for BubbleChart and LineTimeSeries without narrow-decimal bloat or negative clipping', async () => {
+  const leftPaddingOf = (container) => {
+    const transform = container.querySelector('g.layercake-layout-svg_g').getAttribute('transform');
+    return parseFloat(transform.match(/translate\(([^,]+),/)[1]);
+  };
+
+  const narrowBubble = render(BubbleChart, {
+    points: [{ uid: 'at', label: 'Austria', x: 1, y: 2, size: 3 }],
+    xUnit: '°C',
+    yUnit: '°C',
+    sizeUnit: 'days/yr',
+    decimals: 0,
+  });
+  expect(leftPaddingOf(narrowBubble.container)).toBe(62);
+  narrowBubble.unmount();
+
+  const wideBubble = render(BubbleChart, {
+    points: [
+      { uid: 'at', label: 'Austria', x: 1, y: -1234.567, size: 3 },
+      { uid: 'de', label: 'Germany', x: 2, y: 100, size: 4 },
+    ],
+    xUnit: '°C',
+    yUnit: '°C',
+    sizeUnit: 'days/yr',
+    decimals: 3,
+  });
+  expect(leftPaddingOf(wideBubble.container)).toBeGreaterThan(62);
+  wideBubble.unmount();
+
+  const negLine = render(LineTimeSeries, {
+    data: [{ uid: '0', label: 'Temp', color: '#000', values: [{ year: 2040, value: -9.2 }, { year: 2050, value: 9.8 }] }],
+    unit: '°C',
+    yDomain: [-9.2, 9.8],
+    decimals: 3,
+  });
+  const negLeft = leftPaddingOf(negLine.container);
+  negLine.unmount();
+
+  const posLine = render(LineTimeSeries, {
+    data: [{ uid: '0', label: 'Temp', color: '#000', values: [{ year: 2040, value: 1.2 }, { year: 2050, value: 9.8 }] }],
+    unit: '°C',
+    yDomain: [1.2, 9.8],
+    decimals: 3,
+  });
+  const posLeft = leftPaddingOf(posLine.container);
+  expect(negLeft).toBeGreaterThan(posLeft);
 });
 
 test('updates BubbleChart tooltips and axis ticks reactively when decimals changes', async () => {

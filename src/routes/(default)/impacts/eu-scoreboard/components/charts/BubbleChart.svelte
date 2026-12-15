@@ -1,7 +1,7 @@
 <script>
   import { LayerCake, Svg } from 'layercake';
   import { paddedDomain, radiusForArea } from './adapter.js';
-  import { formatCompact, formatValue } from '$lib/utils/formatting';
+  import { filterTicksForDecimals, formatCompact, formatValue } from '$lib/utils/formatting';
   import { getMarginLeft } from '$lib/utils/utils.js';
   import AxisX from '$lib/components/charts/axes/AxisX.svelte';
   import AxisY from '$lib/components/charts/axes/AxisY.svelte';
@@ -29,7 +29,7 @@
   export let formatY = undefined;
   export let formatSize = undefined;
   // Ticks are the tightest space on the figure, so they take SI prefixes (42k)
-  // while the tooltip above spells the value out in full.
+  // when `decimals` is unset while the tooltip above spells the value out in full.
   export let formatXTick = undefined;
   export let formatYTick = undefined;
   export let height = 'h-[460px]';
@@ -44,6 +44,8 @@
   $: resolvedFormatSize = formatSize ?? ((d) => formatValue(d, sizeUnit, { decimals }));
   $: resolvedFormatXTick = formatXTick ?? ((d) => (decimals !== undefined ? formatValue(d, xUnit, { decimals, addSuffix: false }) : formatCompact(d, xUnit)));
   $: resolvedFormatYTick = formatYTick ?? ((d) => (decimals !== undefined ? formatValue(d, yUnit, { decimals, addSuffix: false }) : formatCompact(d, yUnit)));
+  $: filterTickX = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit: xUnit, formatTick: resolvedFormatXTick }) : undefined;
+  $: filterTickY = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit: yUnit, formatTick: resolvedFormatYTick }) : undefined;
 
   $: colorFor = (risk) => levels.find(({ uid }) => uid === risk)?.color;
   $: drawablePoints = points.filter(({ x, y, size }) => Number.isFinite(x) && Number.isFinite(y) && (pointMode === 'scatter' || Number.isFinite(size)));
@@ -65,16 +67,15 @@
 
   $: resolvedXDomain = xDomain ?? paddedDomain(drawablePoints.map(({ x }) => x));
   $: yDomain = paddedDomain(drawablePoints.map(({ y }) => y));
-  $: yPaddingValue = yDomain?.every(Number.isFinite)
-    ? (Math.abs(yDomain[0]) > Math.abs(yDomain[1]) ? yDomain[0] : yDomain[1])
-    : undefined;
+  $: yEndpoints = (yDomain ?? []).filter(Number.isFinite);
   $: padding = {
     top: 10,
     right: 96,
     bottom: 34,
-    left: decimals !== undefined && Number.isFinite(yPaddingValue)
-      ? Math.max(62, getMarginLeft(yPaddingValue, yUnit, 62, { decimals, addSuffix: false }) + 16)
-      : 62,
+    left:
+      decimals !== undefined && yEndpoints.length
+        ? Math.max(62, ...yEndpoints.map((value) => getMarginLeft(value, yUnit, 0, { decimals, addSuffix: false }) + 16))
+        : 62,
   };
 
   $: legend = [...levels, ...(sizeLabel ? [{ uid: 'size', label: sizeLabel, variant: 'note' }] : [])];
@@ -84,8 +85,8 @@
   <div class="h-full w-full animate-defer-visibility">
     <LayerCake {padding} x="x" y="y" {data} xDomain={resolvedXDomain} {yDomain}>
       <Svg>
-        <AxisX ticks={5} formatTick={resolvedFormatXTick} snapTicks={true} />
-        <AxisY ticks={8} formatTick={resolvedFormatYTick} ticksHighlighted={[]} labelX={14} />
+        <AxisX ticks={5} formatTick={resolvedFormatXTick} filterTicks={filterTickX} snapTicks={true} />
+        <AxisY ticks={8} formatTick={resolvedFormatYTick} filterTicks={filterTickY} ticksHighlighted={[]} labelX={14} />
         <BubbleLayer />
       </Svg>
     </LayerCake>

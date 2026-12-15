@@ -160,6 +160,13 @@ test.each([
   { decimals: '' },
   { decimals: 'invalid' },
   { decimals: '2.5' },
+  { decimals: '2.0' },
+  { decimals: '0x2' },
+  { decimals: '1e0' },
+  { decimals: '+2' },
+  { decimals: '-0' },
+  { decimals: '-1' },
+  { decimals: '7' },
   { hideInEuropeView: 'invalid' },
 ])('rejects invalid chart options before querying data: %j', async (options) => {
   const fetch = vi.fn(requestFetch);

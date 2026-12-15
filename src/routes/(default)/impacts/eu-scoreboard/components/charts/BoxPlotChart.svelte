@@ -1,7 +1,7 @@
 <script>
   import { LayerCake, Svg } from 'layercake';
   import { scaleBand } from 'd3-scale';
-  import { findDecimalsForDistinctValues, formatCompact, formatValue } from '$lib/utils/formatting';
+  import { filterTicksForDecimals, findDecimalsForDistinctValues, formatCompact, formatValue } from '$lib/utils/formatting';
   import AxisX from '$lib/components/charts/axes/AxisX.svelte';
   import AxisY from '$lib/components/charts/axes/AxisY.svelte';
   import BoxPlotLayer from '$lib/components/charts/layers/BoxPlotLayer.svelte';
@@ -45,11 +45,13 @@
     2
   );
   $: format = (d) => formatValue(d, unit, { decimals: valueDecimals, addSuffix: false });
-  // Bare, compact numbers on the axis: the caption under it names the unit.
+  // Bare numbers on the axis (compact SI numbers when `decimals` is unset,
+  // fixed-decimal numbers when set): the caption under it names the unit.
   $: formatTick = (d) =>
     decimals !== undefined
       ? formatValue(d, unit, { decimals, addSuffix: false })
       : formatCompact(d, unit);
+  $: filterTickX = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit, formatTick }) : undefined;
 
   const rangeRow = (row, low, high, format) =>
     Number.isFinite(row[low]) && Number.isFinite(row[high])
@@ -71,7 +73,7 @@
   <div class="h-full w-full animate-defer-visibility">
     <LayerCake {padding} x="median" y="label" data={tooltipRows} {xDomain} {yDomain} yScale={scaleBand().paddingInner(0.32).paddingOuter(0.1)}>
       <Svg>
-        <AxisX ticks={6} {formatTick} snapTicks={true} />
+        <AxisX ticks={6} {formatTick} filterTicks={filterTickX} snapTicks={true} />
         <AxisY showTickLines={false} labelX={LABEL_GAP} tickClass="fill-theme-stronger text-xs font-bold" />
         <BoxPlotLayer {fill} {stroke} />
       </Svg>
