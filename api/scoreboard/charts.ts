@@ -5,7 +5,7 @@ import { childRegions, loadRegionCatalog, worldR9Regions } from './regions';
 import { loadRegionalBoundaries } from './boundaries';
 import { SCOREBOARD_COUNTRIES, scoreboardCountry } from './countries';
 import { chartSeries } from './series';
-import { type Definition, type Selection, option, referenceKey, uniqueSorted } from './types';
+import { type Definition, type Selection, DECIMALS_ERROR, isValidDecimals, option, referenceKey, uniqueSorted } from './types';
 
 export function validateChart(definition: Definition) {
   const text = (value: unknown) => typeof value === 'string' && value.trim().length > 0;
@@ -14,7 +14,7 @@ export function validateChart(definition: Definition) {
   if (definition.hideInEuropeView !== undefined && typeof definition.hideInEuropeView !== 'boolean') throw new Error(`${chartId}: hideInEuropeView must be a boolean`);
   if (definition.showOnlyInEuropeView !== undefined && typeof definition.showOnlyInEuropeView !== 'boolean') throw new Error(`${chartId}: showOnlyInEuropeView must be a boolean`);
   if (definition.hideInEuropeView && definition.showOnlyInEuropeView) throw new Error(`${chartId}: hideInEuropeView and showOnlyInEuropeView cannot both be true`);
-  if (definition.decimals !== undefined && !(Number.isInteger(definition.decimals) && definition.decimals >= 0 && definition.decimals <= 6)) throw new Error(`${chartId}: decimals must be a whole number from 0 to 6`);
+  if (definition.decimals !== undefined && !isValidDecimals(definition.decimals)) throw new Error(`${chartId}: ${DECIMALS_ERROR}`);
   if (!text(definition.title) || typeof definition.description !== 'string') throw new Error(`${chartId}: title and description are required`);
   if (!Array.isArray(definition.data?.variables) || !definition.data.variables.every(text)) throw new Error(`${chartId}: variables must be strings`);
   const error = definitionGroupingError(definition);

@@ -61,6 +61,11 @@ export type Definition = {
   data: ChartData;
   [key: string]: unknown;
 };
+export const MAX_DECIMALS = 6;
+export const DECIMALS_ERROR = `decimals must be a whole number from 0 to ${MAX_DECIMALS}`;
+export const isValidDecimals = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_DECIMALS;
+
 export type Selection = { scenario: string; region: string; year: number };
 export const option = (uid: string): Option => ({ uid, label: uid });
 export const referenceKey = ({ variable, unit }: ScoreboardVariableReference) => JSON.stringify([variable, unit]);

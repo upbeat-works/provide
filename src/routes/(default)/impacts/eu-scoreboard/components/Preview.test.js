@@ -158,6 +158,12 @@ test('skips country-only charts in a Europe preview and loads them after selecti
   await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/new-chart') && url.includes('region=Austria'))).toBe(true));
 });
 
+test('preserves top-level topic decimals when opening the preview JSON editor', async () => {
+  render(Preview, { data: { scoreboard: { ...data.scoreboard, decimals: 0 } } });
+  const editor = await screen.findByLabelText('Topic JSON');
+  expect(JSON.parse(editor.value).decimals).toBe(0);
+});
+
 test('loads Europe-only charts in a Europe preview and skips them after selecting a country', async () => {
   const normal = { ...draft.charts[0], chartId: 'normal-chart', title: 'Normal chart' };
   const europeOnly = { ...draft.charts[0], chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true };

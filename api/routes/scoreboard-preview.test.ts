@@ -113,3 +113,35 @@ test.each([undefined, 'NUTS1', 'NUTS4', 'countries'])('rejects unsupported Europ
   expect(await response.json()).toMatchObject({ error: expect.stringContaining('europeLevel') });
   expect(source).not.toHaveBeenCalled();
 });
+
+test('rejects invalid topic-level decimals before querying data', async () => {
+  const source = vi.spyOn(platform, 'createPlatform');
+  const response = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', { ...topic, decimals: 7 });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ error: expect.stringContaining('decimals must be a whole number from 0 to 6') });
+  expect(source).not.toHaveBeenCalled();
+});
+
+test('inherits topic decimals when chart omits decimals, lets chart 0 override, and keeps unset undefined', async () => {
+  const tabulate = vi.fn(async () => ({
+    columns: ['variable', 'scenario', 'region', 'model', 'unit', '2050'],
+    values: [['Draft variable', 'Draft scenario', 'Austria', 'Model', 'days/yr', 12]],
+  }));
+  vi.spyOn(platform, 'createPlatform').mockResolvedValue({ iamc: { tabulate } } as never);
+
+  const inherited = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', { ...topic, decimals: 0 });
+  expect(inherited.status).toBe(200);
+  expect((await inherited.json()).definition.decimals).toBe(0);
+
+  const overridden = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', {
+    ...topic,
+    decimals: 3,
+    charts: [{ ...topic.charts[0], decimals: 0 }],
+  });
+  expect(overridden.status).toBe(200);
+  expect((await overridden.json()).definition.decimals).toBe(0);
+
+  const unset = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', topic);
+  expect(unset.status).toBe(200);
+  expect((await unset.json()).definition).not.toHaveProperty('decimals');
+});

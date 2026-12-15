@@ -112,13 +112,13 @@ export const formatValue = (value, indicatorId = DEFAULT_FORMAT_UID, { addSuffix
   value = parseFloat(value);
   const displayValue = indicatorId === 'percent' ? value * 100 : value;
   let scientific = customFormatter ? undefined : formatSmallValue(displayValue);
-  if (scientific && indicatorId === 'percent') scientific += ' %';
-  if (scientific && indicatorId === 'currency') scientific += ' €';
+  if (scientific && addSuffix && indicatorId === 'percent') scientific += ' %';
+  if (scientific && addSuffix && indicatorId === 'currency') scientific += ' €';
   if (matchDecimals) {
     decimals = getDecimals(value);
   }
   if (typeof decimals !== 'undefined' && typeof customFormatter === 'undefined') {
-    customFormatter = getFormatter(indicatorId, decimals);
+    customFormatter = getFormatter(indicatorId, decimals, addSuffix);
   }
   const formatter = customFormatter || indicatorFormats[indicatorId] || indicatorFormats['default'];
   let str = scientific ?? formatter(value);
@@ -147,13 +147,31 @@ function isNaturalLanguageUnit(id) {
   );
 }
 
-function getFormatter(unit, decimals) {
+function getFormatter(unit, decimals, addSuffix = true) {
   switch (unit) {
     case 'percent':
-      return FORMAT_PERCENT_DECIMALS(decimals);
+      return addSuffix ? FORMAT_PERCENT_DECIMALS(decimals) : (value) => FORMAT_DEFAULT_DECIMALS(decimals)(value * 100);
     default:
       return FORMAT_DEFAULT_DECIMALS(decimals);
   }
+}
+
+export function filterTicksForDecimals(ticks, decimals, { unit = DEFAULT_FORMAT_UID, formatTick } = {}) {
+  if (decimals === undefined || !Array.isArray(ticks) || ticks.length === 0) return ticks;
+  const factor = 10 ** (decimals + (unit === 'percent' ? 2 : 0));
+  const exact = ticks.filter((v) => Number.isFinite(v) && Math.abs(v * factor - Math.round(v * factor)) < 1e-6);
+  const candidates = exact.length >= 2 ? exact : ticks.filter(Number.isFinite);
+  if (!formatTick) return candidates;
+  const bestByLabel = new Map();
+  for (const v of candidates) {
+    const label = String(formatTick(v));
+    const error = Math.abs(v * factor - Math.round(v * factor));
+    const existing = bestByLabel.get(label);
+    if (!existing || error < existing.error) {
+      bestByLabel.set(label, { value: v, error });
+    }
+  }
+  return Array.from(bestByLabel.values(), ({ value }) => value).sort((a, b) => a - b);
 }
 
 export function formatRange(range, unit, minDecimals = 0) {

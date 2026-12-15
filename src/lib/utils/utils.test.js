@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { extractEndYearFromScenarios, ciKeyBy, ciGet, ciEquals, withScenarioTimeframe, formatReadableList } from './utils.js';
+import { extractEndYearFromScenarios, ciKeyBy, ciGet, ciEquals, withScenarioTimeframe, formatReadableList, getMarginLeft } from './utils.js';
 
 describe('formatReadableList', () => {
   test('reads the key off each entry', () => {
@@ -68,5 +68,18 @@ describe('extractEndYearFromScenarios', () => {
     expect(extractEndYearFromScenarios(available, selectable)).toEqual([
       { uid: 2100, label: 2100, disabled: false },
     ]);
+  });
+});
+
+describe('getMarginLeft', () => {
+  test('scales width for decimal formatting options and negative signs', () => {
+    const defaultMargin = getMarginLeft(9.8, '°C');
+    const threeDecimalsPos = getMarginLeft(9.8, '°C', 40, { decimals: 3 });
+    const threeDecimalsNeg = getMarginLeft(-9.2, '°C', 40, { decimals: 3 });
+    const bareDecimals = getMarginLeft(1234.567, '°C', 0, { decimals: 3, addSuffix: false });
+    expect(threeDecimalsPos).toBeGreaterThan(defaultMargin);
+    expect(threeDecimalsNeg).toBeGreaterThan(threeDecimalsPos);
+    expect(bareDecimals).toBe('1,234.567'.length * 8);
+    expect(getMarginLeft(1, '°C', 40, { decimals: 0 })).toBe(40);
   });
 });

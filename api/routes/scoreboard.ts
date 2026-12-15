@@ -74,9 +74,10 @@ scoreboard.on(['GET', 'POST'], '/definition', async (c) => {
 scoreboard.on(['GET', 'POST'], '/charts/:chartId', async (c) => {
   const scoreboard = await requestScoreboard(c);
   if (scoreboard instanceof Response) return scoreboard;
-  const { charts } = scoreboard;
-  const definition = charts.find(({ chartId }) => chartId === c.req.param('chartId')) as Definition | undefined;
-  if (!definition) return c.json({ error: 'Chart not found' }, 404);
+  const { charts, decimals } = scoreboard;
+  const rawDefinition = charts.find(({ chartId }) => chartId === c.req.param('chartId')) as Definition | undefined;
+  if (!rawDefinition) return c.json({ error: 'Chart not found' }, 404);
+  const definition = rawDefinition.decimals !== undefined || decimals === undefined ? rawDefinition : { ...rawDefinition, decimals };
   const selection = selectionFromRequest(c);
   if (!selection) return c.json({ error: 'scenario, region and a four-digit year are required' }, 400);
   const groupingError = definitionGroupingError(definition);

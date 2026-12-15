@@ -92,8 +92,8 @@ export function slugify(name) {
   );
 }
 
-export function getMarginLeft(valueMax, unit, minMargin = 40) {
-  const str = String(formatValue(valueMax, unit));
+export function getMarginLeft(valueMax, unit, minMargin = 40, options = undefined) {
+  const str = String(formatValue(valueMax, unit, options));
   return Math.max(str.length * 8, minMargin);
 }
 
