@@ -157,3 +157,25 @@ test('skips country-only charts in a Europe preview and loads them after selecti
   page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=Austria${hash}`) });
   await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/new-chart') && url.includes('region=Austria'))).toBe(true));
 });
+
+test('loads Europe-only charts in a Europe preview and skips them after selecting a country', async () => {
+  const topic = { ...draft, charts: [{ ...draft.charts[0], showOnlyInEuropeView: true }] };
+  const hash = `#preview=${await encodePreview(topic)}`;
+  page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=all${hash}`) });
+  render(Preview, { data });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/new-chart') && url.includes('region=all'))).toBe(true));
+  const chartCallsInEurope = fetcher.mock.calls.filter(([url]) => url.includes('/charts/')).length;
+  page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=Austria${hash}`) });
+  await waitFor(() => expect(fetcher.mock.calls.filter(([url]) => url.includes('/definition?'))).toHaveLength(2));
+  expect(fetcher.mock.calls.filter(([url]) => url.includes('/charts/'))).toHaveLength(chartCallsInEurope);
+});
+
+test('rejects a preview draft when both hideInEuropeView and showOnlyInEuropeView are true', async () => {
+  render(Preview, { data });
+  const invalid = { ...draft, charts: [{ ...draft.charts[0], hideInEuropeView: true, showOnlyInEuropeView: true }] };
+  await fireEvent.input(await screen.findByLabelText('Topic JSON'), { target: { value: JSON.stringify(invalid) } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Preview', exact: true }));
+  expect((await screen.findByRole('alert')).textContent).toContain('hideInEuropeView and showOnlyInEuropeView cannot both be true');
+  expect(goto).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

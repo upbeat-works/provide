@@ -57,6 +57,8 @@ test.each([
   ['variables', { ...definition, data: { variables: [1] } }],
   ['role', { ...definition, data: { ...definition.data, x: 'Missing' } }],
   ['type', { ...definition, chartType: 'unknown' }],
+  ['showOnlyInEuropeView', { ...definition, showOnlyInEuropeView: 'true' }],
+  ['both Europe visibility flags', { ...definition, hideInEuropeView: true, showOnlyInEuropeView: true }],
 ])('rejects an invalid %s before querying data', async (_, chart) => {
   const source = vi.spyOn(platform, 'createPlatform');
   const response = await post(chart);

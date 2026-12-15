@@ -306,3 +306,21 @@ test('hides a country-only chart and its link in Europe, then shows it for Austr
   expect(screen.getByRole('heading', { name: chart.title })).toBeTruthy();
   expect(screen.getByRole('link', { name: chart.title })).toBeTruthy();
 });
+
+test('shows a Europe-only chart and its link in Europe, then hides it for Austria while keeping normal charts', async () => {
+  const normal = { ...definition, chartId: 'normal-chart', title: 'Normal chart' };
+  const europeOnly = { ...definition, chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true };
+  const charts = [
+    { definition: normal, result: { ...readyChart, definition: normal } },
+    { definition: europeOnly, result: { ...readyChart, definition: europeOnly } },
+  ];
+  const data = { ...common, scoreboard: { ...scoreboard, charts: [normal, europeOnly] }, charts, selection: { ...common.selection, region: option('all') } };
+  const { rerender } = render(Page, { data, url: new URL('http://localhost/impacts/eu-scoreboard/indicators?region=all') });
+  expect(screen.getByRole('heading', { name: normal.title })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: europeOnly.title })).toBeTruthy();
+  expect(screen.getByRole('link', { name: europeOnly.title })).toBeTruthy();
+  await rerender({ data: { ...data, selection: common.selection }, url: new URL('http://localhost/impacts/eu-scoreboard/indicators?region=Austria') });
+  expect(screen.getByRole('heading', { name: normal.title })).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: europeOnly.title })).toBeNull();
+  expect(screen.queryByRole('link', { name: europeOnly.title })).toBeNull();
+});

@@ -116,9 +116,13 @@ test('returns a chart error that can be retried when the source fails', async ()
   expect(data.chart).toMatchObject({ definition, status: 'error', error: 'Chart data could not be loaded.' });
 });
 
-test.each([[0, false], [3, true]])('keeps decimal precision %i and Europe visibility %s in an exported chart', async (decimals, hideInEuropeView) => {
+test.each([
+  [0, false, false],
+  [3, true, false],
+  [2, false, true],
+])('keeps decimal precision %i, hideInEuropeView %s, and showOnlyInEuropeView %s in an exported chart', async (decimals, hideInEuropeView, showOnlyInEuropeView) => {
   source();
-  const chart = { ...definition, chartId: '001', description: '', decimals, hideInEuropeView };
+  const chart = { ...definition, chartId: '001', description: '', decimals, hideInEuropeView, showOnlyInEuropeView };
   const selection = Object.fromEntries(Object.entries(selections).map(([key, uid]) => [key, { uid }]));
   const query = stringify(graphParamsFor(chart, selection, instance), queryOptions);
   const url = new URL(`https://example.test/embed/${EMBED_UID}?${query}`);
@@ -161,6 +165,8 @@ test.each([
   { decimals: 'invalid' },
   { decimals: '2.5' },
   { hideInEuropeView: 'invalid' },
+  { showOnlyInEuropeView: 'invalid' },
+  { hideInEuropeView: true, showOnlyInEuropeView: true },
 ])('rejects invalid chart options before querying data: %j', async (options) => {
   const fetch = vi.fn(requestFetch);
   const chart = { ...definition, ...options };

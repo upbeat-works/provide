@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { chartsForRegion } from './choices.js';
 import { getScoreboard, resolveScoreboardChoices, SCOREBOARD_COUNTRIES } from './controller.js';
 import { getTestScoreboard } from '../../test/fixtures/scoreboard.js';
 
@@ -101,5 +102,18 @@ describe('scoreboard config', () => {
       region: country,
       year: 2100,
     });
+  });
+
+  test.each([
+    ['all', ['normal', 'europe-only']],
+    ['Austria', ['normal', 'country-only']],
+  ])('filters charts by Europe visibility flags for region %s', (region, expected) => {
+    const charts = [
+      { chartId: 'normal' },
+      { chartId: 'country-only', hideInEuropeView: true },
+      { chartId: 'europe-only', showOnlyInEuropeView: true },
+      { chartId: 'contradictory', hideInEuropeView: true, showOnlyInEuropeView: true },
+    ];
+    expect(chartsForRegion(charts, region).map(({ chartId }) => chartId)).toEqual(expected);
   });
 });
