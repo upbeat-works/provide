@@ -1,5 +1,21 @@
-import { describe, expect, test, vi } from 'vitest';
-import { DEFAULT_BIN_SCENARIOS, gridMax, gridMin, loadMapWithBinBounds, normalizeBinBounds, resolveBinPolicy, valuesMax, valuesMin, type BinConfig } from './bins';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  __resetBinAnchorCache,
+  createBinAnchorCache,
+  DEFAULT_BIN_SCENARIOS,
+  gridMax,
+  gridMin,
+  loadMapWithBinBounds,
+  normalizeBinBounds,
+  resolveBinPolicy,
+  valuesMax,
+  valuesMin,
+  type BinConfig,
+} from './bins';
+
+beforeEach(() => {
+  __resetBinAnchorCache();
+});
 
 describe('scoreboard bin config', () => {
   test('uses 1.5C (2020) min and STS3 (2100) max as default scenario anchors', () => {
@@ -19,10 +35,14 @@ describe('scoreboard bin config', () => {
     }
   });
 
-  test('uses fixed override policy with null placeholders for socioeconomic indicators', () => {
+  test('uses fixed override policy with null placeholders for socioeconomic indicators, aliases, and legacy preview embeds', () => {
     const indicators = ['Old age dependency ratio', 'Gender Differential Vulnerability', 'Gender Differential Adaptive Capacity', 'Heat wave fatalities', 'Heat wave economic losses'];
     for (const indicator of indicators) {
       expect(resolveBinPolicy('socioeconomic', indicator)).toEqual({
+        mode: 'fixed',
+        bounds: { min: null, max: null },
+      });
+      expect(resolveBinPolicy('preview', indicator, indicator)).toEqual({
         mode: 'fixed',
         bounds: { min: null, max: null },
       });
@@ -31,6 +51,25 @@ describe('scoreboard bin config', () => {
       mode: 'fixed',
       bounds: { min: null, max: null },
     });
+    expect(resolveBinPolicy('preview', 'Old age dependency ratio', 'Socioeconomic development')).toEqual({
+      mode: 'fixed',
+      bounds: { min: null, max: null },
+    });
+    expect(resolveBinPolicy('socioeconomic-development', 'Old age dependency ratio')).toEqual({
+      mode: 'fixed',
+      bounds: { min: null, max: null },
+    });
+  });
+
+  test('guards against Object.prototype keys in sectorUid, topicLabel, and indicatorName', () => {
+    for (const key of ['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__']) {
+      expect(resolveBinPolicy(key, 'High Heat Risk')).toMatchObject({ mode: 'scenario' });
+      expect(resolveBinPolicy('preview', 'High Heat Risk', key)).toMatchObject({ mode: 'scenario' });
+      expect(resolveBinPolicy('socioeconomic', key)).toEqual({
+        mode: 'fixed',
+        bounds: { min: null, max: null },
+      });
+    }
   });
 
   test('resolves topic-wide, per-indicator, and partial fixed overrides', () => {
@@ -63,12 +102,14 @@ describe('scoreboard bin config', () => {
 });
 
 describe('bin bound helpers', () => {
-  test('normalizes finite bounds and omits empty pairs', () => {
+  test('normalizes finite bounds, omits empty pairs, and rejects inverted bounds', () => {
     expect(normalizeBinBounds(undefined)).toBeUndefined();
     expect(normalizeBinBounds({ min: null, max: null })).toBeUndefined();
     expect(normalizeBinBounds({ min: Number.NaN, max: Infinity })).toBeUndefined();
+    expect(normalizeBinBounds({ min: 50, max: 20 })).toBeUndefined();
     expect(normalizeBinBounds({ min: 0, max: null })).toEqual({ min: 0, max: null });
     expect(normalizeBinBounds({ min: -5, max: 42 })).toEqual({ min: -5, max: 42 });
+    expect(normalizeBinBounds({ min: 10, max: 10 })).toEqual({ min: 10, max: 10 });
   });
 
   test('computes min and max for value lists and raster grids safely', () => {
@@ -90,9 +131,85 @@ describe('bin bound helpers', () => {
   });
 });
 
+describe('createBinAnchorCache', () => {
+  test('caches scalar bounds with TTL expiry, bounded size, error eviction, and refcounted abort', async () => {
+    let clock = 1000;
+    const cache = createBinAnchorCache({ ttlMs: 100, maxEntries: 2, now: () => clock });
+    const compute = vi.fn(async () => ({ min: 1, max: null, unit: '°C' }));
+
+    const l1 = cache.acquire('k1', compute);
+    const l2 = cache.acquire('k1', compute);
+    expect(await Promise.all([l1.promise, l2.promise])).toEqual([
+      { min: 1, max: null, unit: '°C' },
+      { min: 1, max: null, unit: '°C' },
+    ]);
+    expect(compute).toHaveBeenCalledTimes(1);
+    l1.release();
+    l2.release();
+
+    // Cache hit before TTL expiry
+    clock = 1050;
+    const l3 = cache.acquire('k1', compute);
+    expect(await l3.promise).toEqual({ min: 1, max: null, unit: '°C' });
+    expect(compute).toHaveBeenCalledTimes(1);
+    l3.release();
+
+    // Evicts oldest when exceeding maxEntries
+    const a2 = cache.acquire('k2', async () => ({ min: 2, max: null }));
+    await a2.promise;
+    a2.release();
+    const a3 = cache.acquire('k3', async () => ({ min: 3, max: null }));
+    await a3.promise;
+    a3.release();
+    expect(cache.size()).toBe(2);
+
+    // TTL expiry triggers recompute
+    clock = 1200;
+    const l4 = cache.acquire('k3', compute);
+    await l4.promise;
+    expect(compute).toHaveBeenCalledTimes(2);
+    l4.release();
+
+    // Errors are evicted, not cached
+    const failing = vi.fn(async () => {
+      throw new Error('fail');
+    });
+    const bad = cache.acquire('bad', failing);
+    await expect(bad.promise).rejects.toThrow('fail');
+    bad.release();
+    const bad2 = cache.acquire('bad', failing);
+    await expect(bad2.promise).rejects.toThrow('fail');
+    expect(failing).toHaveBeenCalledTimes(2);
+    bad2.release();
+
+    // Releasing all waiters before settlement aborts signal and removes entry
+    let aborted = false;
+    const slow = cache.acquire(
+      'slow',
+      (signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(new DOMException('aborted', 'AbortError'));
+          });
+        })
+    );
+    const slow2 = cache.acquire('slow', vi.fn());
+    slow.release();
+    expect(aborted).toBe(false);
+    slow2.release();
+    expect(aborted).toBe(true);
+    expect(cache.size()).toBe(1);
+  });
+});
+
 describe('loadMapWithBinBounds', () => {
-  type MapResult = { status: string; values: Array<{ value: number }> };
-  const ready = (values: number[]): MapResult => ({ status: 'ready', values: values.map((value) => ({ value })) });
+  type MapResult = { status: string; values: Array<{ value: number }>; unit?: string };
+  const ready = (values: number[], unit?: string): MapResult => ({
+    status: 'ready',
+    values: values.map((value) => ({ value })),
+    unit,
+  });
   const empty = (): MapResult => ({ status: 'empty', values: [] });
 
   test('skips anchor queries for fixed policies and returns normalized bounds when ready', async () => {
@@ -113,7 +230,7 @@ describe('loadMapWithBinBounds', () => {
   });
 
   test('fetches min and max anchors in parallel and reuses matching current selection', async () => {
-    const loadAnchor = vi.fn(async (scenario: string, year: number) => {
+    const loadAnchor = vi.fn(async ({ scenario, year }) => {
       if (scenario === '1.5C' && year === 2020) return ready([1, 5]);
       if (scenario === 'STS3' && year === 2100) return ready([10, 50]);
       return empty();
@@ -131,28 +248,128 @@ describe('loadMapWithBinBounds', () => {
     });
 
     expect(loadAnchor).toHaveBeenCalledTimes(1);
-    expect(loadAnchor).toHaveBeenCalledWith('STS3', 2100);
+    expect(loadAnchor).toHaveBeenCalledWith({ scenario: 'STS3', year: 2100 }, expect.any(AbortSignal));
     expect(settled.binBounds).toEqual({ min: 2, max: 50 });
   });
 
-  test('isolates anchor failures so the primary map still succeeds', async () => {
+  test('coalesces identical min and max anchors into a single upstream request', async () => {
+    const loadAnchor = vi.fn(async () => ready([4, 24]));
+    const settled = await loadMapWithBinBounds<MapResult>({
+      policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2050 }, max: { scenario: '1.5C', year: 2050 } },
+      currentScenario: 'CurrentPolicies',
+      currentYear: 2030,
+      loadMain: async () => ready([10, 15]),
+      loadAnchor,
+      isReady: (result) => result.status === 'ready',
+      extractMin: (result) => valuesMin(result.values),
+      extractMax: (result) => valuesMax(result.values),
+      anchorCacheKey: (kind, anchor) => `${kind}:${anchor.scenario}:${anchor.year}`,
+    });
+
+    expect(loadAnchor).toHaveBeenCalledTimes(1);
+    expect(settled.binBounds).toEqual({ min: 4, max: 24 });
+  });
+
+  test('aborts anchor requests and omits binBounds when primary map is empty or fails', async () => {
+    const signals: AbortSignal[] = [];
+    const loadAnchor = vi.fn(async (_anchor, signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<MapResult>(() => {});
+    });
+
+    const emptyResult = await loadMapWithBinBounds<MapResult>({
+      policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2020 }, max: { scenario: 'STS3', year: 2100 } },
+      currentScenario: '2.0C',
+      currentYear: 2050,
+      loadMain: async () => empty(),
+      loadAnchor,
+      isReady: (result) => result.status === 'ready',
+      extractMin: (result) => valuesMin(result.values),
+      extractMax: (result) => valuesMax(result.values),
+      anchorCacheKey: (kind, anchor) => `empty:${kind}:${anchor.scenario}:${anchor.year}`,
+    });
+
+    expect(emptyResult.binBounds).toBeUndefined();
+    expect(signals).toHaveLength(2);
+    expect(signals.every((s) => s.aborted)).toBe(true);
+
+    signals.length = 0;
+    await expect(
+      loadMapWithBinBounds<MapResult>({
+        policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2020 }, max: { scenario: 'STS3', year: 2100 } },
+        currentScenario: '2.0C',
+        currentYear: 2050,
+        loadMain: async () => {
+          throw new Error('primary failed');
+        },
+        loadAnchor,
+        isReady: (result) => result.status === 'ready',
+        extractMin: (result) => valuesMin(result.values),
+        extractMax: (result) => valuesMax(result.values),
+        anchorCacheKey: (kind, anchor) => `fail:${kind}:${anchor.scenario}:${anchor.year}`,
+      })
+    ).rejects.toThrow('primary failed');
+    expect(signals.every((s) => s.aborted)).toBe(true);
+  });
+
+  test('times out slow anchors without stalling a ready primary map and aborts the slow anchor', async () => {
+    let slowAborted = false;
     const onAnchorError = vi.fn();
+    const cache = createBinAnchorCache();
     const settled = await loadMapWithBinBounds<MapResult>({
       policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2020 }, max: { scenario: 'STS3', year: 2100 } },
       currentScenario: 'CurrentPolicies',
       currentYear: 2050,
       loadMain: async () => ready([5, 15]),
-      loadAnchor: async (scenario) => {
-        if (scenario === 'STS3') throw new Error('boom');
+      loadAnchor: async ({ scenario }, signal) => {
+        if (scenario === 'STS3') {
+          return new Promise<MapResult>((_resolve, reject) => {
+            signal.addEventListener('abort', () => {
+              slowAborted = true;
+              reject(new DOMException('aborted', 'AbortError'));
+            });
+          });
+        }
         return ready([1, 4]);
       },
       isReady: (result) => result.status === 'ready',
       extractMin: (result) => valuesMin(result.values),
       extractMax: (result) => valuesMax(result.values),
+      anchorCacheKey: (kind, anchor) => `timeout:${kind}:${anchor.scenario}:${anchor.year}`,
+      cache,
+      anchorTimeoutMs: 25,
       onAnchorError,
     });
 
-    expect(onAnchorError).toHaveBeenCalledOnce();
     expect(settled.binBounds).toEqual({ min: 1, max: null });
+    expect(slowAborted).toBe(true);
+    expect(onAnchorError).toHaveBeenCalled();
+    // Only the settled min anchor stays cached; the timed-out max anchor was evicted.
+    expect(cache.size()).toBe(1);
+  });
+
+  test('discards anchor bound on unit mismatch and isolates anchor failures', async () => {
+    const onAnchorError = vi.fn();
+    const onUnitMismatch = vi.fn();
+    const settled = await loadMapWithBinBounds<MapResult>({
+      policy: { mode: 'scenario', min: { scenario: '1.5C', year: 2020 }, max: { scenario: 'STS3', year: 2100 } },
+      currentScenario: 'CurrentPolicies',
+      currentYear: 2050,
+      loadMain: async () => ready([5, 15], '°C'),
+      loadAnchor: async ({ scenario }) => {
+        if (scenario === 'STS3') throw new Error('boom');
+        return ready([1, 4], 'days/yr');
+      },
+      isReady: (result) => result.status === 'ready',
+      extractMin: (result) => valuesMin(result.values),
+      extractMax: (result) => valuesMax(result.values),
+      extractUnit: (result) => result.unit,
+      onAnchorError,
+      onUnitMismatch,
+    });
+
+    expect(onAnchorError).toHaveBeenCalledOnce();
+    expect(onUnitMismatch).toHaveBeenCalledWith({ scenario: '1.5C', year: 2020 }, { primaryUnit: '°C', anchorUnit: 'days/yr' });
+    expect(settled.binBounds).toBeUndefined();
   });
 });

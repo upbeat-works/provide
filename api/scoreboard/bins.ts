@@ -1,8 +1,9 @@
-export type BinAnchor = { scenario: string; year: number };
+export type BinAnchor = { scenario: string; year: number; rasterName?: string };
 
 export type BinBounds = { min: number | null; max: number | null };
 
 export type TopicBinOverride = {
+  aliases?: string[];
   min?: number | null;
   max?: number | null;
   indicators?: Record<string, BinBounds>;
@@ -14,6 +15,27 @@ export type BinConfig = {
   scenarios: { min: BinAnchor; max: BinAnchor };
   overrides: Record<string, TopicBinOverride>;
 };
+
+export type AnchorScalar = {
+  min: number | null;
+  max: number | null;
+  unit?: string;
+};
+
+export type AnchorLease = {
+  promise: Promise<AnchorScalar>;
+  release: () => void;
+};
+
+export type BinAnchorCache = {
+  acquire: (key: string, compute: (signal: AbortSignal) => Promise<AnchorScalar>) => AnchorLease;
+  clear: () => void;
+  size: () => number;
+};
+
+export const BIN_ANCHOR_CACHE_TTL_MS = 10 * 60 * 1000;
+export const BIN_ANCHOR_CACHE_MAX_ENTRIES = 500;
+export const DEFAULT_ANCHOR_TIMEOUT_MS = 5_000;
 
 /**
  * Default scenario/year anchors for EU Scoreboard map color bins across all
@@ -37,6 +59,7 @@ export const TOPIC_BIN_OVERRIDES: Record<string, TopicBinOverride> = {
   // TODO: awaiting values from Mia — replace null with numeric min/max once provided.
   // Any null value falls back to the current dynamic min/max from displayed map values.
   socioeconomic: {
+    aliases: ['socioeconomic-development'],
     min: null, // TODO: awaiting values from Mia
     max: null, // TODO: awaiting values from Mia
     indicators: {
@@ -54,6 +77,23 @@ export const DEFAULT_BIN_CONFIG: BinConfig = {
   overrides: TOPIC_BIN_OVERRIDES,
 };
 
+function own<T>(record: Record<string, T> | undefined, key: string): T | undefined {
+  if (!record || !Object.hasOwn(record, key)) return undefined;
+  return record[key];
+}
+
+function findOverrideByKeyOrAlias(overrides: Record<string, TopicBinOverride>, key: string): TopicBinOverride | undefined {
+  const direct = own(overrides, key);
+  if (direct) return direct;
+  for (const name of Object.keys(overrides)) {
+    const candidate = overrides[name];
+    if (Array.isArray(candidate?.aliases) && candidate.aliases.includes(key)) {
+      return candidate;
+    }
+  }
+  return undefined;
+}
+
 export function finiteOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
@@ -63,6 +103,7 @@ export function normalizeBinBounds(bounds: BinBounds | null | undefined): BinBou
   const min = finiteOrNull(bounds.min);
   const max = finiteOrNull(bounds.max);
   if (min === null && max === null) return undefined;
+  if (min !== null && max !== null && min > max) return undefined;
   return { min, max };
 }
 
@@ -79,12 +120,21 @@ function topicUidSlug(label: string): string {
  * the configured scenario/year anchors.
  */
 export function resolveBinPolicy(sectorUid: string, indicatorName: string, topicLabel?: string, config: BinConfig = DEFAULT_BIN_CONFIG): BinPolicy {
-  let override = config.overrides[sectorUid];
+  let override = findOverrideByKeyOrAlias(config.overrides, sectorUid);
   if (!override && sectorUid === 'preview' && topicLabel) {
-    override = config.overrides[topicUidSlug(topicLabel)];
+    override = findOverrideByKeyOrAlias(config.overrides, topicUidSlug(topicLabel));
+  }
+  if (!override && sectorUid === 'preview') {
+    for (const name of Object.keys(config.overrides)) {
+      const candidate = config.overrides[name];
+      if (own(candidate?.indicators, indicatorName) !== undefined) {
+        override = candidate;
+        break;
+      }
+    }
   }
   if (override) {
-    const indicatorOverride = override.indicators?.[indicatorName];
+    const indicatorOverride = own(override.indicators, indicatorName);
     const min = finiteOrNull(indicatorOverride?.min) ?? finiteOrNull(override.min);
     const max = finiteOrNull(indicatorOverride?.max) ?? finiteOrNull(override.max);
     return { mode: 'fixed', bounds: { min, max } };
@@ -140,23 +190,204 @@ export function gridMax(grid: { data: Array<Array<number | null>> } | null | und
   return max === -Infinity ? null : max;
 }
 
+type CacheEntry = {
+  promise: Promise<AnchorScalar>;
+  expiresAt: number;
+  controller: AbortController;
+  waiters: number;
+  settled: boolean;
+};
+
+/**
+ * Bounded TTL cache with in-flight Promise coalescing and refcounted abort
+ * for bin anchor scalar bounds (`{ min, max, unit }`).
+ */
+export function createBinAnchorCache({
+  ttlMs = BIN_ANCHOR_CACHE_TTL_MS,
+  maxEntries = BIN_ANCHOR_CACHE_MAX_ENTRIES,
+  now = Date.now,
+}: {
+  ttlMs?: number;
+  maxEntries?: number;
+  now?: () => number;
+} = {}): BinAnchorCache {
+  const entries = new Map<string, CacheEntry>();
+
+  function prune(currentTime: number) {
+    for (const [key, entry] of entries) {
+      if (entry.expiresAt <= currentTime) entries.delete(key);
+    }
+    while (entries.size >= maxEntries) {
+      const oldest = entries.keys().next().value;
+      if (oldest === undefined) break;
+      entries.delete(oldest);
+    }
+  }
+
+  return {
+    acquire(key, compute) {
+      const currentTime = now();
+      const existing = entries.get(key);
+      if (existing && existing.expiresAt > currentTime) {
+        // Refresh insertion order for LRU eviction.
+        entries.delete(key);
+        entries.set(key, existing);
+        if (!existing.settled) existing.waiters += 1;
+        let released = false;
+        return {
+          promise: existing.promise,
+          release() {
+            if (released) return;
+            released = true;
+            existing.waiters = Math.max(0, existing.waiters - 1);
+            if (!existing.settled && existing.waiters === 0) {
+              if (entries.get(key) === existing) entries.delete(key);
+              existing.controller.abort(new DOMException('Bin anchor request cancelled', 'AbortError'));
+            }
+          },
+        };
+      }
+      if (existing) entries.delete(key);
+      if (maxEntries > 0) prune(currentTime);
+
+      const controller = new AbortController();
+      const entry: CacheEntry = {
+        promise: Promise.resolve({ min: null, max: null }),
+        expiresAt: currentTime + ttlMs,
+        controller,
+        waiters: 1,
+        settled: false,
+      };
+
+      const raw = new Promise<AnchorScalar>((resolve) => {
+        resolve(compute(controller.signal));
+      }).then(
+        (value) => {
+          entry.settled = true;
+          return value;
+        },
+        (reason) => {
+          entry.settled = true;
+          if (entries.get(key) === entry) entries.delete(key);
+          throw reason;
+        }
+      );
+
+      // Prevent unhandled rejection if every waiter detaches before rejection.
+      raw.catch(() => {});
+      entry.promise = raw;
+      if (maxEntries > 0) entries.set(key, entry);
+
+      let released = false;
+      return {
+        promise: raw,
+        release() {
+          if (released) return;
+          released = true;
+          entry.waiters = Math.max(0, entry.waiters - 1);
+          if (!entry.settled && entry.waiters === 0) {
+            if (entries.get(key) === entry) entries.delete(key);
+            controller.abort(new DOMException('Bin anchor request cancelled', 'AbortError'));
+          }
+        },
+      };
+    },
+    clear() {
+      for (const entry of entries.values()) {
+        if (!entry.settled) {
+          entry.controller.abort(new DOMException('Bin anchor cache cleared', 'AbortError'));
+        }
+      }
+      entries.clear();
+    },
+    size() {
+      return entries.size;
+    },
+  };
+}
+
+const defaultAnchorCache = createBinAnchorCache();
+
+// Test seam: clears cached bin anchor scalars so tests start from a cold cache.
+export function __resetBinAnchorCache(): void {
+  defaultAnchorCache.clear();
+}
+
+function normalizeUnit(unit: unknown): string | undefined {
+  if (typeof unit !== 'string') return undefined;
+  const trimmed = unit.trim();
+  return trimmed ? trimmed : undefined;
+}
+
+function raceWithDeadline<T>(promise: Promise<T>, deadlineMs: number, onTimeout: () => T): Promise<T> {
+  if (!(deadlineMs > 0 && Number.isFinite(deadlineMs))) {
+    return promise.catch(onTimeout);
+  }
+  return new Promise<T>((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(onTimeout());
+    }, deadlineMs);
+    promise.then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(onTimeout());
+      }
+    );
+  });
+}
+
 /**
  * Loads the primary map result and, when using scenario-anchored bins, loads
  * the min/max anchor queries in parallel (reusing the primary result whenever
- * the current selection already matches an anchor).
+ * the current selection already matches an anchor, coalescing + caching scalar
+ * bounds, aborting unshared anchors if the primary map fails/is empty, and
+ * bounding wait time with `anchorTimeoutMs`).
  */
 export async function loadMapWithBinBounds<T>(options: {
   policy: BinPolicy;
   currentScenario: string;
   currentYear: number;
   loadMain: () => Promise<T>;
-  loadAnchor: (scenario: string, year: number) => Promise<T>;
+  loadAnchor: (anchor: BinAnchor, signal: AbortSignal) => Promise<T>;
   isReady: (result: T) => boolean;
   extractMin: (result: T) => number | null;
   extractMax: (result: T) => number | null;
+  extractUnit?: (result: T) => string | undefined;
+  anchorCacheKey?: (kind: 'min' | 'max' | 'both', anchor: BinAnchor) => string;
+  cache?: BinAnchorCache;
+  signal?: AbortSignal;
+  anchorTimeoutMs?: number;
   onAnchorError?: (anchor: BinAnchor, reason: unknown) => void;
+  onUnitMismatch?: (anchor: BinAnchor, detail: { primaryUnit: string; anchorUnit: string }) => void;
 }): Promise<{ result: T; binBounds?: BinBounds }> {
-  const { policy, currentScenario, currentYear, loadMain, loadAnchor, isReady, extractMin, extractMax, onAnchorError } = options;
+  const {
+    policy,
+    currentScenario,
+    currentYear,
+    loadMain,
+    loadAnchor,
+    isReady,
+    extractMin,
+    extractMax,
+    extractUnit,
+    anchorCacheKey,
+    cache = defaultAnchorCache,
+    signal,
+    anchorTimeoutMs = DEFAULT_ANCHOR_TIMEOUT_MS,
+    onAnchorError,
+    onUnitMismatch,
+  } = options;
 
   // Always start the primary query first so errors propagate as primary map
   // failures and test mocks observe the primary request before any anchors.
@@ -174,26 +405,117 @@ export async function loadMapWithBinBounds<T>(options: {
   const maxMatchesCurrent = currentScenario === policy.max.scenario && currentYear === policy.max.year;
   const sameAnchor = policy.min.scenario === policy.max.scenario && policy.min.year === policy.max.year;
 
-  const safeAnchor = (anchor: BinAnchor): Promise<T | null> =>
-    loadAnchor(anchor.scenario, anchor.year).catch((reason) => {
-      onAnchorError?.(anchor, reason);
-      return null;
+  const leases: AnchorLease[] = [];
+  const releaseAll = () => {
+    for (const lease of leases) lease.release();
+  };
+
+  const startScalarLease = (kind: 'min' | 'max' | 'both', anchor: BinAnchor): AnchorLease => {
+    const compute = async (anchorSignal: AbortSignal): Promise<AnchorScalar> => {
+      const anchorResult = await loadAnchor(anchor, anchorSignal);
+      if (!isReady(anchorResult)) {
+        return { min: null, max: null, unit: normalizeUnit(extractUnit?.(anchorResult)) };
+      }
+      return {
+        min: kind === 'max' ? null : extractMin(anchorResult),
+        max: kind === 'min' ? null : extractMax(anchorResult),
+        unit: normalizeUnit(extractUnit?.(anchorResult)),
+      };
+    };
+
+    if (anchorCacheKey) {
+      return cache.acquire(anchorCacheKey(kind, anchor), compute);
+    }
+
+    const controller = new AbortController();
+    let settled = false;
+    const promise = new Promise<AnchorScalar>((resolve) => {
+      resolve(compute(controller.signal));
+    }).finally(() => {
+      settled = true;
     });
+    promise.catch(() => {});
+    return {
+      promise,
+      release() {
+        if (!settled) controller.abort(new DOMException('Bin anchor request cancelled', 'AbortError'));
+      },
+    };
+  };
 
-  const minPromise = minMatchesCurrent ? Promise.resolve(null) : safeAnchor(policy.min);
-  const maxPromise = maxMatchesCurrent ? Promise.resolve(null) : sameAnchor ? minPromise : safeAnchor(policy.max);
+  let minLease: AnchorLease | null = null;
+  let maxLease: AnchorLease | null = null;
 
-  const result = await mainPromise;
+  if (sameAnchor && !minMatchesCurrent && !maxMatchesCurrent) {
+    minLease = startScalarLease('both', policy.min);
+    maxLease = minLease;
+    leases.push(minLease);
+  } else {
+    if (!minMatchesCurrent) {
+      minLease = startScalarLease('min', policy.min);
+      leases.push(minLease);
+    }
+    if (!maxMatchesCurrent) {
+      maxLease = startScalarLease('max', policy.max);
+      leases.push(maxLease);
+    }
+  }
+
+  const onClientAbort = () => releaseAll();
+  signal?.addEventListener('abort', onClientAbort, { once: true });
+
+  let result: T;
+  try {
+    result = await mainPromise;
+  } catch (reason) {
+    releaseAll();
+    signal?.removeEventListener('abort', onClientAbort);
+    throw reason;
+  }
+
   if (!isReady(result)) {
+    releaseAll();
+    signal?.removeEventListener('abort', onClientAbort);
     return { result, binBounds: undefined };
   }
 
-  const [minResult, maxResult] = await Promise.all([minPromise, maxPromise]);
-  const min = minMatchesCurrent ? extractMin(result) : minResult && isReady(minResult) ? extractMin(minResult) : null;
-  const max = maxMatchesCurrent ? extractMax(result) : maxResult && isReady(maxResult) ? extractMax(maxResult) : null;
-
-  return {
-    result,
-    binBounds: normalizeBinBounds({ min, max }),
+  const awaitLease = (lease: AnchorLease | null, anchor: BinAnchor): Promise<AnchorScalar | null> => {
+    if (!lease) return Promise.resolve(null);
+    const guarded = lease.promise.catch((reason) => {
+      onAnchorError?.(anchor, reason);
+      return null;
+    });
+    return raceWithDeadline(guarded, anchorTimeoutMs, () => {
+      lease.release();
+      onAnchorError?.(anchor, new DOMException('Bin anchor timed out', 'TimeoutError'));
+      return null;
+    });
   };
+
+  try {
+    const [minScalar, maxScalar] =
+      sameAnchor && minLease
+        ? await awaitLease(minLease, policy.min).then((scalar) => [scalar, scalar] as const)
+        : await Promise.all([awaitLease(minLease, policy.min), awaitLease(maxLease, policy.max)]);
+
+    const primaryUnit = normalizeUnit(extractUnit?.(result));
+
+    const checkUnit = (anchor: BinAnchor, scalar: AnchorScalar | null): boolean => {
+      if (!scalar || !primaryUnit || !scalar.unit || scalar.unit === primaryUnit) return true;
+      onUnitMismatch?.(anchor, { primaryUnit, anchorUnit: scalar.unit });
+      return false;
+    };
+
+    const min = minMatchesCurrent ? extractMin(result) : checkUnit(policy.min, minScalar) ? minScalar?.min ?? null : null;
+
+    const max = maxMatchesCurrent ? extractMax(result) : checkUnit(policy.max, maxScalar) ? maxScalar?.max ?? null : null;
+
+    return {
+      result,
+      binBounds: normalizeBinBounds({ min, max }),
+    };
+  } finally {
+    releaseAll();
+    signal?.removeEventListener('abort', onClientAbort);
+  }
 }

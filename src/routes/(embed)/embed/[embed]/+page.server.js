@@ -10,9 +10,9 @@ const option = (uid, label = uid) => ({ uid, label });
 async function loadMapEmbed({ fetch, request, url }) {
   const embed = parseMapEmbed(url);
   if (!embed) return { map: undefined };
-  const { definition, scenario, rasterScenario, region, year } = embed;
+  const { definition, scenario, rasterScenario, region, year, sector } = embed;
   const signal = request?.signal;
-  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, region, year });
+  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, region, year, sector });
   const [result, labels] = await Promise.all([
     loadMapFromTopic({ topic, scenario, region, year, fetch, signal }),
     loadScenarioLabels(fetch, { ids: [scenario], signal }),

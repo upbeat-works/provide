@@ -140,9 +140,11 @@ export function numericClasses(values = [], unit = undefined, ramp = undefined, 
   if (!finite.length) return [];
   const dataMin = Math.min(...finite);
   const dataMax = Math.max(...finite);
-  let minimum = Number.isFinite(bounds?.min) ? bounds.min : dataMin;
-  let maximum = Number.isFinite(bounds?.max) ? bounds.max : dataMax;
-  if (minimum > maximum) {
+  const hasMin = Number.isFinite(bounds?.min);
+  const hasMax = Number.isFinite(bounds?.max);
+  let minimum = hasMin ? bounds.min : dataMin;
+  let maximum = hasMax ? bounds.max : dataMax;
+  if (minimum > maximum || (minimum === maximum && dataMin < dataMax && (!hasMin || !hasMax))) {
     minimum = dataMin;
     maximum = dataMax;
   }

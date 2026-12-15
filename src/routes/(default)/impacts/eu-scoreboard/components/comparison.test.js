@@ -93,7 +93,17 @@ describe('combinedBinBounds', () => {
     ])).toEqual({ min: 0, max: 120 });
   });
 
-  test('keeps partial bounds when only min or max is finite', () => {
+  test('keeps partial bounds when only min or max is finite and falls back per-map when a sibling lacks bounds', () => {
     expect(combinedBinBounds([{ status: 'ready', binBounds: { min: 1.5, max: null } }])).toEqual({ min: 1.5, max: null });
+
+    expect(combinedBinBounds([
+      { status: 'ready', values: [{ value: 5 }, { value: 15 }], binBounds: { min: 0, max: 30 } },
+      { status: 'ready', values: [{ value: 50 }, { value: 250 }], binBounds: { min: 10, max: null } },
+    ])).toEqual({ min: 0, max: 250 });
+
+    expect(combinedBinBounds([
+      { status: 'ready', values: [{ value: 10 }, { value: 20 }], binBounds: { min: 5, max: 40 } },
+      { status: 'ready', values: [{ value: 1 }, { value: 90 }] },
+    ])).toEqual({ min: 1, max: 90 });
   });
 });

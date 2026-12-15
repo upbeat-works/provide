@@ -117,22 +117,26 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
     return c.json({ error: 'Invalid scoreboard map selection' }, 400);
   }
   const policy = resolveBinPolicy(sector, indicator.name, scoreboard.sector.label);
+  const isIgnoredAnchorAbort = (reason: unknown) =>
+    c.req.raw.signal.aborted || (reason instanceof Error && reason.name === 'AbortError');
+
   if (indicator.type === 'raster') {
     if (!country) return c.json({ status: 'unavailable', values: [], metadata: null });
     if (!validRasterIndicator(indicator)) return c.json({ error: 'Invalid scoreboard map configuration' }, 400);
     const config = geoServerConfig(c);
     if (config instanceof Response) return config;
-    const loadRaster = async (targetScenario: string, targetYear: number) => {
-      const scenarioConfig = map.scenarios.find(({ id }) => id === targetScenario);
+    const resolveRasterScenario = (targetScenario: string, fallbackRasterName?: string) =>
+      map.scenarios.find(({ id }) => id === targetScenario)?.rasterName ?? fallbackRasterName ?? targetScenario;
+    const loadRaster = async (targetScenario: string, targetYear: number, requestSignal: AbortSignal, fallbackRasterName?: string) => {
       const raster = await fetchImpactGeoRaster(config, {
         indicator: indicator.indicator,
         geography: country.name,
         reference: indicator.reference,
         time: indicator.time,
         spatial: indicator.spatial,
-        scenario: scenarioConfig?.rasterName ?? targetScenario,
+        scenario: resolveRasterScenario(targetScenario, fallbackRasterName),
         year: targetYear,
-      }, fetch, c.req.raw.signal);
+      }, fetch, requestSignal);
       return rasterMapResult(raster, indicator);
     };
     try {
@@ -140,13 +144,37 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
         policy,
         currentScenario: scenario,
         currentYear: year,
-        loadMain: () => loadRaster(scenario, year),
-        loadAnchor: loadRaster,
+        signal: c.req.raw.signal,
+        loadMain: () => loadRaster(scenario, year, c.req.raw.signal),
+        loadAnchor: async (anchor, anchorSignal) => {
+          const combinedSignal = AbortSignal.any([c.req.raw.signal, anchorSignal]);
+          try {
+            return await loadRaster(anchor.scenario, anchor.year, combinedSignal, anchor.rasterName);
+          } catch (reason) {
+            if (reason instanceof ImpactGeoCoverageNotFoundError) return emptyRasterMapResult(indicator);
+            throw reason;
+          }
+        },
         isReady: (item) => item.status === 'ready',
         extractMin: (item) => gridMin(item.grid),
         extractMax: (item) => gridMax(item.grid),
+        anchorCacheKey: (kind, anchor) =>
+          JSON.stringify([
+            'raster',
+            config.url,
+            config.workspace,
+            indicator.indicator,
+            indicator.reference,
+            indicator.time,
+            indicator.spatial,
+            country.name,
+            resolveRasterScenario(anchor.scenario, anchor.rasterName),
+            kind,
+            anchor.scenario,
+            anchor.year,
+          ]),
         onAnchorError: (anchor, reason) => {
-          if (reason instanceof ImpactGeoCoverageNotFoundError) return;
+          if (isIgnoredAnchorAbort(reason) || reason instanceof ImpactGeoCoverageNotFoundError) return;
           console.warn('Scoreboard raster bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
         },
       });
@@ -177,17 +205,37 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
       const rows = await readScoreboardMapSeries(platform, indicator, { scenario: targetScenario, regions: targetRegions, year: targetYear });
       return toResult(rows, indicator, targetScenario, targetYear);
     };
+    const model = ('model' in indicator && typeof indicator.model === 'string') ? indicator.model : '';
     const { result, binBounds } = await loadMapWithBinBounds({
       policy,
       currentScenario: scenario,
       currentYear: year,
+      signal: c.req.raw.signal,
       loadMain: () => loadChoropleth(scenario, year),
-      loadAnchor: loadChoropleth,
+      loadAnchor: (anchor) => loadChoropleth(anchor.scenario, anchor.year),
       isReady: (item) => item.status === 'ready',
       extractMin: (item) => valuesMin(item.values),
       extractMax: (item) => valuesMax(item.values),
+      extractUnit: (item) => item.metadata?.unit,
+      anchorCacheKey: (kind, anchor) =>
+        JSON.stringify([
+          'choropleth',
+          indicator.variable,
+          model,
+          indicator.unit ?? '',
+          level,
+          aggregateCountry ? 'sum' : '',
+          region,
+          kind,
+          anchor.scenario,
+          anchor.year,
+        ]),
       onAnchorError: (anchor, reason) => {
+        if (isIgnoredAnchorAbort(reason)) return;
         console.warn('Scoreboard choropleth bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
+      },
+      onUnitMismatch: (anchor, detail) => {
+        console.warn('Scoreboard choropleth bin anchor unit mismatch', { sector, indicator: indicator.name, anchor, ...detail });
       },
     });
     return c.json(binBounds ? { ...result, binBounds } : result);

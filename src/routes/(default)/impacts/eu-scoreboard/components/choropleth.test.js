@@ -317,11 +317,14 @@ describe('anchored numeric bounds and clamping', () => {
     expect(legendOf(classes, { labelMode: 'boundaries' }).ticks).toEqual(['0', '25', '50', '75', '100']);
   });
 
-  test('supports partial bounds and falls back when inverted or null', () => {
+  test('supports partial bounds and falls back when inverted, null, or collapsing a non-degenerate range', () => {
     expect(numericClasses([{ value: 10 }, { value: 30 }], undefined, undefined, { min: 0, max: null }).map(({ min }) => min)).toEqual([0, 7.5, 15, 22.5]);
     expect(numericClasses([{ value: 10 }, { value: 30 }], undefined, undefined, { min: null, max: 50 }).map(({ max }) => max)).toEqual([20, 30, 40, 50]);
     expect(numericClasses([{ value: 10 }, { value: 30 }], undefined, undefined, { min: 50, max: 20 }).map(({ min }) => min)).toEqual([10, 15, 20, 25]);
     expect(numericClasses([{ value: 10 }, { value: 30 }], undefined, undefined, { min: null, max: null }).map(({ min }) => min)).toEqual([10, 15, 20, 25]);
+    expect(numericClasses([{ value: 2 }, { value: 10 }], undefined, undefined, { min: 10, max: null }).map(({ min }) => min)).toEqual([2, 4, 6, 8]);
+    expect(numericClasses([{ value: 2 }, { value: 10 }], undefined, undefined, { min: null, max: 2 }).map(({ min }) => min)).toEqual([2, 4, 6, 8]);
+    expect(numericClasses([{ value: 2 }, { value: 10 }], undefined, undefined, { min: 10, max: 10 })).toHaveLength(1);
   });
 
   test('clamps finite values below the lowest bin and above the highest bin', () => {

@@ -238,6 +238,14 @@ Colour stops are spread across the map's buckets and shared with its legend.
 Two stops form a simple ramp; three or more can show a change around a middle
 colour, for example `["#2166AC", "#F7F7F7", "#B2182B"]`.
 
+By default, indicator map colour bins are anchored across scenarios and years
+to the `1.5C` (`2020`) minimum and `STS3` (`2100`) maximum configured in
+[`api/scoreboard/bins.ts`](../api/scoreboard/bins.ts) (`DEFAULT_BIN_SCENARIOS`).
+Topics that use a different scenario family or fixed limits (such as
+`socioeconomic`) configure per-topic and per-indicator overrides under
+`TOPIC_BIN_OVERRIDES` in that same file; any `null` limit falls back to the
+displayed map's own min or max.
+
 A **raster map** uses `type: "raster"` plus `name`, `indicator`, `reference`,
 `time` and `spatial`. Copy the raster entry in `testing.json` and use names that
 match GeoServer. For raster maps, optional `unit` supplies only the display

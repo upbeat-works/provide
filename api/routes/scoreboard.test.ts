@@ -4,6 +4,7 @@ import * as platformModule from '../platform';
 import { getScoreboard } from '../scoreboard/controller.js';
 import * as controller from '../scoreboard/controller.js';
 import * as topics from '../scoreboard/topics.js';
+import { __resetBinAnchorCache } from '../scoreboard/bins';
 import { scoreboardTopicsDirectory } from '../../test/fixtures/scoreboard.js';
 
 const readTopics = topics.readTopics;
@@ -47,6 +48,7 @@ function recordedFrame(query) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  __resetBinAnchorCache();
   vi.spyOn(topics, 'readTopics').mockImplementation(() => readTopics(scoreboardTopicsDirectory));
   createPlatform = vi.spyOn(platformModule, 'createPlatform');
   createPlatform.mockResolvedValue({ iamc: { tabulate } });
@@ -435,25 +437,59 @@ describe('scoreboard map bin bounds', () => {
   });
 
   test('reuses the current query when the selection matches the min or max anchor', async () => {
-    tabulate.mockImplementation(async (query) => {
-      if (query.scenario.name === '1.5C' && query.stepYear === 2020) {
-        return frame([[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 3, null, null]]);
-      }
-      return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 40]]);
-    });
     const frame2020 = { columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020', '2050', '2100'], values: [[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 3, null, null]] };
     tabulate.mockImplementation(async (query) => {
       if (query.scenario.name === '1.5C' && query.stepYear === 2020) return frame2020;
       return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 40]]);
     });
 
-    const response = await request(mapPath({ scenario: '1.5C', year: '2020' }));
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({
+    const minResponse = await request(mapPath({ scenario: '1.5C', year: '2020' }));
+    expect(minResponse.status).toBe(200);
+    expect(await minResponse.json()).toMatchObject({
       status: 'ready',
       binBounds: { min: 3, max: 40 },
     });
     expect(tabulate).toHaveBeenCalledTimes(2);
+
+    __resetBinAnchorCache();
+    tabulate.mockClear();
+    const configured = getScoreboard('testing');
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...configured,
+      map: {
+        ...configured.map,
+        scenarios: [...configured.map.scenarios, { id: 'STS3' }],
+      },
+    } as never);
+    const maxResponse = await request(mapPath({ scenario: 'STS3', year: '2100' }));
+    expect(maxResponse.status).toBe(200);
+    expect(await maxResponse.json()).toMatchObject({
+      status: 'ready',
+      binBounds: { min: 3, max: 40 },
+    });
+    expect(tabulate).toHaveBeenCalledTimes(2);
+  });
+
+  test('reuses cached anchor bounds across consecutive scenario and year requests', async () => {
+    const frame2020 = { columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020'], values: [[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 2]] };
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) return frame2020;
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) {
+        return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 35]]);
+      }
+      return frame([[variable, 'CurrentPolicies', 'AT11', 'RIME-X v1.0.0', '°C', 10, 15, 22]]);
+    });
+
+    const first = await request(mapPath({ scenario: 'CurrentPolicies', year: '2050' }));
+    expect(first.status).toBe(200);
+    expect(await first.json()).toMatchObject({ binBounds: { min: 2, max: 35 } });
+    expect(tabulate).toHaveBeenCalledTimes(3);
+
+    tabulate.mockClear();
+    const second = await request(mapPath({ scenario: 'CurrentPolicies', year: '2040' }));
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ binBounds: { min: 2, max: 35 } });
+    expect(tabulate).toHaveBeenCalledTimes(1);
   });
 
   test('skips scenario anchor queries for socioeconomic and omits binBounds while placeholders are null', async () => {
@@ -554,8 +590,43 @@ describe('scoreboard map bin bounds', () => {
     });
   });
 
-  test('computes raster binBounds from 1.5C (2020) and STS3 (2100) coverages when available', async () => {
-    configureRaster();
+  test('discards choropleth anchor bounds when anchor unit differs from primary unit', async () => {
+    const frame2020 = { columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020'], values: [[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', 'days/yr', 99]] };
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) return frame2020;
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) {
+        return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 35]]);
+      }
+      return frame([[variable, 'CurrentPolicies', 'AT11', 'RIME-X v1.0.0', '°C', null, 14, null]]);
+    });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const response = await request(mapPath({ scenario: 'CurrentPolicies', year: '2050' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ready',
+      binBounds: { min: null, max: 35 },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Scoreboard choropleth bin anchor unit mismatch',
+      expect.objectContaining({ primaryUnit: '°C', anchorUnit: 'days/yr' })
+    );
+  });
+
+  test('computes raster binBounds from 1.5C (2020) and STS3 (2100) coverages when available and reuses matching anchors', async () => {
+    const indicator = {
+      name: 'Mean Temperature', type: 'raster', indicator: 'mean-temperature',
+      reference: '1850-1900-pre-industrial', time: 'annual', spatial: 'area', unit: '°C',
+    };
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...getScoreboard('heat-stress'),
+      indicator,
+      map: {
+        indicators: [indicator],
+        scenarios: [{ id: 'CurrentPolicies', rasterName: 'current-policies' }, { id: '1.5C' }, { id: 'STS3' }],
+        years: [2020, 2030, 2100],
+      },
+    } as never);
     const makeTiff = (values: number[]) =>
       writeArrayBuffer(new Float32Array(values), {
         width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
@@ -581,6 +652,52 @@ describe('scoreboard map bin bounds', () => {
         status: 'ready',
         binBounds: { min: 0.5, max: 42 },
       });
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      const coverageIds = fetcher.mock.calls.map(([input]) => new URL(String(input)).searchParams.get('coverageId'));
+      expect(coverageIds).toEqual(expect.arrayContaining([
+        'provide__current-policies_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2030',
+        'provide__1-5c_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2020',
+        'provide__sts3_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2100',
+      ]));
+
+      __resetBinAnchorCache();
+      fetcher.mockClear();
+      const reused = await request(rasterMapPath({ scenario: '1.5C', year: '2020' }));
+      expect(reused.status).toBe(200);
+      expect(await reused.json()).toMatchObject({
+        status: 'ready',
+        binBounds: { min: 0.5, max: 42 },
+      });
+      expect(fetcher).toHaveBeenCalledTimes(2);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('does not log warnings when a client aborts a raster anchor fetch', async () => {
+    configureRaster();
+    const controllerAbort = new AbortController();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (_input, init?: RequestInit) => {
+      const url = new URL(String(_input));
+      if (url.searchParams.get('coverageId')?.endsWith('_2030')) {
+        const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
+          width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+          GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+        });
+        return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+        controllerAbort.abort();
+      });
+    }) as typeof fetch;
+
+    try {
+      const { api } = await import('../index');
+      await api.request(rasterMapPath(), { signal: controllerAbort.signal }, env);
+      expect(warn).not.toHaveBeenCalled();
     } finally {
       globalThis.fetch = originalFetch;
     }

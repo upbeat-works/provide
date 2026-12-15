@@ -1,8 +1,9 @@
 // @vitest-environment node
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { stringify } from 'qs';
 import { api } from '../../../../../api/index';
 import * as platform from '../../../../../api/platform';
+import { __resetBinAnchorCache } from '../../../../../api/scoreboard/bins';
 import { MAP_EMBED_QUERY_OPTIONS, MAP_EMBED_UID } from '$lib/maps/map-embed.js';
 import { safeCaseStudyEmbedUrl } from '$lib/catalog/case-study-embed-url.js';
 import { load } from './+page.server.js';
@@ -18,6 +19,7 @@ function requestFetch(input, init) {
 }
 const embedUrl = (query = {}) => new URL(`https://example.test/embed/${MAP_EMBED_UID}?${stringify({ map: definition, ...selections, ...query }, MAP_EMBED_QUERY_OPTIONS)}`);
 
+beforeEach(() => __resetBinAnchorCache());
 afterEach(() => vi.restoreAllMocks());
 
 function source() {
@@ -74,4 +76,24 @@ test('is accepted by a case study live chart block, inline', () => {
   const path = safeCaseStudyEmbedUrl(embedUrl().href);
   expect(path.startsWith('/embed/map?')).toBe(true);
   expect(new URL(path, 'https://provide.example').searchParams.get('inline')).toBe('true');
+});
+
+test('skips 1.5C and STS3 anchor queries on socioeconomic embeds with or without sector param', async () => {
+  const socioDef = {
+    name: 'Old age dependency ratio',
+    variable: 'Population|Old Age Dependency [Ratio]',
+    type: 'choropleth',
+    europeLevel: 'NUTS0',
+    level: 'NUTS2',
+  };
+  for (const extra of [{ sector: 'socioeconomic' }, {}]) {
+    const tabulate = source();
+    const data = await load({
+      fetch: vi.fn(requestFetch),
+      params: { embed: MAP_EMBED_UID },
+      url: embedUrl({ map: socioDef, scenario: 'SSP2', ...extra }),
+    });
+    expect(data.map.result.status).toBe('ready');
+    expect(tabulate).toHaveBeenCalledTimes(1);
+  }
 });

@@ -180,7 +180,7 @@
   // chart block. Built in the browser, where the page's own origin is known.
   $: embedLinkFor = (view) => {
     if (!browser || !embeddable || !definition) return undefined;
-    const query = stringify(mapEmbedParams(definition, view, scenarios), MAP_EMBED_QUERY_OPTIONS);
+    const query = stringify(mapEmbedParams(definition, view, scenarios, sector), MAP_EMBED_QUERY_OPTIONS);
     return `${window.location.origin}/embed/${MAP_EMBED_UID}?${query}`;
   };
 

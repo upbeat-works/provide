@@ -261,3 +261,22 @@ test('combines binBounds across comparison maps', async () => {
   await waitFor(() => expect(screen.getAllByText('80')).toHaveLength(2));
   expect(screen.getAllByText('0')).toHaveLength(2);
 });
+
+test('does not clip a comparison sibling whose binBounds max is null', async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({
+    ...result('ready', [{ region: 'ES11', value: 50 }, { region: 'ES12', value: 250 }], { unit: 'days/yr' }),
+    binBounds: { min: 10, max: null },
+  }));
+  vi.stubGlobal('fetch', fetcher);
+
+  render(MapPanel, {
+    ...props,
+    result: { ...result('ready', [{ region: 'AT11', value: 5 }, { region: 'AT12', value: 15 }], { unit: 'days/yr' }), binBounds: { min: 0, max: 30 } },
+    compareBy: option('region'),
+    sides: [selection.region, option('Spain')],
+    optionsFor: () => [selection.region, option('Spain')],
+  });
+
+  await waitFor(() => expect(screen.getAllByText('250')).toHaveLength(2));
+  expect(screen.getAllByText('0')).toHaveLength(2);
+});
