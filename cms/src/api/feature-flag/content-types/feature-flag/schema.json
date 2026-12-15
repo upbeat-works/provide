@@ -5,7 +5,7 @@
     "singularName": "feature-flag",
     "pluralName": "feature-flags",
     "displayName": "Feature flags",
-    "description": "Site-wide feature toggles and SPARCCLE flag-off alternative copy editable from the Strapi admin."
+    "description": "Site-wide feature toggles editable from the Strapi admin."
   },
   "options": {
     "draftAndPublish": false
@@ -16,12 +16,6 @@
       "type": "boolean",
       "default": false,
       "required": true
-    },
-    "homeProjectIntroWhenOff": {
-      "type": "richtext"
-    },
-    "aboutSparccleTextWhenOff": {
-      "type": "richtext"
     }
   }
 }

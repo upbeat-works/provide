@@ -1,6 +1,5 @@
 // @vitest-environment node
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { DEFAULT_ALT_TEXT } from '$lib/content/feature-flags.js';
 
 beforeEach(() => {
   vi.stubEnv('SSR', true);
@@ -15,36 +14,22 @@ afterEach(() => {
   vi.resetModules();
 });
 
-test('reads euScoreboard and custom Strapi alternative copy from feature-flag', async () => {
+test('reads euScoreboard=true and euScoreboard=false from Strapi feature-flag', async () => {
   const { loadFeatureFlags, resetFeatureFlagsCache } = await import('./feature-flags.js');
 
   resetFeatureFlagsCache();
   let flags = await loadFeatureFlags({
-    fetch: async () =>
-      Response.json({
-        data: {
-          euScoreboard: true,
-          homeProjectIntroWhenOff: 'Custom project intro',
-          aboutSparccleTextWhenOff: 'Custom about note',
-        },
-      }),
+    fetch: async () => Response.json({ data: { euScoreboard: true } }),
     cacheTtlMs: 0,
   });
-  expect(flags).toEqual({
-    euScoreboard: true,
-    homeProjectIntroWhenOff: 'Custom project intro',
-    aboutSparccleTextWhenOff: 'Custom about note',
-  });
+  expect(flags).toEqual({ euScoreboard: true });
 
   resetFeatureFlagsCache();
   flags = await loadFeatureFlags({
-    fetch: async () => Response.json({ data: { euScoreboard: false, homeProjectIntroWhenOff: '   ', aboutSparccleTextWhenOff: '' } }),
+    fetch: async () => Response.json({ data: { euScoreboard: false } }),
     cacheTtlMs: 0,
   });
-  expect(flags).toEqual({
-    euScoreboard: false,
-    ...DEFAULT_ALT_TEXT,
-  });
+  expect(flags).toEqual({ euScoreboard: false });
 });
 
 test.each([
@@ -55,12 +40,12 @@ test.each([
   ['403 forbidden', () => Response.json({ error: { message: 'Forbidden' } }, { status: 403 })],
   ['500 error', () => Response.json({ error: { message: 'Boom' } }, { status: 500 })],
   ['network error', () => Promise.reject(new Error('ECONNREFUSED'))],
-])('defaults euScoreboard to false with default alt texts on %s', async (_, handler) => {
+])('defaults euScoreboard to false on %s', async (_, handler) => {
   const { loadFeatureFlags, resetFeatureFlagsCache } = await import('./feature-flags.js');
   resetFeatureFlagsCache();
 
   const flags = await loadFeatureFlags({ fetch: handler, cacheTtlMs: 0 });
-  expect(flags).toEqual({ euScoreboard: false, ...DEFAULT_ALT_TEXT });
+  expect(flags).toEqual({ euScoreboard: false });
 });
 
 test('caches successful reads for the TTL window and never caches failures', async () => {
@@ -76,17 +61,17 @@ test('caches successful reads for the TTL window and never caches failures', asy
   };
 
   // Failure falls back to OFF and is not cached, so the next call recovers immediately.
-  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: false, ...DEFAULT_ALT_TEXT });
-  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: true, ...DEFAULT_ALT_TEXT });
+  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: false });
+  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: true });
   expect(calls).toBe(2);
 
   // Within the 30s TTL, cached true is returned without fetching again.
   nowMs += 15_000;
-  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: true, ...DEFAULT_ALT_TEXT });
+  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: true });
   expect(calls).toBe(2);
 
   // Once the TTL expires, Strapi is queried again and picks up the toggle.
   nowMs += 20_000;
-  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: false, ...DEFAULT_ALT_TEXT });
+  expect(await loadFeatureFlags({ fetch, now: () => nowMs })).toEqual({ euScoreboard: false });
   expect(calls).toBe(3);
 });

@@ -35,8 +35,6 @@
       <a href={`/${PATH_PROJECTS}/${PATH_SPARCCLE}`} aria-label="About SPARCCLE">
         <img src="/img/sparccle-logo-white.svg" alt="" class="h-8 w-auto" />
       </a>
-    {:else}
-      <img src="/img/sparccle-logo-white.svg" alt="SPARCCLE" class="h-8 w-auto" />
     {/if}
   </svelte:fragment>
   <ViewTabs items={views} />

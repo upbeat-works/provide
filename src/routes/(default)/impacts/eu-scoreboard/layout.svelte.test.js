@@ -11,12 +11,12 @@ vi.mock('$app/stores', async () => {
 
 afterEach(cleanup);
 
-test('renders the SPARCCLE logo without a link when the flag is off', () => {
+test('hides the SPARCCLE logo and link when the flag is off', () => {
   page.set({ url: new URL('http://localhost/impacts/eu-scoreboard'), data: { featureFlags: { euScoreboard: false } } });
   render(Layout);
 
   expect(screen.queryByRole('link', { name: 'About SPARCCLE' })).toBeNull();
-  expect(screen.getByRole('img', { name: 'SPARCCLE' })).toBeTruthy();
+  expect(screen.queryByRole('img')).toBeNull();
 });
 
 test('links the SPARCCLE logo to /projects/sparccle when the flag is on', () => {

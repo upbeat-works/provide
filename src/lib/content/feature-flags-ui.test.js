@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/svelte';
 import { afterEach, expect, test } from 'vitest';
-import { DEFAULT_ALT_TEXT } from './feature-flags.js';
+import { ABOUT_SPARCCLE_WHEN_OFF } from './feature-flags.js';
 import Fixture from './feature-flags-ui.test.fixture.svelte';
 
 afterEach(cleanup);
@@ -27,7 +27,7 @@ const aboutBlocks = [
   },
 ];
 
-test('keeps home hero EU wording unchanged and replaces SPARCCLE copy when flag is off', () => {
+test('keeps home hero EU wording unchanged and shows hardcoded SPARCCLE alternative copy when flag is off', () => {
   render(Fixture, {
     data: { featureFlags: { euScoreboard: false } },
     showHero: true,
@@ -40,29 +40,10 @@ test('keeps home hero EU wording unchanged and replaces SPARCCLE copy when flag 
   expect(screen.queryByRole('link', { name: 'EU Scoreboard' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Visit SPARCCLE' })).toBeNull();
   expect(screen.getByText(/EU focused indicators/)).toBeTruthy();
-  expect(screen.getByText(DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff)).toBeTruthy();
+  expect(screen.getByText(ABOUT_SPARCCLE_WHEN_OFF)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'SPARCCLE' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'PROVIDE' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'PROVIDE' }).getAttribute('href')).toBe('/projects/provide');
-});
-
-test('uses custom Strapi SPARCCLE alternative copy when configured and flag is off', () => {
-  render(Fixture, {
-    data: {
-      featureFlags: {
-        euScoreboard: false,
-        homeProjectIntroWhenOff: 'Custom project intro from Strapi.',
-        aboutSparccleTextWhenOff: 'Custom about note from Strapi.',
-      },
-    },
-    showHero: true,
-    projectSection,
-    aboutBlocks,
-  });
-
-  expect(screen.getByText('Compare scenarios, explore EU risks, and export evidence for your reports.')).toBeTruthy();
-  expect(screen.getByText('Custom project intro from Strapi.')).toBeTruthy();
-  expect(screen.getByText('Custom about note from Strapi.')).toBeTruthy();
 });
 
 test('keeps original text and SPARCCLE / EU Scoreboard links when flag is on', () => {

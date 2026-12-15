@@ -1,42 +1,28 @@
 'use strict';
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_ALT_TEXT, DEFAULT_FEATURE_FLAGS, UID, seedFeatureFlags } = require('./seed');
+const { DEFAULT_FEATURE_FLAGS, UID, seedFeatureFlags } = require('./seed');
 const schema = require('../content-types/feature-flag/schema.json');
 
-test('feature-flag schema declares euScoreboard and SPARCCLE-only alt-text fields', () => {
+test('feature-flag schema is a non-localized singleType with only euScoreboard', () => {
   assert.equal(schema.kind, 'singleType');
   assert.equal(schema.options.draftAndPublish, false);
   assert.deepEqual(schema.pluginOptions, {});
+  assert.deepEqual(Object.keys(schema.attributes), ['euScoreboard']);
   assert.equal(schema.attributes.euScoreboard.type, 'boolean');
   assert.equal(schema.attributes.euScoreboard.default, false);
-  assert.equal(schema.attributes.homeProjectIntroWhenOff.type, 'richtext');
-  assert.equal(schema.attributes.aboutSparccleTextWhenOff.type, 'richtext');
-  assert.equal(schema.attributes.homeHeroTextWhenOff, undefined);
-  assert.equal(schema.attributes.sparccleHeroTextWhenOff, undefined);
   assert.equal(DEFAULT_FEATURE_FLAGS.euScoreboard, false);
-  for (const key of Object.keys(DEFAULT_ALT_TEXT)) {
-    assert.ok(schema.attributes[key], `schema is missing ${key}`);
-  }
 });
 
-function makeStrapi(initialEntry = null, { altTextSeeded = false } = {}) {
+function makeStrapi(initialEntry = null) {
   const state = {
     entry: initialEntry,
     permissions: [],
     permissionCreates: [],
     creates: [],
-    updates: [],
-    altTextSeeded,
   };
 
   const strapi = {
-    store: () => ({
-      get: async () => state.altTextSeeded,
-      set: async ({ value }) => {
-        state.altTextSeeded = value;
-      },
-    }),
     db: {
       query(uid) {
         if (uid === 'plugin::users-permissions.role') {
@@ -61,12 +47,6 @@ function makeStrapi(initialEntry = null, { altTextSeeded = false } = {}) {
           state.creates.push(state.entry);
           return state.entry;
         },
-        update: async ({ documentId, data }) => {
-          assert.equal(documentId, state.entry.documentId);
-          state.entry = { ...state.entry, ...data };
-          state.updates.push(data);
-          return state.entry;
-        },
       };
     },
   };
@@ -74,36 +54,21 @@ function makeStrapi(initialEntry = null, { altTextSeeded = false } = {}) {
   return { strapi, state };
 }
 
-test('seeds euScoreboard=false, default alt texts, and grants public read on first boot', async () => {
+test('seeds euScoreboard=false and grants public read on first boot', async () => {
   const { strapi, state } = makeStrapi();
   await seedFeatureFlags(strapi);
 
   assert.equal(state.creates.length, 1);
-  assert.deepEqual(state.creates[0], { id: 1, documentId: 'feature-flags-doc', ...DEFAULT_FEATURE_FLAGS });
-  assert.equal(state.altTextSeeded, true);
+  assert.deepEqual(state.creates[0], { id: 1, documentId: 'feature-flags-doc', euScoreboard: false });
   assert.deepEqual(state.permissionCreates, [{ action: 'api::feature-flag.feature-flag.find', role: 1 }]);
 });
 
-test('fills missing alt-text defaults once on upgrade without overwriting euScoreboard or editor text', async () => {
-  const { strapi, state } = makeStrapi({
-    id: 1,
-    documentId: 'feature-flags-doc',
-    euScoreboard: true,
-    homeProjectIntroWhenOff: 'Custom editor intro',
-    aboutSparccleTextWhenOff: null,
-  });
-
+test('is idempotent and preserves an admin toggle across restarts', async () => {
+  const { strapi, state } = makeStrapi({ id: 1, documentId: 'feature-flags-doc', euScoreboard: true });
+  await seedFeatureFlags(strapi);
   await seedFeatureFlags(strapi);
 
   assert.equal(state.creates.length, 0);
-  assert.equal(state.updates.length, 1);
   assert.equal(state.entry.euScoreboard, true);
-  assert.equal(state.entry.homeProjectIntroWhenOff, 'Custom editor intro');
-  assert.equal(state.entry.aboutSparccleTextWhenOff, DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff);
-
-  // Subsequent restarts preserve editor edits and even intentionally cleared fields.
-  state.entry.homeProjectIntroWhenOff = '';
-  await seedFeatureFlags(strapi);
-  assert.equal(state.updates.length, 1);
-  assert.equal(state.entry.homeProjectIntroWhenOff, '');
+  assert.equal(state.permissionCreates.length, 1);
 });

@@ -6,7 +6,7 @@
   export let data;
 
   $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
-  $: sections = sanitizeAboutBlocks(data.content, showEuScoreboard, data?.featureFlags).map((block) => ({
+  $: sections = sanitizeAboutBlocks(data.content, showEuScoreboard).map((block) => ({
     component: TextBlock,
     props: { block },
     content: true,

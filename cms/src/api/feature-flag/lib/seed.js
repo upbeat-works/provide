@@ -1,19 +1,7 @@
 'use strict';
 
 const UID = 'api::feature-flag.feature-flag';
-const ALT_TEXT_SEED_STORE = { type: 'core', name: 'feature-flags', key: 'alt-text-defaults-v1' };
-
-const DEFAULT_ALT_TEXT = Object.freeze({
-  homeProjectIntroWhenOff:
-    'This platform brings together research from **PROVIDE**, a Horizon Europe consortium developing faster ways to project climate impacts and analyse overshoot pathways, alongside EU focused indicators and contributing research projects adding further models, scenarios, and sectors. Together, these projects contribute the datasets, methods, and documentation that power the charts and maps you see here.',
-  aboutSparccleTextWhenOff:
-    'Additional partner projects and regional climate risk datasets across Europe are being integrated into the dashboard.',
-});
-
-const DEFAULT_FEATURE_FLAGS = Object.freeze({
-  euScoreboard: false,
-  ...DEFAULT_ALT_TEXT,
-});
+const DEFAULT_FEATURE_FLAGS = Object.freeze({ euScoreboard: false });
 
 async function grantPublicRead(strapi, log = () => {}) {
   const action = `${UID}.find`;
@@ -30,38 +18,17 @@ async function grantPublicRead(strapi, log = () => {}) {
 }
 
 /**
- * Ensure the feature-flag single type exists with default values and is
- * readable by the Public role. Never overwrites editor choices on later boots.
+ * Ensure the feature-flag single type exists and is readable by the Public role.
+ * Never overwrites an existing entry so admin toggles survive CMS restarts.
  */
 async function seedFeatureFlags(strapi, log = () => {}) {
   await grantPublicRead(strapi, log);
 
-  const store = typeof strapi.store === 'function' ? strapi.store(ALT_TEXT_SEED_STORE) : null;
   const existing = await strapi.documents(UID).findFirst();
+  if (existing) return;
 
-  if (!existing) {
-    await strapi.documents(UID).create({ data: { ...DEFAULT_FEATURE_FLAGS } });
-    if (store) await store.set({ value: true });
-    log('seeded default feature flags (euScoreboard=false)');
-    return;
-  }
-
-  if (store && (await store.get())) return;
-
-  const patch = {};
-  for (const [key, defaultValue] of Object.entries(DEFAULT_ALT_TEXT)) {
-    const current = existing[key];
-    if (typeof current !== 'string' || !current.trim()) {
-      patch[key] = defaultValue;
-    }
-  }
-
-  if (Object.keys(patch).length > 0) {
-    await strapi.documents(UID).update({ documentId: existing.documentId, data: patch });
-    log(`populated missing default alt-text fields: ${Object.keys(patch).join(', ')}`);
-  }
-
-  if (store) await store.set({ value: true });
+  await strapi.documents(UID).create({ data: { ...DEFAULT_FEATURE_FLAGS } });
+  log('seeded default feature flags (euScoreboard=false)');
 }
 
-module.exports = { UID, ALT_TEXT_SEED_STORE, DEFAULT_ALT_TEXT, DEFAULT_FEATURE_FLAGS, grantPublicRead, seedFeatureFlags };
+module.exports = { UID, DEFAULT_FEATURE_FLAGS, grantPublicRead, seedFeatureFlags };
