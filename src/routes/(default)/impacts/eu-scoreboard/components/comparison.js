@@ -31,6 +31,20 @@ export function mapValues(result = {}) {
 
 export const combinedValues = (results = []) => results.flatMap(mapValues);
 
+// Combines fixed/scenario-anchored bin bounds across all ready comparison maps.
+// For scenario/year comparisons both sides share identical bounds; for region
+// comparisons this takes the widest envelope so both maps remain on one scale.
+export function combinedBinBounds(results = []) {
+  const ready = results.filter((result) => result?.status === 'ready');
+  const mins = ready.map((result) => result?.binBounds?.min).filter(Number.isFinite);
+  const maxs = ready.map((result) => result?.binBounds?.max).filter(Number.isFinite);
+  if (!mins.length && !maxs.length) return undefined;
+  return {
+    min: mins.length ? Math.min(...mins) : null,
+    max: maxs.length ? Math.max(...maxs) : null,
+  };
+}
+
 // The eyebrow over each chart. Charts always draw the filter selection, which
 // the left map opens on but does not change, so while comparing they name it in
 // full: scrolled past the maps, the reader otherwise cannot tell what they show.

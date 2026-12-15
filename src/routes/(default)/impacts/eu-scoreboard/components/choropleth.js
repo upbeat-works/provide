@@ -38,10 +38,12 @@ export function countriesBounds(shape, uids) {
   return merge(continental.length ? continental : boxes);
 }
 
-// The class a value falls in: the last one whose `min` it reaches.
+// The class a value falls in: the last one whose `min` it reaches, clamping
+// values below the lowest bin into the first class so fixed/scenario-anchored
+// scales never leave valid regions unpainted.
 export function classOf(value, classes = []) {
-  if (!Number.isFinite(value)) return undefined;
-  return classes.reduce((match, klass) => (value >= klass.min ? klass : match), undefined);
+  if (!Number.isFinite(value) || !classes.length) return undefined;
+  return classes.reduce((match, klass) => (value >= klass.min ? klass : match), classes[0]);
 }
 
 export const colorFor = (value, classes) => classOf(value, classes)?.color;
@@ -130,13 +132,20 @@ export const formatValue = (value) => {
 const formatNumber = formatValue;
 
 // `ramp` is the indicator's `colorRamp` from the sector JSON, if it set one;
-// anything missing or malformed falls back to the default ramp.
-export function numericClasses(values = [], unit = undefined, ramp = undefined) {
+// anything missing or malformed falls back to the default ramp. Optional
+// `bounds` (`{ min, max }`) overrides the displayed data's min/max when finite.
+export function numericClasses(values = [], unit = undefined, ramp = undefined, bounds = undefined) {
   const colors = ramp === undefined ? NUMERIC_COLORS : rampColors(ramp);
   const finite = values.map(({ value }) => value).filter(Number.isFinite);
   if (!finite.length) return [];
-  const minimum = Math.min(...finite);
-  const maximum = Math.max(...finite);
+  const dataMin = Math.min(...finite);
+  const dataMax = Math.max(...finite);
+  let minimum = Number.isFinite(bounds?.min) ? bounds.min : dataMin;
+  let maximum = Number.isFinite(bounds?.max) ? bounds.max : dataMax;
+  if (minimum > maximum) {
+    minimum = dataMin;
+    maximum = dataMax;
+  }
   const suffix = unit ? ` ${unit}` : '';
   if (minimum === maximum) return [{ min: minimum, max: maximum, label: `${formatNumber(minimum)}${suffix}`, color: colors[1] }];
   const step = (maximum - minimum) / colors.length;

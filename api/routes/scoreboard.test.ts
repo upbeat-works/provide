@@ -230,7 +230,16 @@ describe('scoreboard requests', () => {
       width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
       GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
     });
-    const fetcher = vi.fn(async () => new Response(tiff, { headers: { 'content-type': 'image/tiff' } }));
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.searchParams.get('coverageId')?.endsWith('_2030')) {
+        return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+      }
+      return new Response('<ows:ExceptionReport><ows:Exception exceptionCode="NoSuchCoverage"/></ows:ExceptionReport>', {
+        status: 400,
+        headers: { 'content-type': 'application/xml' },
+      });
+    });
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetcher as typeof fetch;
 
@@ -389,4 +398,191 @@ test('totals regions into countries for an indicator published only at NUTS leve
   const { values } = await response.json();
   expect(values).toContainEqual({ region: 'Austria', value: 7 });
   expect(values).toContainEqual({ region: 'France', value: 10 });
+});
+
+describe('scoreboard map bin bounds', () => {
+  test('computes scenario-anchored binBounds from 1.5C (2020) min and STS3 (2100) max', async () => {
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) {
+        return {
+          columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020'],
+          values: [
+            [variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 2],
+            [variable, '1.5C', 'AT12', 'RIME-X v1.0.0', '°C', 5],
+          ],
+        };
+      }
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) {
+        return frame([
+          [variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 28],
+          [variable, 'STS3', 'AT12', 'RIME-X v1.0.0', '°C', null, null, 35],
+        ]);
+      }
+      return frame([
+        [variable, 'CurrentPolicies', 'AT11', 'RIME-X v1.0.0', '°C', null, 12, null],
+        [variable, 'CurrentPolicies', 'AT12', 'RIME-X v1.0.0', '°C', null, 18, null],
+      ]);
+    });
+
+    const response = await request(mapPath({ scenario: 'CurrentPolicies', year: '2050' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ready',
+      values: [{ region: 'AT11', value: 12 }, { region: 'AT12', value: 18 }],
+      binBounds: { min: 2, max: 35 },
+    });
+    expect(tabulate).toHaveBeenCalledTimes(3);
+  });
+
+  test('reuses the current query when the selection matches the min or max anchor', async () => {
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) {
+        return frame([[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 3, null, null]]);
+      }
+      return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 40]]);
+    });
+    const frame2020 = { columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020', '2050', '2100'], values: [[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 3, null, null]] };
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) return frame2020;
+      return frame([[variable, 'STS3', 'AT11', 'RIME-X v1.0.0', '°C', null, null, 40]]);
+    });
+
+    const response = await request(mapPath({ scenario: '1.5C', year: '2020' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ready',
+      binBounds: { min: 3, max: 40 },
+    });
+    expect(tabulate).toHaveBeenCalledTimes(2);
+  });
+
+  test('skips scenario anchor queries for socioeconomic and omits binBounds while placeholders are null', async () => {
+    const socioeconomic = {
+      uid: 'socioeconomic',
+      label: 'Socioeconomic',
+      map: {
+        defaultIndicator: 'Old age dependency ratio',
+        indicators: [{ name: 'Old age dependency ratio', variable: 'Population|Old Age Dependency [Ratio]', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' }],
+        scenarios: [{ id: 'SSP2' }],
+        years: [2050],
+      },
+      charts: [],
+    };
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      instance: 'sparccle-internal',
+      sectors: [{ uid: 'socioeconomic', label: 'Socioeconomic', indicators: socioeconomic.map.indicators, defaultIndicator: 'Old age dependency ratio' }],
+      sector: { uid: 'socioeconomic', label: 'Socioeconomic' },
+      map: socioeconomic.map,
+      charts: socioeconomic.charts,
+      indicator: socioeconomic.map.indicators[0],
+    } as never);
+    const ratioVar = socioeconomic.map.indicators[0].variable;
+    tabulate.mockResolvedValue(frame([[ratioVar, 'SSP2', 'AT11', 'SubNatMultiPop', 'ratio', null, 0.45, null]]));
+
+    const response = await request(mapPath({
+      sector: 'socioeconomic',
+      indicator: socioeconomic.map.indicators[0].name,
+      scenario: 'SSP2',
+      year: '2050',
+    }));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.status).toBe('ready');
+    expect(body).not.toHaveProperty('binBounds');
+    expect(tabulate).toHaveBeenCalledTimes(1);
+  });
+
+  test('returns partial binBounds when an anchor query fails or returns empty', async () => {
+    const frame2020 = { columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020', '2050', '2100'], values: [[variable, '1.5C', 'AT11', 'RIME-X v1.0.0', '°C', 1.5, null, null]] };
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) return frame2020;
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) return Promise.reject(new Error('anchor down'));
+      return frame([[variable, 'CurrentPolicies', 'AT11', 'RIME-X v1.0.0', '°C', null, 14, null]]);
+    });
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const response = await request(mapPath({ scenario: 'CurrentPolicies', year: '2050' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ready',
+      values: [{ region: 'AT11', value: 14 }],
+      binBounds: { min: 1.5, max: null },
+    });
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  test('computes binBounds over aggregated country totals when aggregate is sum', async () => {
+    const indicator = { name: 'Heat wave fatalities', variable: 'Vulnerability|Fatalities', type: 'choropleth', europeLevel: 'NUTS0', level: 'NUTS2', aggregate: 'sum' };
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+      ...getScoreboard('testing'),
+      indicator,
+      map: { indicators: [indicator], scenarios: [{ id: 'CurrentPolicies' }, { id: '1.5C' }, { id: 'STS3' }], years: [2020, 2050, 2100] },
+    } as never);
+    tabulate.mockImplementation(async (query) => {
+      if (query.scenario.name === '1.5C' && query.stepYear === 2020) {
+        return {
+          columns: ['variable', 'scenario', 'region', 'model', 'unit', '2020'],
+          values: [
+            [indicator.variable, '1.5C', 'AT11', 'Model', 'people', 1],
+            [indicator.variable, '1.5C', 'AT12', 'Model', 'people', 2],
+            [indicator.variable, '1.5C', 'FR10', 'Model', 'people', 5],
+          ],
+        };
+      }
+      if (query.scenario.name === 'STS3' && query.stepYear === 2100) {
+        return {
+          columns: ['variable', 'scenario', 'region', 'model', 'unit', '2100'],
+          values: [
+            [indicator.variable, 'STS3', 'AT11', 'Model', 'people', 10],
+            [indicator.variable, 'STS3', 'AT12', 'Model', 'people', 15],
+            [indicator.variable, 'STS3', 'FR10', 'Model', 'people', 50],
+          ],
+        };
+      }
+      return frame([
+        [indicator.variable, 'CurrentPolicies', 'AT11', 'Model', 'people', null, 4, null],
+        [indicator.variable, 'CurrentPolicies', 'AT12', 'Model', 'people', null, 6, null],
+      ]);
+    });
+
+    const response = await request(mapPath({ region: 'all', indicator: indicator.name, scenario: 'CurrentPolicies', year: '2050' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      status: 'ready',
+      values: [{ region: 'Austria', value: 10 }],
+      binBounds: { min: 3, max: 50 },
+    });
+  });
+
+  test('computes raster binBounds from 1.5C (2020) and STS3 (2100) coverages when available', async () => {
+    configureRaster();
+    const makeTiff = (values: number[]) =>
+      writeArrayBuffer(new Float32Array(values), {
+        width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+        GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+      });
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const coverageId = new URL(String(input)).searchParams.get('coverageId') ?? '';
+      if (coverageId.includes('_1-5c_') && coverageId.endsWith('_2020')) {
+        return new Response(makeTiff([0.5, -9999, 2, 3]), { headers: { 'content-type': 'image/tiff' } });
+      }
+      if (coverageId.includes('_sts3_') && coverageId.endsWith('_2100')) {
+        return new Response(makeTiff([10, -9999, 20, 42]), { headers: { 'content-type': 'image/tiff' } });
+      }
+      return new Response(makeTiff([3, -9999, 1, 2]), { headers: { 'content-type': 'image/tiff' } });
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = fetcher as typeof fetch;
+
+    try {
+      const response = await request(rasterMapPath());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        status: 'ready',
+        binBounds: { min: 0.5, max: 42 },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });

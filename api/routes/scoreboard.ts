@@ -8,6 +8,14 @@ import { mapBoundaryLevel } from '../scoreboard/choices.js';
 import { SCOREBOARD_COUNTRIES, scoreboardCountry } from '../scoreboard/countries';
 import { loadRegionalBoundaries, type NutsLevel } from '../scoreboard/boundaries';
 import { aggregatedCountryMapResult, regionalMapResult } from '../scoreboard/maps';
+import {
+  gridMax,
+  gridMin,
+  loadMapWithBinBounds,
+  resolveBinPolicy,
+  valuesMax,
+  valuesMin,
+} from '../scoreboard/bins';
 import { emptyRasterMapResult, rasterMapResult } from '../scoreboard/rasters';
 import { definitionGroupingError, loadScoreboardChart } from '../scoreboard/charts';
 import type { Definition, RasterMapIndicator, Selection } from '../scoreboard/types';
@@ -108,22 +116,41 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   if (!validIndicator || !scenarioDefinition || (!country && region !== 'all') || !map.years.includes(year)) {
     return c.json({ error: 'Invalid scoreboard map selection' }, 400);
   }
+  const policy = resolveBinPolicy(sector, indicator.name, scoreboard.sector.label);
   if (indicator.type === 'raster') {
     if (!country) return c.json({ status: 'unavailable', values: [], metadata: null });
     if (!validRasterIndicator(indicator)) return c.json({ error: 'Invalid scoreboard map configuration' }, 400);
     const config = geoServerConfig(c);
     if (config instanceof Response) return config;
-    try {
+    const loadRaster = async (targetScenario: string, targetYear: number) => {
+      const scenarioConfig = map.scenarios.find(({ id }) => id === targetScenario);
       const raster = await fetchImpactGeoRaster(config, {
         indicator: indicator.indicator,
         geography: country.name,
         reference: indicator.reference,
         time: indicator.time,
         spatial: indicator.spatial,
-        scenario: scenarioDefinition.rasterName ?? scenario,
-        year,
+        scenario: scenarioConfig?.rasterName ?? targetScenario,
+        year: targetYear,
       }, fetch, c.req.raw.signal);
-      return c.json(await rasterMapResult(raster, indicator));
+      return rasterMapResult(raster, indicator);
+    };
+    try {
+      const { result, binBounds } = await loadMapWithBinBounds({
+        policy,
+        currentScenario: scenario,
+        currentYear: year,
+        loadMain: () => loadRaster(scenario, year),
+        loadAnchor: loadRaster,
+        isReady: (item) => item.status === 'ready',
+        extractMin: (item) => gridMin(item.grid),
+        extractMax: (item) => gridMax(item.grid),
+        onAnchorError: (anchor, reason) => {
+          if (reason instanceof ImpactGeoCoverageNotFoundError) return;
+          console.warn('Scoreboard raster bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
+        },
+      });
+      return c.json(binBounds ? { ...result, binBounds } : result);
     } catch (reason) {
       if (reason instanceof ImpactGeoCoverageNotFoundError) return c.json(emptyRasterMapResult(indicator));
       return failure(c, 'Map data unavailable', reason);
@@ -135,23 +162,35 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   }
   try {
     const level = mapBoundaryLevel(indicator, region);
-    if (level === 'NUTS0') {
-      const platform = await source(c);
-      if (indicator.aggregate === 'sum') {
-        const boundaries = await loadRegionalBoundaries(undefined, indicator.level as NutsLevel);
-        const regionIds = [...new Set(boundaries.features.flatMap(({ properties }) => (typeof properties?.NUTS_ID === 'string' ? [properties.NUTS_ID] : [])))];
-        if (!regionIds.length) return c.json(aggregatedCountryMapResult([], indicator, scenario, year));
-        const rows = await readScoreboardMapSeries(platform, indicator, { scenario, regions: regionIds, year });
-        return c.json(aggregatedCountryMapResult(rows, indicator, scenario, year));
-      }
-      const rows = await readScoreboardMapSeries(platform, indicator, { scenario, regions: SCOREBOARD_COUNTRIES.map(({ name }) => name), year });
-      return c.json(regionalMapResult(rows, indicator, scenario, year));
+    const aggregateCountry = level === 'NUTS0' && indicator.aggregate === 'sum';
+    let targetRegions: string[];
+    if (level === 'NUTS0' && !aggregateCountry) {
+      targetRegions = SCOREBOARD_COUNTRIES.map(({ name }) => name);
+    } else {
+      const boundaries = await loadRegionalBoundaries(level === 'NUTS0' ? undefined : country?.code, (aggregateCountry ? indicator.level : level) as NutsLevel);
+      targetRegions = [...new Set(boundaries.features.flatMap(({ properties }) => (typeof properties?.NUTS_ID === 'string' ? [properties.NUTS_ID] : [])))];
     }
-    const boundaries = await loadRegionalBoundaries(country?.code, level as NutsLevel);
-    const regionIds = [...new Set(boundaries.features.flatMap(({ properties }) => (typeof properties?.NUTS_ID === 'string' ? [properties.NUTS_ID] : [])))];
-    if (!regionIds.length) return c.json(regionalMapResult([], indicator, scenario, year));
-    const rows = await readScoreboardMapSeries(await source(c), indicator, { scenario, regions: regionIds, year });
-    return c.json(regionalMapResult(rows, indicator, scenario, year));
+    const toResult = aggregateCountry ? aggregatedCountryMapResult : regionalMapResult;
+    if (!targetRegions.length) return c.json(toResult([], indicator, scenario, year));
+    const platform = await source(c);
+    const loadChoropleth = async (targetScenario: string, targetYear: number) => {
+      const rows = await readScoreboardMapSeries(platform, indicator, { scenario: targetScenario, regions: targetRegions, year: targetYear });
+      return toResult(rows, indicator, targetScenario, targetYear);
+    };
+    const { result, binBounds } = await loadMapWithBinBounds({
+      policy,
+      currentScenario: scenario,
+      currentYear: year,
+      loadMain: () => loadChoropleth(scenario, year),
+      loadAnchor: loadChoropleth,
+      isReady: (item) => item.status === 'ready',
+      extractMin: (item) => valuesMin(item.values),
+      extractMax: (item) => valuesMax(item.values),
+      onAnchorError: (anchor, reason) => {
+        console.warn('Scoreboard choropleth bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
+      },
+    });
+    return c.json(binBounds ? { ...result, binBounds } : result);
   } catch (reason) {
     return failure(c, 'Map data unavailable', reason);
   }
