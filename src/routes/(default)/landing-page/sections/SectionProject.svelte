@@ -1,4 +1,6 @@
 <script>
+  import { hasContext } from 'svelte';
+  import { readable } from 'svelte/store';
   import { page } from '$app/stores';
   import { sanitizeProjectSection } from '$lib/content/feature-flags.js';
   import ProjectCard from '../components/ProjectCard.svelte';
@@ -8,7 +10,8 @@
   // in which case the block is skipped rather than rendered empty.
   export let content = null;
 
-  $: showEuScoreboard = $page.data?.featureFlags?.euScoreboard === true;
+  const pageStore = typeof window !== 'undefined' || hasContext('__svelte__') ? page : readable({ data: {} });
+  $: showEuScoreboard = $pageStore.data?.featureFlags?.euScoreboard === true;
   $: visibleContent = sanitizeProjectSection(content, showEuScoreboard);
   $: ({ titleLines = [], intro = null, highlights = null } = visibleContent ?? {});
 </script>

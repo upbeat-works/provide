@@ -5,6 +5,7 @@
   import SectionHero from '$routes/(default)/landing-page/sections/SectionHero.svelte';
   import SectionProject from '$routes/(default)/landing-page/sections/SectionProject.svelte';
   import TextBlock from '$lib/components/layouts/TextBlock.svelte';
+  import AboutPage from '$routes/(default)/about/+page.svelte';
   import { sanitizeAboutBlocks } from '$lib/content/feature-flags.js';
 
   export let data = {};
@@ -12,6 +13,7 @@
   export let html = '';
   export let projectSection = null;
   export let aboutBlocks = [];
+  export let aboutPageData = null;
 
   setContext('__svelte__', {
     page: readable({ url: new URL('http://localhost/'), data }),
@@ -20,7 +22,7 @@
   });
 
   $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
-  $: visibleAbout = sanitizeAboutBlocks(aboutBlocks, showEuScoreboard, data?.featureFlags);
+  $: visibleAbout = sanitizeAboutBlocks(aboutBlocks, showEuScoreboard);
 </script>
 
 {#if showHero}
@@ -35,3 +37,6 @@
 {#each visibleAbout as block}
   <TextBlock {block} />
 {/each}
+{#if aboutPageData}
+  <AboutPage data={aboutPageData} />
+{/if}

@@ -5,8 +5,10 @@
   import MultiSelect from '$lib/components/ui/MultiSelect.svelte';
   import FilterPill from '$lib/components/ui/FilterPill.svelte';
   import Magnify from '$lib/components/icons/Magnify.svelte';
+  import { mentionsGatedBrand } from '$lib/content/feature-flags.js';
 
   export let data;
+  $: showEuScoreboard = data?.featureFlags?.euScoreboard === true;
 
   let selectedCities = [];
   let selectedScenarios = [];
@@ -25,7 +27,9 @@
     'id'
   ).map((s) => ({ value: s.id, label: s.label }));
   $: geographyOptions = uniqBy(compact(data.caseStudies.map((s) => s.geography)), 'id').map((g) => ({ value: g.id, label: g.Title }));
-  $: projectOptions = uniqBy(compact(data.caseStudies.map((s) => s.project)), 'id').map((p) => ({ value: p.id, label: p.Title }));
+  $: projectOptions = uniqBy(compact(data.caseStudies.map((s) => s.project)), 'id')
+    .filter((p) => showEuScoreboard || !mentionsGatedBrand(p.Title))
+    .map((p) => ({ value: p.id, label: p.Title }));
   $: topicOptions = uniqBy(
     data.caseStudies.flatMap((s) => s.topics),
     'id'

@@ -1,5 +1,5 @@
-import { CMS_TIMEOUT_MS } from '$lib/requests/index.js';
-import { loadFromStrapi } from '$utils/apis.js';
+import { CMS_TIMEOUT_MS, requestJson } from '$lib/requests/index.js';
+import { cmsApiUrl } from '$utils/apis.js';
 
 export const DEFAULT_FEATURE_FLAGS = Object.freeze({ euScoreboard: false });
 export const FEATURE_FLAGS_CACHE_TTL_MS = 30_000;
@@ -20,11 +20,12 @@ export function resetFeatureFlagsCache() {
 
 /**
  * Load site feature flags from the Strapi `feature-flag` single type.
- * Successful responses are cached briefly (30s) so admin toggles take effect
- * quickly without hitting Strapi on every SSR navigation; failures are never
+ * Concurrent callers share a process-level fetch (not tied to any single
+ * request's disconnect signal) so one client aborting cannot poison another
+ * SSR response. Successful reads are cached briefly (30s); failures are never
  * cached and fall back safely to all flags OFF.
  */
-export async function loadFeatureFlags({ fetch, now = () => Date.now(), cacheTtlMs = FEATURE_FLAGS_CACHE_TTL_MS } = {}) {
+export async function loadFeatureFlags({ fetch = globalThis.fetch, now = () => Date.now(), cacheTtlMs = FEATURE_FLAGS_CACHE_TTL_MS } = {}) {
   const timestamp = now();
   if (cacheTtlMs > 0 && cached && timestamp - cached.updatedAt < cacheTtlMs) {
     return { ...cached.flags };
@@ -33,10 +34,12 @@ export async function loadFeatureFlags({ fetch, now = () => Date.now(), cacheTtl
   if (!pending) {
     pending = (async () => {
       try {
-        const entry = await loadFromStrapi('feature-flag', fetch, undefined, undefined, { timeoutMs: CMS_TIMEOUT_MS });
-        const flags = normalizeFeatureFlags(entry);
-        cached = { flags, updatedAt: now() };
-        return { ...flags };
+        const payload = await requestJson(cmsApiUrl('feature-flag'), { fetch, timeoutMs: CMS_TIMEOUT_MS });
+        const flags = normalizeFeatureFlags(payload?.data);
+        if (cacheTtlMs > 0) {
+          cached = { flags, updatedAt: now() };
+        }
+        return flags;
       } catch (reason) {
         console.warn('Feature flags unavailable, defaulting to OFF', { status: reason?.status, errorType: reason?.name });
         return { ...DEFAULT_FEATURE_FLAGS };
@@ -46,5 +49,5 @@ export async function loadFeatureFlags({ fetch, now = () => Date.now(), cacheTtl
     })();
   }
 
-  return pending;
+  return { ...(await pending) };
 }

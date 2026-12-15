@@ -7,6 +7,7 @@
   export let className = '';
   export let tabItems = undefined;
   export let backgroundImage = undefined;
+  export let showLabel = true;
 </script>
 
 <div class={`overflow-hidden relative ${className || 'bg-theme-700'}`}>
@@ -16,7 +17,7 @@
   {/if}
   <HeroGrain id="page-hero-grain" />
   <div class="relative mx-auto max-w-6xl px-2 sm:px-6 {tabItems || $$slots.default ? 'pb-14 sm:pb-20' : 'pb-20 sm:pb-28'} pt-10 sm:pt-20">
-    {#if $$slots.label}
+    {#if $$slots.label && showLabel}
       <div class="mb-3"><slot name="label" /></div>
     {:else if label}
       <p class="text-xs uppercase tracking-widest font-bold text-sky-300 mb-3">{label}</p>

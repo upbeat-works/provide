@@ -27,6 +27,7 @@
 
 <PageHero
   className={CLASS_SCOREBOARD_BG}
+  showLabel={showEuScoreboard}
   title={LABEL_EU_SCOREBOARD}
   description="Explore how different scenarios change climate risk across European countries and regions. See where impacts are most likely to exceed key thresholds, and compare outcomes over time to identify hotspots and more resilient pathways."
 >
