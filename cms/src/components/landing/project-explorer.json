@@ -1,0 +1,21 @@
+{
+  "collectionName": "components_landing_project_explorers",
+  "info": {
+    "displayName": "ProjectExplorer",
+    "icon": "compass",
+    "description": "Optional Explorer widget section with configurable heading and subheading."
+  },
+  "options": {},
+  "attributes": {
+    "Enabled": {
+      "type": "boolean",
+      "default": true
+    },
+    "Heading": {
+      "type": "string"
+    },
+    "Subheading": {
+      "type": "text"
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "collectionName": "components_landing_project_case_study_cards",
+  "info": {
+    "displayName": "ProjectCaseStudyCard",
+    "icon": "pinMap",
+    "description": "Static or fallback case study card for a project landing page."
+  },
+  "options": {},
+  "attributes": {
+    "Uid": {
+      "type": "string"
+    },
+    "Title": {
+      "type": "string",
+      "required": true
+    },
+    "Category": {
+      "type": "string"
+    },
+    "Abstract": {
+      "type": "text"
+    },
+    "Href": {
+      "type": "string"
+    },
+    "Image": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "ImageUrl": {
+      "type": "string"
+    },
+    "PreserveTitleCase": {
+      "type": "boolean",
+      "default": true
+    }
+  }
+}

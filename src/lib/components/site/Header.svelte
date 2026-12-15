@@ -17,38 +17,37 @@
     PATH_PROJECTS,
     PATH_PROVIDE,
     PATH_SPARCCLE,
+    PATH_RESCUE,
     PATH_EU_SCOREBOARD,
     LABEL_EU_SCOREBOARD,
-    CLASS_SCOREBOARD_BG,
-    CLASS_SCOREBOARD_TEXT,
-    CLASS_SCOREBOARD_BORDER,
   } from '$config';
+  import { PROJECT_THEMES } from '$lib/content/project-themes.js';
   import NavLink from '$lib/components/navigation/NavLink.svelte';
   import NavDropdown from '$lib/components/navigation/NavDropdown.svelte';
   import Logo from './Logo.svelte';
   import { HEADER_CLASS } from '$stores/state';
   import { page } from '$app/stores';
 
-  // Per-route header themes. Derived from the current route (not set on mount)
-  // so the correct colors are already present during SSR and the first client
-  // render — this avoids the default→project-theme flash on pages like /impacts/avoid.
-  // `menuText` matches the nav background colour so the Tools dropdown options
-  // (on a white panel) are tinted to the current page's theme. Dashed border uses
-  // petrol-400 (#6FA5BA) per the design; the tool pages (avoid, provide) share one theme.
-  // The EU scoreboard and SPARCCLE project carry purple, so the nav meets their heroes.
-  const HEADER_THEME_DEFAULT = { bg: 'bg-sky-700', border: 'border-petrol-400', menuText: 'text-sky-700' };
+  // Per-route header themes. Derived from the current route (or from page data on
+  // CMS-backed /projects/[slug] pages) so the correct colors are already present
+  // during SSR and the first client render without flashing.
   const HEADER_THEME_TOOL = { bg: 'bg-[#1C4157]', border: 'border-petrol-400', menuText: 'text-[#1C4157]' };
-  const HEADER_THEME_SCOREBOARD = { bg: CLASS_SCOREBOARD_BG, border: CLASS_SCOREBOARD_BORDER, menuText: CLASS_SCOREBOARD_TEXT };
 
-  function getHeaderTheme(pathname = '') {
-    if (pathname.startsWith(`/${PATH_IMPACT}/${PATH_AVOID}`)) return HEADER_THEME_TOOL;
-    if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_PROVIDE}`)) return HEADER_THEME_TOOL;
-    if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_SPARCCLE}`)) return HEADER_THEME_SCOREBOARD;
-    if (pathname.startsWith(`/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}`)) return HEADER_THEME_SCOREBOARD;
-    return HEADER_THEME_DEFAULT;
+  function matchesPath(pathname, prefix) {
+    const normalized = (pathname || '').replace(/\/+$/, '') || '/';
+    return normalized === prefix || normalized.startsWith(`${prefix}/`);
   }
 
-  $: theme = getHeaderTheme($page.url?.pathname);
+  function getHeaderTheme(pathname = '') {
+    if (matchesPath(pathname, `/${PATH_IMPACT}/${PATH_AVOID}`)) return HEADER_THEME_TOOL;
+    if (matchesPath(pathname, `/${PATH_PROJECTS}/${PATH_PROVIDE}`)) return PROJECT_THEMES.provide.header;
+    if (matchesPath(pathname, `/${PATH_PROJECTS}/${PATH_RESCUE}`)) return PROJECT_THEMES.rescue.header;
+    if (matchesPath(pathname, `/${PATH_PROJECTS}/${PATH_SPARCCLE}`)) return PROJECT_THEMES.sparccle.header;
+    if (matchesPath(pathname, `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}`)) return PROJECT_THEMES.sparccle.header;
+    return PROJECT_THEMES.default.header;
+  }
+
+  $: theme = $page.data?.headerTheme ?? getHeaderTheme($page.url?.pathname);
   // `$HEADER_CLASS` stays available as an explicit override; otherwise fall back
   // to the route-derived theme.
   $: headerClass = $HEADER_CLASS || `${theme.bg} ${theme.border}`;
