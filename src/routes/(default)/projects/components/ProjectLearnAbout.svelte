@@ -1,4 +1,6 @@
 <script>
+  import { externalLinkAttrs } from '$lib/content/safe-url.js';
+
   export let heading = 'Learn about';
   export let logoSrc = null;
   export let logoAlt = '';
@@ -13,12 +15,14 @@
 {#if hasContent}
   <section class="border-b border-contour-weakest bg-grass-25">
     <div class="mx-auto max-w-[1224px] px-6 pt-16 lg:px-0">
-      <div class="mb-8 flex flex-wrap items-center gap-4">
-        <h2 class="text-[28px] font-normal leading-[1.2] text-theme-800 md:text-[34px]">{heading}</h2>
+      <h2 class="mb-8 flex flex-wrap items-center gap-4 text-[28px] font-normal leading-[1.2] text-theme-800 md:text-[34px]">
+        <span>{heading}</span>
         {#if logoSrc}
           <img src={logoSrc} alt={logoAlt} class="h-10 w-auto md:h-[50px]" />
+        {:else if logoAlt}
+          <span class="sr-only"> {logoAlt}</span>
         {/if}
-      </div>
+      </h2>
 
       <div class={`grid grid-cols-1 gap-6 ${gridCols}`}>
         {#if intro}
@@ -32,7 +36,11 @@
               {/if}
 
               {#if intro.link}
-                <a href={intro.link.href} class="mt-8 block text-base font-semibold leading-6 text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800">
+                <a
+                  href={intro.link.href}
+                  {...externalLinkAttrs(intro.link.href)}
+                  class="mt-8 block w-fit text-base font-semibold leading-6 text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+                >
                   {intro.link.label}
                 </a>
               {/if}
@@ -64,7 +72,8 @@
               {#if highlights.link}
                 <a
                   href={highlights.link.href}
-                  class="mt-8 block text-base font-semibold leading-6 text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800"
+                  {...externalLinkAttrs(highlights.link.href)}
+                  class="mt-8 block w-fit text-base font-semibold leading-6 text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
                 >
                   {highlights.link.label}
                 </a>
@@ -80,6 +89,6 @@
 
 <style>
   :global(.project-learn-text a) {
-    @apply font-semibold underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-base;
+    @apply font-semibold underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base;
   }
 </style>

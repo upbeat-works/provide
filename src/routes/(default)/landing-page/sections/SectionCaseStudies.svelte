@@ -14,7 +14,10 @@
     <div class="flex flex-col md:flex-row md:items-center gap-2 md:gap-4 md:text-left">
       <p class="text-theme-800 text-base font-normal leading-normal max-w-md">
         {description}
-        <a href="/{PATH_ADAPTATION}" class="text-theme-base font-bold hover:underline whitespace-nowrap">
+        <a
+          href="/{PATH_ADAPTATION}"
+          class="text-theme-base font-bold hover:underline whitespace-nowrap focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+        >
           {viewAllLabel}
         </a>
       </p>

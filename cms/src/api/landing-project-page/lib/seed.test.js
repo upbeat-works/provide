@@ -27,6 +27,8 @@ function assertFieldsPresent(object, schema, label) {
 test('Strapi collection and all section components declare every field used by seeded pages', () => {
   assert.equal(collectionSchema.kind, 'collectionType');
   assert.equal(collectionSchema.pluginOptions.i18n.localized, true);
+  assert.equal(collectionSchema.attributes.Slug.unique, true);
+  assert.equal(collectionSchema.attributes.Slug.regex, '^[a-z0-9]+(?:-[a-z0-9]+)*$');
 
   for (const page of LANDING_PROJECT_PAGES) {
     assertFieldsPresent(page, collectionSchema, 'landing-project-page');
@@ -76,6 +78,13 @@ test('seeded pages match expected counts and structure for provide, sparccle, an
   assert.equal(bySlug.rescue.Tools, null);
   assert.equal(bySlug.provide.CaseStudies.UseCmsCaseStudies, true);
   assert.equal(bySlug.sparccle.CaseStudies.UseCmsCaseStudies, false);
+  assert.equal(bySlug.sparccle.LearnAbout.Highlights, null);
+  assert.ok(!/PROVIDE/i.test(bySlug.sparccle.Explorer.Heading));
+  assert.equal(bySlug.rescue.Scenarios.Description, '');
+  assert.equal(bySlug.rescue.Scenarios.LinkLabel, '');
+  for (const page of LANDING_PROJECT_PAGES) {
+    assert.ok(!JSON.stringify(page).includes('PLACEHOLDER TEXT'));
+  }
 });
 
 function makeStrapi({ existing = [], contentTypes = {}, legacyPartnerSections = [] } = {}) {
@@ -196,6 +205,42 @@ test('migrates existing landing-partner-section edits into newly seeded project 
   assert.equal(provide.Partners.id, undefined);
   assert.equal(provide.Partners.Coordinator.Logo, 77);
   assert.equal(provide.Partners.Partners.length, 1);
+});
+
+test('does not publish draft-only legacy partner sections and logs errors instead of swallowing silently', async () => {
+  const logs = [];
+  const { strapi, state } = makeStrapi({
+    contentTypes: { [PARTNER_SECTION_UID]: {} },
+    legacyPartnerSections: [
+      {
+        Slug: 'provide',
+        locale: 'en-EU',
+        status: 'draft',
+        Block: {
+          Heading: 'Draft-only partners heading',
+          Coordinator: { Name: 'Draft Lead', Order: 0 },
+          Partners: [],
+        },
+      },
+    ],
+  });
+
+  const origDocuments = strapi.documents.bind(strapi);
+  strapi.documents = (uid) => {
+    const api = origDocuments(uid);
+    if (uid !== PARTNER_SECTION_UID) return api;
+    return {
+      findFirst: async ({ filters, status }) => {
+        if (filters.Slug === 'sparccle') throw new Error('legacy read failure');
+        return api.findFirst({ locale: 'en-EU', status, filters });
+      },
+    };
+  };
+
+  await seedLandingProjectPages(strapi, ['en-EU'], (msg) => logs.push(msg));
+  const provide = state.entries.find((entry) => entry.Slug === 'provide');
+  assert.equal(provide.Partners.Heading, 'The PROVIDE partners');
+  assert.ok(logs.some((msg) => msg.includes('failed to read legacy') && msg.includes('legacy read failure')));
 });
 
 test('recovers from partial seed failure without duplicating pages', async () => {

@@ -1,4 +1,6 @@
 <script>
+  import { externalLinkAttrs } from '$lib/content/safe-url.js';
+
   export let eyebrow = 'PATHWAYS';
   export let heading = 'Scenarios explained';
   export let description = '';
@@ -26,7 +28,11 @@
           <p class="text-sm leading-[1.5] text-theme-800">{description}</p>
         {/if}
         {#if link}
-          <a href={link.href} class="inline-block pt-1 text-base font-semibold leading-[1.5] text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800">
+          <a
+            href={link.href}
+            {...externalLinkAttrs(link.href)}
+            class="inline-block pt-1 text-base font-semibold leading-[1.5] text-theme-base underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+          >
             {link.label}
           </a>
         {/if}
@@ -35,7 +41,7 @@
       {#if hasMediaColumn}
         <div class={`lg:col-span-6 ${imageSrc ? 'lg:mt-10' : ''}`}>
           {#if imageSrc}
-            <img src={imageSrc} alt={imageAlt} class="h-auto w-full" />
+            <img src={imageSrc} alt={imageAlt} class="h-auto w-full" loading="lazy" />
           {:else}
             <div class="aspect-[531/303] w-full rounded-[2px] bg-[#efefef]" aria-hidden="true" />
           {/if}

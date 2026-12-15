@@ -181,25 +181,7 @@ const LANDING_PROJECT_PAGES = [
         LinkLabel: 'About SPARCCLE on the dashboard',
         LinkUrl: '/about#projects',
       },
-      Highlights: {
-        Text: '',
-        Items: [
-          {
-            Title: 'Overshoot information for adaptation',
-            Description: 'Scenarios of overshoot and their impacts, made available for adaptation planning through an online tool.',
-          },
-          {
-            Title: 'Thresholds first',
-            Description: 'Abrupt or irreversible shifts and the limits of adaptation as the starting point for analysis.',
-          },
-          {
-            Title: 'Overshoot-proofed adaptation',
-            Description: 'An assessment of the need for overshoot-proofed adaptation strategies at EU level and in four iconic regions.',
-          },
-        ],
-        LinkLabel: 'View methodology',
-        LinkUrl: '/methodology',
-      },
+      Highlights: null,
     },
     Scenarios: {
       Eyebrow: 'PATHWAYS',
@@ -214,7 +196,7 @@ const LANDING_PROJECT_PAGES = [
     },
     Explorer: {
       Enabled: true,
-      Heading: 'Explore climate impacts through the PROVIDE project variables',
+      Heading: 'Explore climate impacts',
       Subheading: 'See how different levels of climate action will lead to different climate impacts for countries, cities, and more.',
     },
     Tools: {
@@ -347,10 +329,9 @@ const LANDING_PROJECT_PAGES = [
     Scenarios: {
       Eyebrow: 'PATHWAYS',
       Heading: 'Scenarios explained',
-      Description:
-        'PLACEHOLDER TEXT uses a set of 10 emission scenarios that cover a wide range of near-term warming, peak warming and overshoot outcomes. They draw on the IPCC AR6 Illustrative Mitigation Pathways and on SSP-based scenarios, including the high-overshoot SSP5-3.4-OS, plus a stylised pathway in which warming is held at 1.5 °C. Together they span outcomes from current policies to pathways consistent with the Paris Agreement. To assess long-term and overshoot impacts, they are extended to 2300, either stabilising warming or bringing it back down to 1.5 °C, 1 °C or close to pre-industrial levels.',
-      LinkLabel: 'Learn more about the SPARCCLE scenarios',
-      LinkUrl: '/methodology/key-terms#scenarios',
+      Description: '',
+      LinkLabel: '',
+      LinkUrl: '',
       ImageUrl: null,
       ImageAlt: '',
       ShowPlaceholder: true,
@@ -445,7 +426,7 @@ function stripPartnersBlockIds(block) {
  * If an older deployment already had `api::landing-partner-section.landing-partner-section`
  * (from PR #128), copy its editor-customized `Block` into the new page entry once.
  */
-async function readLegacyPartnersBlock(strapi, slug, locale) {
+async function readLegacyPartnersBlock(strapi, slug, locale, log = () => {}) {
   if (!strapi.contentTypes?.[PARTNER_SECTION_UID]) return null;
   const populate = {
     Block: {
@@ -462,16 +443,9 @@ async function readLegacyPartnersBlock(strapi, slug, locale) {
       filters: { Slug: slug },
       populate,
     });
-    const entry =
-      published ??
-      (await strapi.documents(PARTNER_SECTION_UID).findFirst({
-        locale,
-        status: 'draft',
-        filters: { Slug: slug },
-        populate,
-      }));
-    return stripPartnersBlockIds(entry?.Block);
-  } catch {
+    return stripPartnersBlockIds(published?.Block);
+  } catch (error) {
+    log(`${locale}: failed to read legacy ${PARTNER_SECTION_UID} for ${slug}: ${error?.message ?? error}`);
     return null;
   }
 }
@@ -523,7 +497,7 @@ async function seedLandingProjectPages(strapi, locales = [CMS_LOCALE], log = () 
     for (const [index, locale] of locales.entries()) {
       if (entries[index]) continue;
       const data = structuredClone(page);
-      const migratedPartners = await readLegacyPartnersBlock(strapi, page.Slug, locale);
+      const migratedPartners = await readLegacyPartnersBlock(strapi, page.Slug, locale, log);
       if (migratedPartners) {
         data.Partners = migratedPartners;
         log(`${locale}: migrated partners block from ${PARTNER_SECTION_UID} for ${page.Slug}`);

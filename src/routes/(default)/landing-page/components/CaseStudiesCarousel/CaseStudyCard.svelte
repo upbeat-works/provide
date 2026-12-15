@@ -4,6 +4,7 @@
   import LinkArrow from '$lib/components/icons/LinkArrow.svelte';
   import CategoryBadge from './CategoryBadge.svelte';
   import Button from '$lib/components/ui/Button.svelte';
+  import { externalLinkAttrs } from '$lib/content/safe-url.js';
 
   export let study;
 
@@ -11,10 +12,19 @@
   $: cardHref = study.href ?? `/${PATH_ADAPTATION}/${study.city.uid}`;
 </script>
 
-<a href={cardHref} class="flex flex-col bg-white rounded-sm overflow-hidden border border-contour-weakest group h-full">
+<a
+  href={cardHref}
+  {...externalLinkAttrs(cardHref)}
+  class="flex flex-col bg-white rounded-sm overflow-hidden border border-contour-weakest group h-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+>
   <div class="relative aspect-[4/3] overflow-hidden">
     {#if imageUrl}
-      <img src={imageUrl} alt={study.image?.alternativeText ?? study.city.label} class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+      <img
+        src={imageUrl}
+        alt={study.imageAlt || study.image?.alternativeText || study.city.label}
+        loading="lazy"
+        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+      />
     {:else}
       <div class="w-full h-full bg-gray-200" />
     {/if}

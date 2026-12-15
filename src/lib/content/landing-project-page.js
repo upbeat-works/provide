@@ -1,6 +1,7 @@
-import { marked } from 'marked';
+import { Marked, Renderer } from 'marked';
 import { toPartnersSection } from './landing-partners.js';
 import { getProjectTheme } from './project-themes.js';
+import { isExternalHttpUrl, resolveMediaUrl, sanitizeUrl } from './safe-url.js';
 
 const LOGO_SIZE_CLASSES = {
   sm: 'h-[26px] w-auto',
@@ -8,44 +9,55 @@ const LOGO_SIZE_CLASSES = {
   lg: 'h-[35px] w-auto',
 };
 
-/** Allow only http(s) URLs, root-relative paths, or hash anchors. */
-function sanitizeUrl(value) {
-  if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-  if (trimmed.startsWith('/') || trimmed.startsWith('#')) return trimmed;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return '';
+const HTML_ESCAPE_MAP = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
 }
 
-function resolveMediaUrl(url, cmsUrl) {
-  if (typeof url !== 'string' || !url.trim()) return null;
-  const trimmed = url.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (typeof cmsUrl === 'string' && cmsUrl.trim()) {
-    try {
-      return new URL(trimmed, cmsUrl).href;
-    } catch {
-      return null;
-    }
-  }
-  return trimmed;
+function escapeAttr(value) {
+  return String(value ?? '')
+    .replace(/&(?!#?\w+;)/g, '&amp;')
+    .replace(/[<>"']/g, (ch) => HTML_ESCAPE_MAP[ch]);
 }
+
+const safeRenderer = new Renderer();
+safeRenderer.html = (html) => escapeHtml(html);
+safeRenderer.link = (href, title, text) => {
+  const safeHref = sanitizeUrl(href);
+  if (!safeHref) return text;
+  const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
+  const relAttrs = isExternalHttpUrl(safeHref) ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<a href="${escapeAttr(safeHref)}"${titleAttr}${relAttrs}>${text}</a>`;
+};
+safeRenderer.image = (href, title, text) => {
+  const safeSrc = sanitizeUrl(href, { allowHash: false });
+  if (!safeSrc) return escapeHtml(text || '');
+  const titleAttr = title ? ` title="${escapeAttr(title)}"` : '';
+  return `<img src="${escapeAttr(safeSrc)}" alt="${escapeAttr(text || '')}"${titleAttr}>`;
+};
+
+const safeMarked = new Marked({ renderer: safeRenderer });
 
 function resolveImage(mediaOrWrapper, staticUrl, cmsUrl) {
   const media = mediaOrWrapper?.data?.attributes ?? mediaOrWrapper ?? null;
   const uploadedUrl = resolveMediaUrl(media?.url, cmsUrl);
   const alt = typeof media?.alternativeText === 'string' ? media.alternativeText.trim() : '';
   return {
-    src: uploadedUrl || sanitizeUrl(staticUrl) || null,
+    src: uploadedUrl || sanitizeUrl(staticUrl, { allowHash: false }) || null,
     alt,
   };
 }
 
 function renderMarkdown(source) {
   if (typeof source !== 'string' || !source.trim()) return '';
-  const html = String(marked.parse(source.trim()));
-  return html.replace(/<a\s+href="(https?:\/\/[^"]+)"/gi, '<a href="$1" target="_blank" rel="noopener noreferrer"');
+  return String(safeMarked.parse(source.trim()));
 }
 
 function toLink(labelValue, urlValue) {
@@ -62,9 +74,15 @@ function toHero(entry, theme, heroLogo) {
   const introHtml = renderMarkdown(hero.Intro);
   if (!title && !introHtml) return null;
 
+  const safeSlugId =
+    (typeof entry.Slug === 'string' ? entry.Slug : '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'project';
+
   return {
     bgClass: theme.heroBg,
-    grainId: `${entry.Slug || 'project'}-hero-grain`,
+    grainId: `${safeSlugId}-hero-grain`,
     logoSrc: heroLogo.src,
     logoAlt: (typeof hero.LogoAlt === 'string' ? hero.LogoAlt.trim() : '') || heroLogo.alt || entry.Title || '',
     logoClass: LOGO_SIZE_CLASSES[hero.LogoSize] ?? LOGO_SIZE_CLASSES.md,
@@ -179,6 +197,7 @@ function toCaseStudies(block, cmsUrl) {
         category: typeof card.Category === 'string' ? card.Category.trim() : '',
         abstract: typeof card.Abstract === 'string' ? card.Abstract.trim() : '',
         imageUrl: image.src,
+        imageAlt: image.alt || '',
         href: sanitizeUrl(card.Href) || '/case-studies',
         preserveTitleCase: card.PreserveTitleCase !== false,
       };
@@ -227,4 +246,36 @@ export function toProjectPage(entry, cmsUrl) {
     caseStudies: toCaseStudies(entry.CaseStudies, cmsUrl),
     partners: toPartnersSection(entry.Partners, cmsUrl),
   };
+}
+
+const ENTITY_DECODE_MAP = {
+  '&amp;': '&',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&nbsp;': ' ',
+};
+
+/**
+ * Extract plain-text meta description from a mapped project page's copy.
+ */
+export function extractMetaDescription(projectPage, maxLength = 160) {
+  if (!projectPage || typeof projectPage !== 'object') return '';
+  const candidates = [projectPage.hero?.introHtml, projectPage.learnAbout?.intro?.html, projectPage.scenarios?.description, projectPage.caseStudies?.description];
+  for (const raw of candidates) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const plain = raw
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&(amp|lt|gt|quot|#39|nbsp);/gi, (match) => ENTITY_DECODE_MAP[match.toLowerCase()] ?? match)
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!plain) continue;
+    if (plain.length <= maxLength) return plain;
+    const clipped = plain.slice(0, maxLength - 1);
+    const lastSpace = clipped.lastIndexOf(' ');
+    const cut = lastSpace > Math.floor(maxLength * 0.5) ? clipped.slice(0, lastSpace) : clipped;
+    return `${cut.trimEnd()}…`;
+  }
+  return '';
 }

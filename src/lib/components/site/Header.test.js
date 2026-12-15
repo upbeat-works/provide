@@ -48,3 +48,18 @@ test('applies Strapi-driven headerTheme from page data for custom /projects/[slu
   expect(nav.className).toContain('bg-[#205B4E]');
   expect(nav.className).toContain('border-white/40');
 });
+
+test('matches exact project path segments without falsely theming typo 404 slugs', () => {
+  const provide = render(Fixture, { url: new URL('http://localhost/projects/provide') });
+  expect(provide.container.querySelector('nav').className).toContain('bg-sky-800');
+  cleanup();
+
+  const typo = render(Fixture, { url: new URL('http://localhost/projects/provide-typo') });
+  const typoNav = typo.container.querySelector('nav');
+  expect(typoNav.className).toContain('bg-sky-700');
+  expect(typoNav.className).not.toContain('bg-sky-800');
+  cleanup();
+
+  const rescue = render(Fixture, { url: new URL('http://localhost/projects/rescue/') });
+  expect(rescue.container.querySelector('nav').className).toContain('bg-[#205B4E]');
+});

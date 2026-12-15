@@ -3,6 +3,7 @@
   import AnalysisTools from '$lib/components/icons/AnalysisTools.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import LinkArrow from '$lib/components/icons/LinkArrow.svelte';
+  import { externalLinkAttrs } from '$lib/content/safe-url.js';
 
   export let customCards = null;
   export let customHeading = null;
@@ -18,14 +19,16 @@
   $: showNav = cards.length > 1;
 
   function scrollToCard(index) {
-    if (!scrollContainer) return;
+    if (!scrollContainer || !cards.length) return;
     const cardWidth = scrollContainer.scrollWidth / cards.length;
+    if (!cardWidth) return;
     scrollContainer.scrollTo({ left: index * cardWidth, behavior: 'smooth' });
   }
 
   function handleScroll() {
-    if (!scrollContainer) return;
+    if (!scrollContainer || !cards.length) return;
     const cardWidth = scrollContainer.scrollWidth / cards.length;
+    if (!cardWidth) return;
     currentIndex = Math.round(scrollContainer.scrollLeft / cardWidth);
   }
 
@@ -42,6 +45,7 @@
   let isPaused = false;
 
   function advance() {
+    if (!cards.length) return;
     const next = currentIndex >= cards.length - 1 ? 0 : currentIndex + 1;
     scrollToCard(next);
   }
@@ -111,38 +115,52 @@
         {#each cards as card}
           <a
             href={card.path}
-            class="flex-shrink-0 {cards.length === 1 ? 'w-full max-w-[600px]' : 'w-[85%] lg:w-[600px]'} bg-white hover:bg-surface-weaker transition-colors group"
+            {...externalLinkAttrs(card.path)}
+            class="flex-shrink-0 {cards.length === 1
+              ? 'w-full max-w-[600px]'
+              : 'w-[85%] lg:w-[600px]'} bg-white hover:bg-surface-weaker focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base transition-colors group"
             style="scroll-snap-align: start;"
           >
             <div class="p-4">
-              <figure class="relative m-0 mb-8 overflow-hidden bg-grass-50 border border-grass-200 rounded-[2px]">
-                {#if card.image}
-                  <img
-                    src={card.image}
-                    alt={card.imageAlt}
-                    class="w-full aspect-video {card.imageFit === 'cover' ? 'object-cover' : 'object-contain'} group-hover:scale-[1.02] transition-transform duration-300"
-                  />
-                {/if}
-                {#if card.logo}
-                  <img src={card.logo} alt={card.logoAlt ?? ''} class="pointer-events-none absolute right-4 top-4 h-5 w-auto" />
-                {/if}
-              </figure>
+              {#if card.image || card.logo}
+                <figure class="relative m-0 mb-8 overflow-hidden bg-grass-50 border border-grass-200 rounded-[2px] {!card.image ? 'aspect-video' : ''}">
+                  {#if card.image}
+                    <img
+                      src={card.image}
+                      alt={card.imageAlt}
+                      loading="lazy"
+                      class="w-full aspect-video {card.imageFit === 'cover' ? 'object-cover' : 'object-contain'} group-hover:scale-[1.02] transition-transform duration-300"
+                    />
+                  {/if}
+                  {#if card.logo}
+                    <img src={card.logo} alt={card.logoAlt ?? ''} loading="lazy" class="pointer-events-none absolute right-4 top-4 h-5 w-auto" />
+                  {/if}
+                </figure>
+              {/if}
               <p class="text-xl font-normal text-theme-800 leading-snug mb-8 lg:max-w-[80%]">{card.description}</p>
-              <hr class="border-theme-200 mb-4" />
-              <dl class="grid grid-cols-3 gap-4 text-sm mb-8">
-                <div>
-                  <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Project</dt>
-                  <dd class="text-theme-base text-base font-semibold">{card.project}</dd>
-                </div>
-                <div>
-                  <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Geography</dt>
-                  <dd class="text-theme-base text-base font-semibold">{card.geography}</dd>
-                </div>
-                <div>
-                  <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Data source</dt>
-                  <dd class="text-theme-base text-base font-semibold">{card.dataSource}</dd>
-                </div>
-              </dl>
+              {#if card.project || card.geography || card.dataSource}
+                <hr class="border-theme-200 mb-4" />
+                <dl class="grid grid-cols-3 gap-4 text-sm mb-8">
+                  {#if card.project}
+                    <div>
+                      <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Project</dt>
+                      <dd class="text-theme-base text-base font-semibold">{card.project}</dd>
+                    </div>
+                  {/if}
+                  {#if card.geography}
+                    <div>
+                      <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Geography</dt>
+                      <dd class="text-theme-base text-base font-semibold">{card.geography}</dd>
+                    </div>
+                  {/if}
+                  {#if card.dataSource}
+                    <div>
+                      <dt class="uppercase text-xs tracking-[0.84px] text-theme-800 font-semibold mb-1">Data source</dt>
+                      <dd class="text-theme-base text-base font-semibold">{card.dataSource}</dd>
+                    </div>
+                  {/if}
+                </dl>
+              {/if}
             </div>
           </a>
         {/each}

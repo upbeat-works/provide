@@ -74,13 +74,20 @@ describe('toPartnersSection', () => {
         LinkLabel: 'Only label',
         LinkUrl: 'javascript:void(0)',
         MobileInitialCount: 0,
-        Partners: [{ Name: 'Partner A', Order: 1 }],
+        Partners: [
+          { Name: 'Partner A', LinkUrl: '//evil.example/a', Logo: { url: 'javascript:alert(1)' }, Order: 1 },
+          { Name: 'Partner B', LinkUrl: '/\\evil.example/b', Logo: { url: '//evil.example/b.png' }, Order: 2 },
+        ],
       },
     };
     const mapped = toPartnersSection(partial, CMS_URL);
     assert.equal(mapped.linkLabel, '');
     assert.equal(mapped.linkHref, '');
     assert.equal(mapped.mobileInitialCount, DEFAULT_MOBILE_INITIAL_COUNT);
+    assert.equal(mapped.partners[0].linkUrl, null);
+    assert.equal(mapped.partners[0].logo, null);
+    assert.equal(mapped.partners[1].linkUrl, null);
+    assert.equal(mapped.partners[1].logo, null);
   });
 
   test('returns null for absent, empty, or partnerless entries', () => {

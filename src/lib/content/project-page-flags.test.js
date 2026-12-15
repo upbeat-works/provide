@@ -61,4 +61,40 @@ describe('applyProjectPageFeatureFlags', () => {
     expect(result.tools.cards).toHaveLength(1);
     expect(result.tools.cards[0].path).toBe('/impacts/avoid');
   });
+
+  test('collapses empty LearnAbout subcards and filters gated links in CaseStudies and Partners when euScoreboard is false', () => {
+    const pageWithGatedEverything = toProjectPage({
+      Slug: 'custom',
+      Title: 'Custom',
+      Hero: { Title: 'Custom', Intro: 'Plain text.' },
+      LearnAbout: {
+        Intro: { Text: '', LinkLabel: 'EU Scoreboard', LinkUrl: '/impacts/eu-scoreboard' },
+        Highlights: {
+          Items: [{ Title: 'SPARCCLE item', Description: 'Removed' }],
+          LinkLabel: 'Open SPARCCLE',
+          LinkUrl: '/projects/sparccle',
+        },
+      },
+      CaseStudies: {
+        Heading: 'Case studies',
+        UseCmsCaseStudies: false,
+        Cards: [{ Title: 'Gated Study', Href: '/projects/sparccle' }],
+      },
+      Partners: {
+        Heading: 'Partners',
+        LinkLabel: 'SPARCCLE website',
+        LinkUrl: '/projects/sparccle',
+        Coordinator: { Name: 'Coord', LinkUrl: '/impacts/eu-scoreboard', Order: 0 },
+        Partners: [{ Name: 'Keep', LinkUrl: 'https://example.org', Order: 1 }],
+      },
+    });
+
+    const filtered = applyProjectPageFeatureFlags(pageWithGatedEverything, { euScoreboard: false });
+    expect(filtered.learnAbout).toBeNull();
+    expect(filtered.caseStudies).toBeNull();
+    expect(filtered.partners.linkHref).toBe('');
+    expect(filtered.partners.linkLabel).toBe('');
+    expect(filtered.partners.partners[0].linkUrl).toBeNull();
+    expect(filtered.partners.partners[1].linkUrl).toBe('https://example.org');
+  });
 });

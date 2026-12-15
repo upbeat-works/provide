@@ -105,6 +105,44 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
     const missingBody = await missingResponse.json();
     assert.deepEqual(missingBody.data, []);
 
+    await strapi.documents(UID).create({
+      locale: 'en-EU',
+      status: 'draft',
+      data: {
+        Slug: 'secret-draft',
+        Title: 'Secret Draft Project',
+        ThemePreset: 'default',
+        Hero: { Title: 'Secret Draft', Intro: 'Should never be public' },
+      },
+    });
+
+    for (const draftUrl of [
+      `${base}/api/landing-project-pages?locale=en-EU`,
+      `${base}/api/landing-project-pages?locale=en-EU&status=draft`,
+      `${base}/api/landing-project-pages?locale=en-EU&status=draft&filters[Slug][$eq]=secret-draft`,
+    ]) {
+      const res = await fetch(draftUrl);
+      assert.equal(res.status, 200);
+      const json = await res.json();
+      assert.equal(
+        json.data.some((entry) => entry.Slug === 'secret-draft'),
+        false,
+        `Public API leaked draft entry on ${draftUrl}`
+      );
+    }
+
+    await assert.rejects(
+      strapi.documents(UID).create({
+        locale: 'en-EU',
+        status: 'published',
+        data: {
+          Slug: 'provide',
+          Title: 'Duplicate Provide',
+          ThemePreset: 'provide',
+        },
+      })
+    );
+
     const provideDraft = await strapi.documents(UID).findFirst({
       locale: 'en-EU',
       status: 'draft',

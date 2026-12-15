@@ -36,6 +36,6 @@
 
 <style>
   :global(.project-hero-text a) {
-    @apply underline decoration-from-font underline-offset-2 transition-opacity hover:opacity-85;
+    @apply underline decoration-from-font underline-offset-2 transition-opacity hover:opacity-85 focus-visible:rounded-[1px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
   }
 </style>

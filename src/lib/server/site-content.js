@@ -1,5 +1,5 @@
 import { CMS_TIMEOUT_MS } from '$lib/requests/index.js';
-import { loadContentValue } from '$lib/server/content-block.js';
+import { loadContentBlock, loadContentValue } from '$lib/server/content-block.js';
 import { loadFromStrapi } from '$utils/apis.js';
 import { generatePageTitle } from '$utils/meta.js';
 import { readTextSections } from './text-content.js';
@@ -24,27 +24,33 @@ export const PROJECT_PAGE_POPULATE = [
   'populate[Partners][populate][Partners][populate][Logo]=true',
 ].join('&');
 
-export const loadProjectPage = (slug, fetch) =>
-  loadContentValue(
-    `project page (${slug})`,
-    async () => {
-      const entries = await loadFromStrapi('landing-project-pages', fetch, PROJECT_PAGE_POPULATE, `filters[Slug][$eq]=${encodeURIComponent(slug)}`, {
-        timeoutMs: CMS_TIMEOUT_MS,
-      });
-      const entry = Array.isArray(entries) ? entries[0] : entries;
-      return toProjectPage(entry, import.meta.env.VITE_CMS_URL);
-    },
-    null
-  );
+export async function loadProjectPage(slug, fetch) {
+  const block = await loadContentBlock(`project page (${slug})`, async () => {
+    const entries = await loadFromStrapi('landing-project-pages', fetch, PROJECT_PAGE_POPULATE, `filters[Slug][$eq]=${encodeURIComponent(slug)}`, {
+      timeoutMs: CMS_TIMEOUT_MS,
+      limit: 1,
+    });
+    if (!Array.isArray(entries)) {
+      throw new Error('Unexpected response shape for landing-project-pages');
+    }
+    return toProjectPage(entries[0], import.meta.env.VITE_CMS_URL);
+  });
+
+  if (block.status === 'unavailable') return { status: 'unavailable' };
+  if (!block.data) return { status: 'not-found' };
+  return { status: 'ready', data: block.data };
+}
 
 export const loadProjectCaseStudies = (fetch, projectFilter = '') =>
   loadContentValue(
     `project case studies (${projectFilter || 'all'})`,
     async () => {
       const filter = projectFilter ? `filters[Project][UID][$eq]=${encodeURIComponent(projectFilter)}` : undefined;
-      const studies = await loadFromStrapi('case-study-dynamics', fetch, 'populate[CoverImage]=true&populate[Topics]=true', filter);
+      const studies = await loadFromStrapi('case-study-dynamics', fetch, 'populate[CoverImage]=true&populate[Topics]=true', filter, {
+        timeoutMs: CMS_TIMEOUT_MS,
+      });
       return (studies ?? []).map((study) => ({
-        city: { uid: study.Slug, label: study.Slug },
+        city: { uid: study.Slug, label: study.Title || study.Slug },
         abstract: study.Abstract,
         category: study.Topics?.[0]?.Title,
         image: study.CoverImage ?? null,

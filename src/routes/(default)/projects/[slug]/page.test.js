@@ -4,6 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { LANDING_PROJECT_PAGES } from '../../../../../cms/src/api/landing-project-page/lib/seed.js';
 import { SPARCCLE_HERO_DESCRIPTION_WHEN_OFF } from '$lib/content/feature-flags.js';
 import { toProjectPage } from '$lib/content/landing-project-page.js';
+import { catalogFlow } from '$stores/catalog-flow.js';
 import Page from './+page.svelte';
 
 vi.mock('../../landing-page/sections/SectionExplore.svelte', () => import('../../impacts/eu-scoreboard/components/Empty.test.fixture.svelte'));
@@ -13,6 +14,7 @@ const seededBySlug = Object.fromEntries(LANDING_PROJECT_PAGES.map((entry) => [en
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -29,6 +31,7 @@ test('renders seeded PROVIDE page from Strapi data with Avoid link, fallback cas
   const h1 = screen.getByRole('heading', { level: 1 });
   expect(h1.textContent).toContain('PROVIDE’s contribution to the Climate Risk Dashboard');
   expect(h1.textContent).not.toMatch(/Provider/i);
+  expect(screen.getByRole('heading', { level: 2, name: /Learn about PROVIDE/i })).toBeTruthy();
   expect(screen.getByRole('heading', { level: 2, name: 'Scenarios explained' })).toBeTruthy();
 
   expect(screen.getByRole('link', { name: /Avoiding future impacts/ }).getAttribute('href')).toBe('/impacts/avoid');
@@ -131,4 +134,82 @@ test('hides every empty or null section completely without empty headings or wra
   expect(container.querySelector('.border-dashed')).toBeNull();
   expect(container.querySelector('.bg-grass-25')).toBeNull();
   expect(screen.queryByText('CONSORTIUM')).toBeNull();
+});
+
+test('starts and stops catalogFlow and resets section state on client-side slug navigation', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const { rerender } = render(Page, {
+    data: {
+      projectPage: seededBySlug.rescue,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  expect(catalogFlow.start).not.toHaveBeenCalled();
+
+  const rescueToggle = screen.getByRole('button', { name: 'Show all 17 partners' });
+  await fireEvent.click(rescueToggle);
+  expect(rescueToggle.getAttribute('aria-expanded')).toBe('true');
+
+  await rerender({
+    data: {
+      projectPage: seededBySlug.provide,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  expect(catalogFlow.start).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole('button', { name: 'Show all 17 partners' }).getAttribute('aria-expanded')).toBe('false');
+
+  await rerender({
+    data: {
+      projectPage: seededBySlug.rescue,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  expect(catalogFlow.stop).toHaveBeenCalledTimes(1);
+});
+
+test('renders unavailable shell and fallback h1 when Hero is null', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  render(Page, {
+    data: {
+      projectPage: null,
+      caseStudies: [],
+      contentUnavailable: true,
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Project page temporarily unavailable' })).toBeTruthy();
+  expect(screen.getByRole('alert')).toBeTruthy();
+
+  cleanup();
+
+  const heroNullPage = toProjectPage({
+    Slug: 'headless',
+    Title: 'Headless Project',
+    ThemePreset: 'default',
+    Hero: null,
+    CaseStudies: {
+      Heading: 'Studies',
+      UseCmsCaseStudies: false,
+      Cards: [{ Title: 'Study One', Image: { url: '/uploads/s.jpg', alternativeText: 'Coastal flood defense' } }],
+    },
+  });
+
+  render(Page, {
+    data: {
+      projectPage: heroNullPage,
+      caseStudies: [],
+      featureFlags: { euScoreboard: false },
+    },
+  });
+
+  expect(screen.getByRole('heading', { level: 1, name: 'Headless Project' })).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'Coastal flood defense' })).toBeTruthy();
 });

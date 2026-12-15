@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { toProjectPage } from './landing-project-page.js';
+import { extractMetaDescription, toProjectPage } from './landing-project-page.js';
 
 const require = createRequire(import.meta.url);
 const { LANDING_PROJECT_PAGES } = require('../../../cms/src/api/landing-project-page/lib/seed.js');
@@ -22,27 +22,39 @@ describe('toProjectPage', () => {
     assert.equal(bySlug.provide.partners.partners.length, 17);
 
     assert.equal(bySlug.sparccle.theme.heroBg, 'bg-[#5A0F6B]');
+    assert.equal(bySlug.sparccle.learnAbout.highlights, null);
+    assert.doesNotMatch(bySlug.sparccle.explorer.heading, /PROVIDE/i);
     assert.equal(bySlug.sparccle.scenarios.showPlaceholder, true);
     assert.equal(bySlug.sparccle.tools.cards[0].path, '/impacts/eu-scoreboard');
     assert.equal(bySlug.sparccle.partners.partners.length, 13);
 
     assert.equal(bySlug.rescue.theme.heroBg, 'bg-[#205B4E]');
     assert.equal(bySlug.rescue.learnAbout.highlights.items.length, 4);
+    assert.equal(bySlug.rescue.scenarios.description, '');
+    assert.equal(bySlug.rescue.scenarios.link, null);
     assert.equal(bySlug.rescue.explorer, null);
     assert.equal(bySlug.rescue.tools, null);
     assert.equal(bySlug.rescue.partners.partners.length, 17);
   });
 
-  test('prefers uploaded Strapi media URLs over static fallback paths and sanitizes unsafe URLs', () => {
+  test('prefers uploaded Strapi media URLs over static fallback paths and sanitizes unsafe URLs and HTML', () => {
     const entry = {
-      Slug: 'new-project',
+      Slug: 'new-project / unsafe!',
       Title: 'New Project',
       ThemePreset: 'rescue',
       HeroLogo: { url: '/uploads/new-hero-logo.svg', alternativeText: 'New Hero' },
       HeroLogoUrl: '/img/fallback-logo.svg',
       Hero: {
         Title: 'New Hero Title',
-        Intro: 'Visit [site](javascript:alert(1)) or [docs](/methodology).',
+        Intro:
+          'Visit [site](javascript:alert(1)), [data](data:text/html,<script>1</script>), [proto](//evil.example/x), [backslash](/\\evil.example/x), [docs](/methodology), or [home](https://example.org). <script>alert(1)</script><img src=x onerror=alert(1)><svg onload=alert(1)>',
+      },
+      LearnAbout: {
+        Intro: {
+          Text: 'Inline <svg onload=alert(2)> and [bad](javascript:alert(2)) and [ok](/about).',
+          LinkLabel: 'Protocol relative',
+          LinkUrl: '//evil.example/phish',
+        },
       },
       Scenarios: {
         Heading: 'Scenarios',
@@ -57,23 +69,78 @@ describe('toProjectPage', () => {
         Heading: 'Tools',
         Cards: [
           { Path: 'javascript:alert(1)', Description: 'Should drop' },
+          { Path: '//evil.example/tool', Description: 'Should also drop' },
           { Path: '/impacts/custom', Description: 'Valid card' },
+        ],
+      },
+      CaseStudies: {
+        Heading: 'Case studies',
+        Cards: [
+          {
+            Title: 'Custom study',
+            Image: { url: '/uploads/study.jpg', alternativeText: 'Coastal flood barrier' },
+            Href: '/case-studies/custom',
+          },
         ],
       },
       Partners: null,
     };
 
     const page = toProjectPage(entry, CMS_URL);
+    assert.equal(page.hero.grainId, 'new-project-unsafe-hero-grain');
     assert.equal(page.hero.logoSrc, 'https://cms.example.test/uploads/new-hero-logo.svg');
     assert.equal(page.hero.logoAlt, 'New Hero');
+    assert.doesNotMatch(page.hero.introHtml, /javascript:|data:|\/\/evil\.example|<script|<img|<svg/i);
+    assert.match(page.hero.introHtml, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+    assert.match(page.hero.introHtml, /&lt;img src=x onerror=alert\(1\)&gt;/);
+    assert.match(page.hero.introHtml, /&lt;svg onload=alert\(1\)&gt;/);
+    assert.match(page.hero.introHtml, /<a href="\/methodology">docs<\/a>/);
+    assert.match(page.hero.introHtml, /<a href="https:\/\/example\.org" target="_blank" rel="noopener noreferrer">home<\/a>/);
+
+    assert.doesNotMatch(page.learnAbout.intro.html, /javascript:|<svg/i);
+    assert.match(page.learnAbout.intro.html, /&lt;svg onload=alert\(2\)&gt;/);
+    assert.match(page.learnAbout.intro.html, /<a href="\/about">ok<\/a>/);
+    assert.equal(page.learnAbout.intro.link, null);
+
     assert.equal(page.scenarios.imageSrc, 'https://cms.example.test/uploads/chart.png');
     assert.equal(page.scenarios.imageAlt, 'Uploaded chart');
     assert.equal(page.scenarios.link, null);
     assert.equal(page.tools.cards.length, 1);
     assert.equal(page.tools.cards[0].path, '/impacts/custom');
+    assert.equal(page.caseStudies.cards[0].imageAlt, 'Coastal flood barrier');
     assert.equal(page.partners, null);
-    assert.equal(page.learnAbout, null);
-    assert.equal(page.caseStudies, null);
+  });
+
+  test('rejects unsafe media URLs both with and without cmsUrl', () => {
+    const unsafe = toProjectPage(
+      {
+        Slug: 'media-test',
+        Title: 'Media test',
+        HeroLogo: { url: 'javascript:alert(1)' },
+        HeroLogoUrl: '//evil.example/logo.png',
+        Logo: { url: '/\\evil.example/logo.svg' },
+        Scenarios: {
+          Heading: 'Scenarios',
+          Description: 'Desc',
+          Image: { url: 'data:image/svg+xml,<svg/>' },
+          ImageUrl: 'javascript:alert(1)',
+        },
+      },
+      CMS_URL
+    );
+
+    assert.equal(unsafe.scenarios.imageSrc, null);
+
+    const noCmsUrl = toProjectPage({
+      Slug: 'no-cms-url',
+      Title: 'No CMS URL',
+      HeroLogo: { url: 'javascript:alert(1)' },
+      Logo: { url: '//evil.example/bad.png' },
+      HeroLogoUrl: '/img/valid.png',
+    });
+
+    assert.equal(noCmsUrl.hero?.logoSrc ?? null, null);
+    assert.equal(noCmsUrl.learnAbout, null);
   });
 
   test('returns null sections cleanly when optional components are empty or disabled', () => {
@@ -97,5 +164,15 @@ describe('toProjectPage', () => {
     assert.equal(emptySections.tools, null);
     assert.equal(emptySections.caseStudies, null);
     assert.equal(emptySections.partners, null);
+  });
+});
+
+describe('extractMetaDescription', () => {
+  test('strips HTML tags and truncates cleanly at word boundary', () => {
+    const longIntro = '<p><strong>PROVIDE</strong> delivers ' + 'overshoot impact analysis '.repeat(10) + 'and adaptation insights.</p>';
+    const desc = extractMetaDescription({ hero: { introHtml: longIntro } }, 120);
+    assert.ok(!desc.includes('<'));
+    assert.ok(desc.length <= 120);
+    assert.ok(desc.endsWith('…'));
   });
 });

@@ -73,3 +73,30 @@ test('renders nothing when partners is empty so no heading or gap appears', () =
   expect(screen.queryByText('Hidden heading')).toBeNull();
   expect(screen.queryByText('CONSORTIUM')).toBeNull();
 });
+
+test('applies target="_blank" only to external URLs and handles non-ASCII headings and empty summary cleanly', () => {
+  const { container } = render(ProjectPartners, {
+    heading: '———',
+    summary: '',
+    linkLabel: 'Internal directory',
+    linkHref: '/about#consortium',
+    partners: [
+      { name: 'External Org', fullName: '', country: '', linkUrl: 'https://external.example.org', coordinator: false },
+      { name: 'Internal Org', fullName: '', country: 'EU', linkUrl: '/projects/provide', coordinator: false },
+    ],
+  });
+
+  const list = container.querySelector('ul');
+  expect(list.id).toBe('consortium-partners');
+  expect(container.querySelector('br')).toBeNull();
+
+  const headerLink = screen.getByRole('link', { name: 'Internal directory' });
+  expect(headerLink.hasAttribute('target')).toBe(false);
+
+  const extLink = screen.getByRole('link', { name: 'External Org' });
+  expect(extLink.getAttribute('target')).toBe('_blank');
+  expect(extLink.getAttribute('rel')).toBe('noopener noreferrer');
+
+  const intLink = screen.getByRole('link', { name: 'Internal Org' });
+  expect(intLink.hasAttribute('target')).toBe(false);
+});

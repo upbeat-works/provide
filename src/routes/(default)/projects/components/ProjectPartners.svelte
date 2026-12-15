@@ -1,4 +1,6 @@
 <script>
+  import { externalLinkAttrs } from '$lib/content/safe-url.js';
+
   export let eyebrow = 'CONSORTIUM';
   export let heading = '';
   export let summary = '';
@@ -16,10 +18,11 @@
   $: hasMoreMobile = partners.length > visibleMobileCount;
   $: showAllText = (showAllLabel || 'Show all {count} partners').replace(/\{count\}/g, String(partners.length));
   $: showFewerText = showFewerLabel || 'Show fewer partners';
-  $: listId = `${(heading || 'consortium')
+  $: listSlug = (heading || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')}-partners`;
+    .replace(/^-|-$/g, '');
+  $: listId = `${listSlug || 'consortium'}-partners`;
 </script>
 
 {#if partners?.length}
@@ -31,15 +34,21 @@
         <h2 class="text-[28px] font-normal leading-[1.2] text-theme-800 md:text-[34px] lg:col-span-6">
           {heading}
         </h2>
-        <p class="text-base leading-6 text-theme-800 lg:col-span-6">
-          {summary}
-          {#if linkHref && linkLabel}
-            <br />
-            <a href={linkHref} target="_blank" rel="noopener noreferrer" class="font-semibold underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-base">
-              {linkLabel}
-            </a>
-          {/if}
-        </p>
+        {#if summary || (linkHref && linkLabel)}
+          <p class="text-base leading-6 text-theme-800 lg:col-span-6">
+            {summary}
+            {#if linkHref && linkLabel}
+              {#if summary}<br />{/if}
+              <a
+                href={linkHref}
+                {...externalLinkAttrs(linkHref)}
+                class="font-semibold underline decoration-from-font underline-offset-2 transition-colors hover:text-theme-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+              >
+                {linkLabel}
+              </a>
+            {/if}
+          </p>
+        {/if}
       </div>
 
       <ul id={listId} class="mt-8 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">
@@ -58,8 +67,7 @@
                   {#if partner.linkUrl}
                     <a
                       href={partner.linkUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      {...externalLinkAttrs(partner.linkUrl)}
                       class="underline decoration-theme-200 underline-offset-2 transition-colors hover:text-theme-base hover:decoration-theme-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
                     >
                       {partner.name}
@@ -72,11 +80,15 @@
                   <span class="shrink-0 rounded-full bg-[#602483] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.54px] text-white"> {coordinatorLabel} </span>
                 {/if}
               </div>
-              <p class="text-[11px] leading-[15px] text-[#5b7384]">{partner.fullName}</p>
+              {#if partner.fullName}
+                <p class="text-[11px] leading-[15px] text-[#5b7384]">{partner.fullName}</p>
+              {/if}
             </div>
-            <p class="mt-2 text-[10px] font-semibold uppercase tracking-[0.7px] text-[#7a96a8]">
-              {partner.country}
-            </p>
+            {#if partner.country}
+              <p class="mt-2 text-[10px] font-semibold uppercase tracking-[0.7px] text-[#5b7384]">
+                {partner.country}
+              </p>
+            {/if}
           </li>
         {/each}
       </ul>

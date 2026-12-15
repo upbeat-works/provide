@@ -45,11 +45,11 @@ export const catalogScenarioLabelsUrl = (ids) => {
   return `${joinUrl(ENV_URL_CONTENT, 'api/scenarios')}?${query}`;
 };
 
-export async function loadFromStrapi(path, fetch, populate = 'populate=*', qs, { signal, timeoutMs = CATALOG_TIMEOUT_MS } = {}) {
+export async function loadFromStrapi(path, fetch, populate = 'populate=*', qs, { signal, timeoutMs = CATALOG_TIMEOUT_MS, limit = 9999 } = {}) {
   if (typeof ENV_URL_CONTENT === 'undefined') {
     throw new Error('Content URL is not defined. Check environment variables.');
   }
-  const url = `${ENV_URL_CONTENT}/api/${path}?${populate}&locale=${CMS_LOCALE}&pagination[limit]=9999${qs ? `&${qs}` : ''}`;
+  const url = `${ENV_URL_CONTENT}/api/${path}?${populate}&locale=${CMS_LOCALE}&pagination[limit]=${limit}${qs ? `&${qs}` : ''}`;
   const data = await requestJson(url, { fetch, signal, timeoutMs });
   return data.data;
 }

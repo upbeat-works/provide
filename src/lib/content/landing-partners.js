@@ -1,31 +1,9 @@
+import { resolveMediaUrl, sanitizeUrl } from './safe-url.js';
+
 export const DEFAULT_MOBILE_INITIAL_COUNT = 5;
 
 const DEFAULT_SHOW_ALL_LABEL = 'Show all {count} partners';
 const DEFAULT_SHOW_FEWER_LABEL = 'Show fewer partners';
-
-/** Allow only http(s) URLs or root-relative paths. */
-function sanitizeUrl(value) {
-  if (typeof value !== 'string') return '';
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-  if (trimmed.startsWith('/')) return trimmed;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  return '';
-}
-
-function resolveMediaUrl(url, cmsUrl) {
-  if (typeof url !== 'string' || !url.trim()) return null;
-  const trimmed = url.trim();
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (typeof cmsUrl === 'string' && cmsUrl.trim()) {
-    try {
-      return new URL(trimmed, cmsUrl).href;
-    } catch {
-      return null;
-    }
-  }
-  return trimmed;
-}
 
 function toOrder(value) {
   if (value === null || value === undefined || value === '') return Number.MAX_SAFE_INTEGER;
