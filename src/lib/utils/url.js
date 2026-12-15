@@ -168,5 +168,9 @@ export function buildURL(url, params = {}) {
 }
 
 export function checkCurrentLink(href, page) {
-  return page?.url?.pathname === href || page?.url?.pathname?.startsWith(href);
+  if (!href || !page?.url?.pathname) return false;
+  const pathname = page.url.pathname.replace(/\/+$/, '') || '/';
+  const target = href.replace(/\/+$/, '') || '/';
+  if (target === '/') return pathname === '/';
+  return pathname === target || pathname.startsWith(`${target}/`);
 }

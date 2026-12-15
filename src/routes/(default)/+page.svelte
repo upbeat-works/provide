@@ -46,9 +46,13 @@
     {/if}
   </div>
 </div>
-<div class="bg-gold-50 border-t border-contour-weakest py-24">
-  <div class="mx-auto max-w-7xl px-6">
-    <SectionCaseStudies {caseStudies} />
-    <SectionProject content={projectSection} />
+{#if caseStudies.length || projectSection}
+  <div class="bg-gold-50 border-t border-contour-weakest py-24">
+    <div class="mx-auto max-w-7xl px-6">
+      {#if caseStudies.length}
+        <SectionCaseStudies {caseStudies} />
+      {/if}
+      <SectionProject content={projectSection} />
+    </div>
   </div>
-</div>
+{/if}

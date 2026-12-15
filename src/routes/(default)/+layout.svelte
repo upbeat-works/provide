@@ -45,7 +45,7 @@
 <ThemeProvider theme="light">
   <div class="grid grid-rows-[auto_1fr_auto] h-screen flex-col" style:padding-top="var(--scoreboard-preview-height, 0px)">
     <Header />
-    <div bind:this={scrollEl} class="relative overflow-y-auto scroll-smooth motion-reduce:scroll-auto">
+    <div bind:this={scrollEl} data-layout-scroll class="relative overflow-y-auto scroll-smooth motion-reduce:scroll-auto">
       <main>
         <slot />
       </main>
