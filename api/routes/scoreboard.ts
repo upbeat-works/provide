@@ -15,6 +15,7 @@ import {
   fetchImpactGeoRaster,
   ImpactGeoConfigurationError,
   ImpactGeoCoverageNotFoundError,
+  ImpactGeoUpstreamError,
   scseSpatialConfig,
 } from '../views/impact-geo';
 
@@ -126,6 +127,18 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
       if (reason instanceof ImpactGeoCoverageNotFoundError) {
         c.header('cache-control', 'no-store');
         return c.json(emptyRasterMapResult(indicator));
+      }
+      if (reason instanceof ImpactGeoUpstreamError) {
+        console.error('Map data unavailable', {
+          path: c.req.path,
+          sector: c.req.query('sector'),
+          reasonName: reason.name,
+          code: reason.code,
+          operation: reason.operation,
+          upstreamStatus: reason.upstreamStatus,
+        });
+        c.header('cache-control', 'no-store');
+        return c.json({ error: 'Map data unavailable' }, reason.code === 'MAP_TIMEOUT' ? 504 : 502);
       }
       return failure(c, 'Map data unavailable', reason);
     }

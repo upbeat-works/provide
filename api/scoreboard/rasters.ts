@@ -22,7 +22,10 @@ export async function rasterMapResult(response: Response, definition: RasterMapI
   if (raster.length !== width * height) throw new Error('Map service returned an unexpected scoreboard raster size');
 
   const rawNoData = image.getGDALNoData();
-  const noData = rawNoData == null ? undefined : Number(rawNoData);
+  const parsedNoData = rawNoData == null ? undefined : Number(rawNoData);
+  const noData = parsedNoData !== undefined && raster instanceof Float32Array
+    ? Math.fround(parsedNoData)
+    : parsedNoData;
   const data: Array<Array<number | null>> = Array.from({ length: width }, () => Array(height).fill(null));
   for (let row = 0; row < height; row += 1) {
     const latitude = height - row - 1;

@@ -57,7 +57,6 @@ export class ImpactGeoConfigurationError extends Error {
 }
 
 const MAP_TIMEOUT_MS = 30_000;
-const LOCAL_HTTP_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function coverageIdSegment(value: string): string {
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -74,10 +73,8 @@ function parseSpatialBaseUrl(rawUrl: string): URL {
   if (parsed.username || parsed.password) {
     throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must not contain embedded credentials');
   }
-  const isHttps = parsed.protocol === 'https:';
-  const isLocalHttp = parsed.protocol === 'http:' && LOCAL_HTTP_HOSTS.has(parsed.hostname);
-  if (!isHttps && !isLocalHttp) {
-    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must use https (http is allowed only for localhost)');
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must use http or https');
   }
   return parsed;
 }
@@ -127,7 +124,7 @@ export function buildRastersLookupUrl(config: ScseSpatialConfig): URL {
   const base = parseSpatialBaseUrl(config.url);
   const basePath = base.pathname.replace(/\/$/, '');
   const url = new URL(`${basePath}/v1/${encodeURIComponent(config.platform)}/rasters`, base.origin);
-  url.search = 'limit=1';
+  url.search = 'limit=2';
   return url;
 }
 
@@ -150,8 +147,6 @@ export function resolveGeoTiffUrl(baseUrl: string, geotiffPath: string): URL {
   if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
     throw invalid('invalid path segment');
   }
-  if (segments[0] === 'data') segments.shift();
-  if (segments.length === 0) throw invalid('missing file path');
 
   const basePath = base.pathname.replace(/\/$/, '');
   const dataRoot = new URL(`${basePath}/data/`, base.origin);
@@ -272,9 +267,9 @@ export async function fetchImpactGeoRaster(
           operation: 'LookupRaster',
         });
       }
-      let payload: { results?: Array<{ geotiff_path?: unknown }> };
+      let payload: { results?: Array<{ id?: unknown; geotiff_path?: unknown }>; total?: unknown };
       try {
-        payload = (await response.json()) as { results?: Array<{ geotiff_path?: unknown }> };
+        payload = (await response.json()) as { results?: Array<{ id?: unknown; geotiff_path?: unknown }>; total?: unknown };
       } catch {
         throw new ImpactGeoUpstreamError('Map service returned an invalid JSON lookup response', {
           code: 'MAP_INVALID_RESPONSE',
@@ -289,6 +284,17 @@ export async function fetchImpactGeoRaster(
       }
       if (payload.results.length === 0) {
         throw new ImpactGeoCoverageNotFoundError(`No map layer found for ${params.indicator} (${params.scenario}, ${params.year})`);
+      }
+      const total = typeof payload.total === 'number' ? payload.total : payload.results.length;
+      if (total > 1 || payload.results.length > 1) {
+        console.warn(JSON.stringify({
+          event: 'map_duplicate_rasters',
+          platform: config.platform,
+          hierarchyId: config.hierarchyId,
+          total,
+          ids: payload.results.map((entry) => entry?.id).filter((id) => id !== undefined),
+          parameters: buildRasterParameters(params),
+        }));
       }
       const rawPath = payload.results[0]?.geotiff_path;
       if (rawPath === null || rawPath === undefined || rawPath === '') {

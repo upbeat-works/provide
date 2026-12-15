@@ -24,6 +24,19 @@ test('decodes a north-up raster into the grid used by map rendering and download
   });
 });
 
+test('treats Float32 GDAL_NODATA values like 1e20 and non-finite values as null', async () => {
+  const tiff = writeArrayBuffer(new Float32Array([3, 1e20, Infinity, 2]), {
+    width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+    GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '1e20',
+  });
+  const grid = await loadImpactGeoGrid(
+    'https://app.test/api/impact-geo/',
+    params,
+    async () => new Response(tiff, { headers: { 'content-type': 'image/tiff' } }),
+  );
+  expect(grid.data).toEqual([[null, 3], [2, null]]);
+});
+
 test('preserves cell values and missing cells when comparing decoded scenarios', async () => {
   const first = await loadImpactGeoGrid('https://app.test/first', params, async () => response());
   const second = await loadImpactGeoGrid('https://app.test/second', params, async () => response([5, 4, -9999, 7]));

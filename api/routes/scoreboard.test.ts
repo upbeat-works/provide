@@ -250,7 +250,7 @@ describe('scoreboard requests', () => {
         grid: { coordinatesOrigin: [11, 21], resolution: 2, data: [[1, 3], [2, null]] },
         metadata: { unit: '°C' },
       });
-      expect(String(fetcher.mock.calls[0][0])).toBe('https://spatial.test/v1/sparccle/rasters?limit=1');
+      expect(String(fetcher.mock.calls[0][0])).toBe('https://spatial.test/v1/sparccle/rasters?limit=2');
       expect(JSON.parse(String((fetcher.mock.calls[0][1] as RequestInit).body))).toEqual({
         hierarchy_id: 3,
         parameters: {
@@ -290,6 +290,74 @@ describe('scoreboard requests', () => {
     const { api } = await import('../index');
     const response = await api.request(rasterMapPath(), {}, { ...env, SCSE_SPATIAL_URL: undefined });
     expect(response.status).toBe(503);
+  });
+
+  test('normalizes Float32 GDAL_NODATA fill values such as 1e20 to null in scoreboard rasters', async () => {
+    configureRaster();
+    const tiff = writeArrayBuffer(new Float32Array([3, 1e20, 1, 2]), {
+      width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+      GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '1e20',
+    });
+    let calls = 0;
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async () => {
+      calls += 1;
+      if (calls === 1) return Response.json({ results: [{ geotiff_path: 'sparccle/germany_2030.tif' }] });
+      return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+    }) as typeof fetch;
+
+    try {
+      const response = await request(rasterMapPath());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        status: 'ready',
+        grid: { data: [[1, 3], [2, null]] },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('returns 504 on scse-spatial timeout and logs structured upstream details for raster errors', async () => {
+    configureRaster();
+    const impactGeo = await import('../views/impact-geo');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(impactGeo, 'fetchImpactGeoRaster');
+
+    try {
+      fetchSpy.mockRejectedValueOnce(new impactGeo.ImpactGeoUpstreamError('Timed out', {
+        code: 'MAP_TIMEOUT',
+        timeoutMs: 30000,
+        operation: 'LookupRaster',
+      }));
+      const timeoutResponse = await request(rasterMapPath());
+      expect(timeoutResponse.status).toBe(504);
+      expect(timeoutResponse.headers.get('cache-control')).toBe('no-store');
+      expect(await timeoutResponse.json()).toEqual({ error: 'Map data unavailable' });
+      expect(errorLog).toHaveBeenCalledWith('Map data unavailable', expect.objectContaining({
+        code: 'MAP_TIMEOUT',
+        operation: 'LookupRaster',
+        reasonName: 'ImpactGeoUpstreamError',
+      }));
+
+      errorLog.mockClear();
+      fetchSpy.mockRejectedValueOnce(new impactGeo.ImpactGeoUpstreamError('Asset missing', {
+        code: 'MAP_ASSET_NOT_FOUND',
+        upstreamStatus: 404,
+        operation: 'FetchGeoTiff',
+      }));
+      const upstreamResponse = await request(rasterMapPath());
+      expect(upstreamResponse.status).toBe(502);
+      expect(upstreamResponse.headers.get('cache-control')).toBe('no-store');
+      expect(errorLog).toHaveBeenCalledWith('Map data unavailable', expect.objectContaining({
+        code: 'MAP_ASSET_NOT_FOUND',
+        operation: 'FetchGeoTiff',
+        upstreamStatus: 404,
+      }));
+    } finally {
+      fetchSpy.mockRestore();
+      errorLog.mockRestore();
+    }
   });
 
   test('accepts a country when its boundary source has no regional features', async () => {

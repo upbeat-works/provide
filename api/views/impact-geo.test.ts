@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { writeArrayBuffer } from 'geotiff';
 import {
   buildRasterParameters,
@@ -53,15 +53,15 @@ test('validates scse-spatial configuration and rejects unsafe URLs', () => {
   });
 
   expect(scseSpatialConfig({
-    SCSE_SPATIAL_URL: 'http://localhost:8000',
+    SCSE_SPATIAL_URL: 'http://scse-spatial:8000',
     SCSE_SPATIAL_PLATFORM: 'sparccle',
     SCSE_SPATIAL_HIERARCHY_ID: '12',
-  }).url).toBe('http://localhost:8000');
+  }).url).toBe('http://scse-spatial:8000');
 
   for (const invalid of [
     {},
-    { SCSE_SPATIAL_URL: 'http://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'https://user:pass@spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
+    { SCSE_SPATIAL_URL: 'file:///etc/passwd', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'ftp://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: '../bad', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '0' },
@@ -75,16 +75,16 @@ test('builds exact normalized scse-spatial lookup parameters and URL', () => {
   expect(coverageIdSegment('Stabilisation at 1.5 °C')).toBe('stabilisation-at-1-5-c');
   expect(buildRasterParameters(params)).toEqual(expectedParameters);
   const url = buildRastersLookupUrl(spatial);
-  expect(url.href).toBe('https://spatial.test/v1/provide/rasters?limit=1');
+  expect(url.href).toBe('https://spatial.test/v1/provide/rasters?limit=2');
 });
 
-test('locks down resolveGeoTiffUrl to relative same-origin /data/ paths', () => {
+test('locks down resolveGeoTiffUrl to relative same-origin /data/ paths without stripping data/', () => {
   expect(resolveGeoTiffUrl('https://spatial.test', 'provide/cameroon_2030.tif').href)
     .toBe('https://spatial.test/data/provide/cameroon_2030.tif');
-  expect(resolveGeoTiffUrl('https://spatial.test', '/data/provide/cameroon_2030.tif').href)
-    .toBe('https://spatial.test/data/provide/cameroon_2030.tif');
-  expect(resolveGeoTiffUrl('https://spatial.test/sub', 'data/a.tif').href)
-    .toBe('https://spatial.test/sub/data/a.tif');
+  expect(resolveGeoTiffUrl('https://spatial.test', 'data/a.tif').href)
+    .toBe('https://spatial.test/data/data/a.tif');
+  expect(resolveGeoTiffUrl('https://spatial.test/sub', 'provide/a.tif').href)
+    .toBe('https://spatial.test/sub/data/provide/a.tif');
 
   for (const unsafe of [
     '',
@@ -138,7 +138,7 @@ describe('scse-spatial two-hop raster fetch', () => {
     const response = await fetchImpactGeoRaster(spatial, params, fetcher);
     expect(calls).toHaveLength(2);
     expect(calls[0]).toMatchObject({
-      url: 'https://spatial.test/v1/provide/rasters?limit=1',
+      url: 'https://spatial.test/v1/provide/rasters?limit=2',
       method: 'PATCH',
       redirect: 'manual',
     });
@@ -152,6 +152,39 @@ describe('scse-spatial two-hop raster fetch', () => {
       redirect: 'manual',
     });
     expect(await response.arrayBuffer()).toEqual(tiff);
+  });
+
+  test('warns when Hop 1 returns duplicate rasters and still streams the first match', async () => {
+    const warn = spyOn(console, 'warn').mockImplementation(() => {});
+    let step = 0;
+    const fetcher = (async () => {
+      step += 1;
+      if (step === 1) {
+        return Response.json({
+          results: [
+            { id: 101, geotiff_path: 'provide/first.tif' },
+            { id: 102, geotiff_path: 'provide/second.tif' },
+          ],
+          total: 2,
+        });
+      }
+      return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+    }) as typeof fetch;
+
+    try {
+      const response = await fetchImpactGeoRaster(spatial, params, fetcher);
+      expect(await response.arrayBuffer()).toEqual(tiff);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({
+        event: 'map_duplicate_rasters',
+        platform: 'provide',
+        hierarchyId: 3,
+        total: 2,
+        ids: [101, 102],
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test('maps empty Hop 1 results or null geotiff_path to CoverageNotFoundError', async () => {

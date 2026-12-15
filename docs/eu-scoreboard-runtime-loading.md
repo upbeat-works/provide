@@ -36,9 +36,9 @@ Each choropleth indicator's `variable` is the exact ixmp4 query name. Its option
 are built. Chart `data.unit` accepts one unit for every variable or an object
 keyed by role, such as `{ "x": "°C", "y": "°C", "size": "days/yr" }`.
 Neither setting converts values. Raster
-indicators provide their GeoServer indicator, reference, time, spatial and unit
+indicators provide their `scse-spatial` indicator, reference, time, spatial and unit
 fields. An optional scenario `rasterName` maps an ixmp4 scenario ID to its
-GeoServer name. An indicator's `name` remains the filter label and URL choice.
+`scse-spatial` scenario name. An indicator's `name` remains the filter label and URL choice.
 
 Chart URLs and embeds keep their existing chart fields. They do not require an
 indicator. Opening the ranking view clears the region choice and returns to Europe.

@@ -7,6 +7,7 @@ import { api } from './api/index.ts';
 import { schema } from './api/db/index.ts';
 import { pgBaseConfig, DB_SCHEMA } from './api/db/connection.ts';
 import { apiServerOptions } from './api/server-options.ts';
+import { ImpactGeoConfigurationError, scseSpatialConfig } from './api/views/impact-geo.ts';
 
 // One shared pool; every connection pins the search_path to the API's schema so
 // the unqualified tables resolve to (and migrations land in) `catalog`.
@@ -36,5 +37,20 @@ app.route('/', api);
 
 const port = Number(process.env.PORT ?? 8080);
 console.log(`PROVIDE API listening on http://0.0.0.0:${port}`);
+if (!process.env.SCSE_SPATIAL_URL?.trim()) {
+  console.log('Maps: disabled (SCSE_SPATIAL_URL not set)');
+} else {
+  try {
+    const maps = scseSpatialConfig({
+      SCSE_SPATIAL_URL: process.env.SCSE_SPATIAL_URL,
+      SCSE_SPATIAL_PLATFORM: process.env.SCSE_SPATIAL_PLATFORM,
+      SCSE_SPATIAL_HIERARCHY_ID: process.env.SCSE_SPATIAL_HIERARCHY_ID,
+    });
+    console.log(`Maps: scse-spatial (${new URL(maps.url).host}, platform=${maps.platform}, hierarchyId=${maps.hierarchyId})`);
+  } catch (error) {
+    const detail = error instanceof ImpactGeoConfigurationError ? error.message : 'invalid SCSE_SPATIAL_* configuration';
+    console.warn(`Maps: misconfigured (${detail})`);
+  }
+}
 
 export default apiServerOptions(app.fetch, port);

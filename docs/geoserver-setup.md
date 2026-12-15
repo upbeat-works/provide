@@ -12,14 +12,14 @@ SCSE_SPATIAL_PLATFORM=provide
 SCSE_SPATIAL_HIERARCHY_ID=3
 ```
 
-- `SCSE_SPATIAL_URL` must use `https:` (`http:` is allowed only for `localhost`, `127.0.0.1`, or `[::1]`) and must not contain embedded credentials.
+- `SCSE_SPATIAL_URL` must use `https:` or `http:` (supporting internal cluster addresses such as `http://scse-spatial:8000`) and must not contain embedded credentials.
 - `SCSE_SPATIAL_PLATFORM` selects the platform under `/v1/{platform}/rasters`.
 - `SCSE_SPATIAL_HIERARCHY_ID` must be a positive integer raster hierarchy ID.
 
 For each map request, the API performs two anonymous hops within one shared 30-second header deadline:
 
-1. `PATCH {SCSE_SPATIAL_URL}/v1/{platform}/rasters?limit=1` with `{ hierarchy_id, parameters }` using normalized slug segments (`scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `50th-percentile`, and integer `year`).
-2. `GET {SCSE_SPATIAL_URL}/data/{geotiff_path}` (same-origin relative path under `/data/`, `redirect: 'manual'`), streaming the GeoTIFF back to the caller.
+1. `PATCH {SCSE_SPATIAL_URL}/v1/{platform}/rasters?limit=2` with `{ hierarchy_id, parameters }` using normalized slug segments (`scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `50th-percentile`, and integer `year`). Duplicate matches (`total > 1`) log a `map_duplicate_rasters` warning and proceed with the first result.
+2. `GET {SCSE_SPATIAL_URL}/data/{geotiff_path}` (same-origin relative path under `/data/`, `redirect: 'manual'`, without stripping path segments), streaming the GeoTIFF back to the caller.
 
 ## API contract
 

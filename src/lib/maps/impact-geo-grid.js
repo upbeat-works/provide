@@ -1,7 +1,7 @@
 import { fromArrayBuffer } from 'geotiff';
 
 function isNoData(value, noData) {
-  return Number.isNaN(value) || (noData != null && value === noData);
+  return !Number.isFinite(value) || (noData != null && value === noData);
 }
 
 export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
@@ -35,7 +35,10 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
     throw new Error('Map service returned an unexpected raster size');
   }
   const rawNoData = image.getGDALNoData();
-  const noData = rawNoData == null ? undefined : Number(rawNoData);
+  const parsedNoData = rawNoData == null ? undefined : Number(rawNoData);
+  const noData = parsedNoData !== undefined && values instanceof Float32Array
+    ? Math.fround(parsedNoData)
+    : parsedNoData;
   const data = Array.from({ length: width }, () => Array(height).fill(null));
   for (let row = 0; row < height; row += 1) {
     const latitude = height - row - 1;

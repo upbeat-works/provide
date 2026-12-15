@@ -102,7 +102,7 @@ not need to be saved in a topic and topic edits do not change it.
 | `scenario` | Exact source scenario ID, such as `CurrentPolicies`. |
 | `region` | Country name, such as `Austria`, or `all` for Europe. |
 | `year` | Four-digit year, such as `2050`. |
-| `rasterScenario` | Raster maps only: the scenario's GeoServer layer name, the topic's `rasterName` for that scenario. Omit it when the layer is named by the scenario ID. |
+| `rasterScenario` | Raster maps only: the scenario's `scse-spatial` layer name, the topic's `rasterName` for that scenario. Omit it when the layer is named by the scenario ID. |
 
 The EU Scoreboard's map legend has a **Copy embed link** button that builds this
 link for the map on screen. To build one yourself:
