@@ -8,7 +8,6 @@
   import SectionAnalysis from '../../landing-page/sections/SectionAnalysis.svelte';
   import SectionCaseStudies from '../../landing-page/sections/SectionCaseStudies.svelte';
   import { PROVIDE_PROJECT } from '../project-data.js';
-  import { resolvePartnersSection } from '$lib/content/landing-partners.js';
   import { PATH_IMPACT, PATH_AVOID } from '$config';
   import { catalogFlow } from '$stores/catalog-flow.js';
   import { RUNTIME_GEOGRAPHIES } from '$stores/meta.js';
@@ -51,7 +50,6 @@
     const indicator = $RUNTIME_CATALOG_SELECTION.indicator;
     if (indicator) await catalogFlow.chooseIndicator(indicator);
   }
-  $: partnersSection = resolvePartnersSection(data?.partnersSection, PROVIDE_PROJECT.partnersSection);
 </script>
 
 <ProjectHero {...PROVIDE_PROJECT.hero} />
@@ -76,4 +74,6 @@
   </div>
 </div>
 
-<ProjectPartners {...partnersSection} />
+{#if data?.partnersSection?.partners?.length}
+  <ProjectPartners {...data.partnersSection} />
+{/if}

@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_MOBILE_INITIAL_COUNT, resolvePartnersSection, toPartnersSection } from './landing-partners.js';
+import { DEFAULT_MOBILE_INITIAL_COUNT, toPartnersSection } from './landing-partners.js';
 
 const CMS_URL = 'https://cms.example.test';
 
@@ -89,15 +89,5 @@ describe('toPartnersSection', () => {
     assert.equal(toPartnersSection({}, CMS_URL), null);
     assert.equal(toPartnersSection({ Block: { Heading: 'Empty', Partners: [] } }, CMS_URL), null);
     assert.equal(toPartnersSection({ Block: { Heading: 'Blank', Partners: [{ Name: '   ' }] } }, CMS_URL), null);
-  });
-});
-
-describe('resolvePartnersSection', () => {
-  test('prefers Strapi section when present and falls back when null or undefined', () => {
-    const cms = toPartnersSection(entry, CMS_URL);
-    const fallback = { heading: 'Fallback partners', partners: [{ name: 'Fallback' }] };
-    assert.equal(resolvePartnersSection(cms, fallback), cms);
-    assert.equal(resolvePartnersSection(null, fallback), fallback);
-    assert.equal(resolvePartnersSection(undefined, fallback), fallback);
   });
 });

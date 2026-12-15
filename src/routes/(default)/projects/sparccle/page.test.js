@@ -11,13 +11,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies and 13 partners', async () => {
+test('opens the EU Scoreboard tool, renders SPARCCLE placeholder case studies, and hides partners when Strapi returns null', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   // Even when Strapi returns PROVIDE city case studies, SPARCCLE shows its own placeholder cards.
   render(Page, {
     data: {
       caseStudies: [{ city: { uid: 'nassau', label: 'Nassau' }, abstract: 'Heat', category: 'Adaptation', image: null }],
       projectSection: null,
+      partnersSection: null,
     },
   });
 
@@ -31,18 +32,11 @@ test('opens the EU Scoreboard tool and renders SPARCCLE placeholder case studies
   expect(screen.getByText('[Stress-test scenario 2]')).toBeTruthy();
   expect(screen.getByText('[Stress-test scenario 3]')).toBeTruthy();
 
-  expect(screen.getByRole('heading', { level: 2, name: 'The SPARCCLE partners' })).toBeTruthy();
-  expect(screen.getByText('IIASA')).toBeTruthy();
-  expect(screen.getByText('COORDINATOR')).toBeTruthy();
-  expect(screen.getByText('IOŚ-PIB / CAKE-KOBiZE')).toBeTruthy();
-
-  const toggle = screen.getByRole('button', { name: 'Show all 13 partners' });
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');
-  await fireEvent.click(toggle);
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryByText('CONSORTIUM')).toBeNull();
+  expect(screen.queryByRole('heading', { name: /partners/i })).toBeNull();
 });
 
-test('uses Strapi partnersSection on SPARCCLE when provided', () => {
+test('renders Strapi partnersSection on SPARCCLE with coordinator highlight and mobile toggle', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   render(Page, {
     data: {
@@ -55,13 +49,21 @@ test('uses Strapi partnersSection on SPARCCLE when provided', () => {
         linkLabel: '',
         linkHref: '',
         coordinatorLabel: 'COORDINATOR',
-        mobileInitialCount: 2,
-        partners: [{ name: 'Strapi IIASA', fullName: 'IIASA', country: 'AUSTRIA', coordinator: true }],
+        mobileInitialCount: 1,
+        partners: [
+          { name: 'Strapi IIASA', fullName: 'IIASA', country: 'AUSTRIA', coordinator: true },
+          { name: 'Strapi PIK', fullName: 'PIK', country: 'GERMANY', coordinator: false },
+        ],
       },
     },
   });
 
   expect(screen.getByRole('heading', { level: 2, name: 'Strapi SPARCCLE partners' })).toBeTruthy();
+  expect(screen.getByText('COORDINATOR')).toBeTruthy();
   expect(screen.getByText('Strapi IIASA')).toBeTruthy();
-  expect(screen.queryByText('E3M')).toBeNull();
+
+  const toggle = screen.getByRole('button', { name: 'Show all 2 partners' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  await fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
 });

@@ -94,7 +94,3 @@ export function toPartnersSection(entry, cmsUrl) {
     partners,
   };
 }
-
-export function resolvePartnersSection(cmsSection, fallbackSection) {
-  return cmsSection ?? fallbackSection;
-}

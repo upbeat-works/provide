@@ -11,9 +11,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('renders PROVIDE project page without the Provider typo and with tool, fallback case studies, and 17 partners', async () => {
+test('renders PROVIDE project page without the Provider typo and hides partners when Strapi returns null', () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
-  render(Page, { data: { caseStudies: [], projectSection: null } });
+  render(Page, { data: { caseStudies: [], projectSection: null, partnersSection: null } });
 
   const h1 = screen.getByRole('heading', { level: 1 });
   expect(h1.textContent).toContain('PROVIDE’s contribution to the Climate Risk Dashboard');
@@ -26,19 +26,12 @@ test('renders PROVIDE project page without the Provider typo and with tool, fall
   expect(screen.getByText('Lisbon')).toBeTruthy();
   expect(screen.getByText('Islamabad')).toBeTruthy();
 
-  expect(screen.getByRole('heading', { level: 2, name: 'The PROVIDE partners' })).toBeTruthy();
-  expect(screen.getByText('HU Berlin')).toBeTruthy();
-  expect(screen.getByText('COORDINATOR')).toBeTruthy();
-  expect(screen.getByText('Uni Hamburg')).toBeTruthy();
-
-  const toggle = screen.getByRole('button', { name: 'Show all 17 partners' });
-  expect(toggle.getAttribute('aria-expanded')).toBe('false');
-  await fireEvent.click(toggle);
-  expect(toggle.getAttribute('aria-expanded')).toBe('true');
-  expect(toggle.textContent).toContain('Show fewer partners');
+  expect(screen.queryByText('CONSORTIUM')).toBeNull();
+  expect(screen.queryByRole('heading', { name: /partners/i })).toBeNull();
+  expect(screen.queryByRole('button', { name: /partners/i })).toBeNull();
 });
 
-test('uses Strapi partnersSection when provided and falls back when null', () => {
+test('renders Strapi partnersSection on PROVIDE with coordinator highlight and mobile expand toggle', async () => {
   vi.stubGlobal('matchMedia', () => ({ matches: true }));
   render(Page, {
     data: {
@@ -63,6 +56,10 @@ test('uses Strapi partnersSection when provided and falls back when null', () =>
   expect(screen.getByRole('heading', { level: 2, name: 'Strapi PROVIDE partners' })).toBeTruthy();
   expect(screen.getByText('HOST')).toBeTruthy();
   expect(screen.getByText('Strapi Lead')).toBeTruthy();
-  expect(screen.queryByText('HU Berlin')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Show all 2 partners' })).toBeTruthy();
+
+  const toggle = screen.getByRole('button', { name: 'Show all 2 partners' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  await fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(toggle.textContent).toContain('Show fewer partners');
 });

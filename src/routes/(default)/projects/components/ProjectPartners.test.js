@@ -60,3 +60,16 @@ test('omits the mobile toggle button when partners fit within mobileInitialCount
 
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+test('renders nothing when partners is empty so no heading or gap appears', () => {
+  const { container } = render(ProjectPartners, {
+    eyebrow: 'CONSORTIUM',
+    heading: 'Hidden heading',
+    summary: 'Hidden summary',
+    partners: [],
+  });
+
+  expect(container.querySelector('section')).toBeNull();
+  expect(screen.queryByText('Hidden heading')).toBeNull();
+  expect(screen.queryByText('CONSORTIUM')).toBeNull();
+});
