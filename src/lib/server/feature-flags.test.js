@@ -24,25 +24,21 @@ test('reads euScoreboard and custom Strapi alternative copy from feature-flag', 
       Response.json({
         data: {
           euScoreboard: true,
-          homeHeroTextWhenOff: 'Custom home hero',
           homeProjectIntroWhenOff: 'Custom project intro',
           aboutSparccleTextWhenOff: 'Custom about note',
-          sparccleHeroTextWhenOff: 'Custom sparccle hero',
         },
       }),
     cacheTtlMs: 0,
   });
   expect(flags).toEqual({
     euScoreboard: true,
-    homeHeroTextWhenOff: 'Custom home hero',
     homeProjectIntroWhenOff: 'Custom project intro',
     aboutSparccleTextWhenOff: 'Custom about note',
-    sparccleHeroTextWhenOff: 'Custom sparccle hero',
   });
 
   resetFeatureFlagsCache();
   flags = await loadFeatureFlags({
-    fetch: async () => Response.json({ data: { euScoreboard: false, homeHeroTextWhenOff: '   ', aboutSparccleTextWhenOff: '' } }),
+    fetch: async () => Response.json({ data: { euScoreboard: false, homeProjectIntroWhenOff: '   ', aboutSparccleTextWhenOff: '' } }),
     cacheTtlMs: 0,
   });
   expect(flags).toEqual({

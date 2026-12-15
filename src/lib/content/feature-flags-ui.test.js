@@ -27,7 +27,7 @@ const aboutBlocks = [
   },
 ];
 
-test('shows default alternative copy and strips SPARCCLE/Scoreboard mentions when flag is off', () => {
+test('keeps home hero EU wording unchanged and replaces SPARCCLE copy when flag is off', () => {
   render(Fixture, {
     data: { featureFlags: { euScoreboard: false } },
     showHero: true,
@@ -36,22 +36,21 @@ test('shows default alternative copy and strips SPARCCLE/Scoreboard mentions whe
     aboutBlocks,
   });
 
-  expect(screen.getByText(DEFAULT_ALT_TEXT.homeHeroTextWhenOff)).toBeTruthy();
-  expect(screen.queryByText(/explore EU risks/i)).toBeNull();
+  expect(screen.getByText('Compare scenarios, explore EU risks, and export evidence for your reports.')).toBeTruthy();
   expect(screen.queryByRole('link', { name: 'EU Scoreboard' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'Visit SPARCCLE' })).toBeNull();
+  expect(screen.getByText(/EU focused indicators/)).toBeTruthy();
   expect(screen.getByText(DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff)).toBeTruthy();
   expect(screen.queryByRole('heading', { name: 'SPARCCLE' })).toBeNull();
   expect(screen.getByRole('heading', { name: 'PROVIDE' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'PROVIDE' }).getAttribute('href')).toBe('/projects/provide');
 });
 
-test('uses custom Strapi alternative copy when configured and flag is off', () => {
+test('uses custom Strapi SPARCCLE alternative copy when configured and flag is off', () => {
   render(Fixture, {
     data: {
       featureFlags: {
         euScoreboard: false,
-        homeHeroTextWhenOff: 'Custom hero copy from Strapi.',
         homeProjectIntroWhenOff: 'Custom project intro from Strapi.',
         aboutSparccleTextWhenOff: 'Custom about note from Strapi.',
       },
@@ -61,7 +60,7 @@ test('uses custom Strapi alternative copy when configured and flag is off', () =
     aboutBlocks,
   });
 
-  expect(screen.getByText('Custom hero copy from Strapi.')).toBeTruthy();
+  expect(screen.getByText('Compare scenarios, explore EU risks, and export evidence for your reports.')).toBeTruthy();
   expect(screen.getByText('Custom project intro from Strapi.')).toBeTruthy();
   expect(screen.getByText('Custom about note from Strapi.')).toBeTruthy();
 });

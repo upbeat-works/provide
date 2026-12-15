@@ -4,16 +4,16 @@ const assert = require('node:assert/strict');
 const { DEFAULT_ALT_TEXT, DEFAULT_FEATURE_FLAGS, UID, seedFeatureFlags } = require('./seed');
 const schema = require('../content-types/feature-flag/schema.json');
 
-test('feature-flag schema declares euScoreboard and optional alt-text fields', () => {
+test('feature-flag schema declares euScoreboard and SPARCCLE-only alt-text fields', () => {
   assert.equal(schema.kind, 'singleType');
   assert.equal(schema.options.draftAndPublish, false);
   assert.deepEqual(schema.pluginOptions, {});
   assert.equal(schema.attributes.euScoreboard.type, 'boolean');
   assert.equal(schema.attributes.euScoreboard.default, false);
-  assert.equal(schema.attributes.homeHeroTextWhenOff.type, 'text');
   assert.equal(schema.attributes.homeProjectIntroWhenOff.type, 'richtext');
   assert.equal(schema.attributes.aboutSparccleTextWhenOff.type, 'richtext');
-  assert.equal(schema.attributes.sparccleHeroTextWhenOff.type, 'text');
+  assert.equal(schema.attributes.homeHeroTextWhenOff, undefined);
+  assert.equal(schema.attributes.sparccleHeroTextWhenOff, undefined);
   assert.equal(DEFAULT_FEATURE_FLAGS.euScoreboard, false);
   for (const key of Object.keys(DEFAULT_ALT_TEXT)) {
     assert.ok(schema.attributes[key], `schema is missing ${key}`);
@@ -89,8 +89,8 @@ test('fills missing alt-text defaults once on upgrade without overwriting euScor
     id: 1,
     documentId: 'feature-flags-doc',
     euScoreboard: true,
-    homeHeroTextWhenOff: 'Custom editor subtitle',
-    homeProjectIntroWhenOff: null,
+    homeProjectIntroWhenOff: 'Custom editor intro',
+    aboutSparccleTextWhenOff: null,
   });
 
   await seedFeatureFlags(strapi);
@@ -98,14 +98,12 @@ test('fills missing alt-text defaults once on upgrade without overwriting euScor
   assert.equal(state.creates.length, 0);
   assert.equal(state.updates.length, 1);
   assert.equal(state.entry.euScoreboard, true);
-  assert.equal(state.entry.homeHeroTextWhenOff, 'Custom editor subtitle');
-  assert.equal(state.entry.homeProjectIntroWhenOff, DEFAULT_ALT_TEXT.homeProjectIntroWhenOff);
+  assert.equal(state.entry.homeProjectIntroWhenOff, 'Custom editor intro');
   assert.equal(state.entry.aboutSparccleTextWhenOff, DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff);
-  assert.equal(state.entry.sparccleHeroTextWhenOff, DEFAULT_ALT_TEXT.sparccleHeroTextWhenOff);
 
   // Subsequent restarts preserve editor edits and even intentionally cleared fields.
-  state.entry.homeHeroTextWhenOff = '';
+  state.entry.homeProjectIntroWhenOff = '';
   await seedFeatureFlags(strapi);
   assert.equal(state.updates.length, 1);
-  assert.equal(state.entry.homeHeroTextWhenOff, '');
+  assert.equal(state.entry.homeProjectIntroWhenOff, '');
 });

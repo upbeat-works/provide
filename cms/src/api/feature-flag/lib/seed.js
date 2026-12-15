@@ -4,13 +4,10 @@ const UID = 'api::feature-flag.feature-flag';
 const ALT_TEXT_SEED_STORE = { type: 'core', name: 'feature-flags', key: 'alt-text-defaults-v1' };
 
 const DEFAULT_ALT_TEXT = Object.freeze({
-  homeHeroTextWhenOff: 'Compare scenarios, explore climate risks, and export evidence for your reports.',
   homeProjectIntroWhenOff:
-    'This platform brings together research from **PROVIDE**, a Horizon Europe consortium developing faster ways to project climate impacts and analyse overshoot pathways, alongside contributing research projects adding further models, scenarios, and sectors. Together, these projects contribute the datasets, methods, and documentation that power the charts and maps you see here.',
+    'This platform brings together research from **PROVIDE**, a Horizon Europe consortium developing faster ways to project climate impacts and analyse overshoot pathways, alongside EU focused indicators and contributing research projects adding further models, scenarios, and sectors. Together, these projects contribute the datasets, methods, and documentation that power the charts and maps you see here.',
   aboutSparccleTextWhenOff:
-    'Additional partner projects and regional climate risk datasets are being integrated into the dashboard.',
-  sparccleHeroTextWhenOff:
-    'Explore climate risk projections across Europe and compare how different scenarios shape future impacts across regions and timeframes.',
+    'Additional partner projects and regional climate risk datasets across Europe are being integrated into the dashboard.',
 });
 
 const DEFAULT_FEATURE_FLAGS = Object.freeze({

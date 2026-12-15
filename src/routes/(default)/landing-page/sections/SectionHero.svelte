@@ -1,18 +1,9 @@
 <script>
-  import { hasContext } from 'svelte';
-  import { readable } from 'svelte/store';
-  import { page } from '$app/stores';
   import { PATH_IMPACT, PATH_EXPLORE } from '$config';
-  import { DEFAULT_ALT_TEXT, resolveAltText } from '$lib/content/feature-flags.js';
   import LinkArrow from '$lib/components/icons/LinkArrow.svelte';
   import Button from '$lib/components/ui/Button.svelte';
   import HeroGrain from '$lib/components/ui/HeroGrain.svelte';
   import { goto } from '$app/navigation';
-
-  const pageStore = typeof window !== 'undefined' || hasContext('__svelte__') ? page : readable({ data: {} });
-  $: flags = $pageStore.data?.featureFlags;
-  $: showEuScoreboard = flags?.euScoreboard === true;
-  $: subtitle = showEuScoreboard ? 'Compare scenarios, explore EU risks, and export evidence for your reports.' : resolveAltText(flags?.homeHeroTextWhenOff, DEFAULT_ALT_TEXT.homeHeroTextWhenOff);
 </script>
 
 <header class="bg-theme-700 overflow-hidden relative">
@@ -27,9 +18,7 @@
     <div class="text-white flex-1 min-w-0">
       <p class="text-xs tracking-[0.1em] uppercase font-semibold text-theme-200 mb-5">Climate Impacts</p>
       <h1 class="text-4xl md:text-5xl lg:text-6xl font-normal leading-[1.05] mb-6">Analyzing the future of climate.</h1>
-      <p class="text-lg text-white mb-10 leading-relaxed max-w-sm font-light">
-        {subtitle}
-      </p>
+      <p class="text-lg text-white mb-10 leading-relaxed max-w-sm font-light">Compare scenarios, explore EU risks, and export evidence for your reports.</p>
       <Button on:click={() => goto(`/${PATH_IMPACT}/${PATH_EXPLORE}`)}>
         Explore data
         <LinkArrow />

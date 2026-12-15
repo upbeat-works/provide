@@ -41,20 +41,20 @@ test('unwraps gated links in HTML while preserving text and unrelated links', ()
   expect(stripGatedScoreboardLinks(html)).toBe('<p>Read about <strong>SPARCCLE</strong>, the EU Scoreboard, and <a href="/projects/provide">PROVIDE</a>.</p>');
 });
 
-test('filters EU Scoreboard and SPARCCLE analysis cards by path or mention only when disabled', () => {
+test('filters Scoreboard/SPARCCLE analysis cards when disabled without dropping EU-only cards', () => {
   const cards = [
-    { path: '/impacts/avoid', project: 'PROVIDE', dataSource: 'CMIP6', description: 'Avoid' },
+    { path: '/impacts/avoid', project: 'PROVIDE', dataSource: 'CMIP6', description: 'Avoid EU city risks' },
     { path: '/impacts/eu-scoreboard', project: 'SPARCCLE', dataSource: 'SPARCCLE', description: 'Scoreboard' },
     { path: '/projects/sparccle', project: 'PROVIDE', dataSource: 'CMIP6', description: 'SPARCCLE' },
-    { path: '/impacts/custom', project: 'SPARCCLE', dataSource: 'CMIP6', description: 'Custom EU Scoreboard tool' },
-    { path: '/impacts/explore', project: 'PROVIDE', dataSource: 'CMIP6', description: 'Explore' },
+    { path: '/impacts/custom', project: 'SPARCCLE', dataSource: 'CMIP6', description: 'Custom tool' },
+    { path: '/impacts/explore', project: 'PROVIDE', dataSource: 'CMIP6', description: 'Explore European climate projections' },
   ];
 
   expect(filterScoreboardAnalysisCards(cards, false).map((card) => card.path)).toEqual(['/impacts/avoid', '/impacts/explore']);
   expect(filterScoreboardAnalysisCards(cards, true)).toEqual(cards);
 });
 
-test('replaces home project intro copy with default or custom Strapi alt text when disabled', () => {
+test('replaces home project intro SPARCCLE copy while keeping EU focused indicators wording when disabled', () => {
   const section = {
     titleLines: ['About'],
     intro: {
@@ -71,7 +71,8 @@ test('replaces home project intro copy with default or custom Strapi alt text wh
 
   const offDefault = sanitizeProjectSection(section, false);
   expect(offDefault.intro.text).toContain('<strong>PROVIDE</strong>');
-  expect(offDefault.intro.text).not.toMatch(/sparccle|scoreboard/i);
+  expect(offDefault.intro.text).toContain('EU focused indicators');
+  expect(offDefault.intro.text).not.toMatch(/sparccle/i);
   expect(offDefault.intro.link).toBeNull();
   expect(offDefault.highlights).toEqual({
     text: '<p>Scoreboard</p>',
@@ -87,22 +88,22 @@ test('replaces home project intro copy with default or custom Strapi alt text wh
   expect(sanitizeProjectSection(section, true)).toBe(section);
 });
 
-test('replaces About SPARCCLE subsections and standalone SPARCCLE sections when disabled', () => {
+test('replaces About SPARCCLE subsections while preserving EU-only headings when disabled', () => {
   const projectsHtml = [
     '<h3>PROVIDE</h3>',
     '<p>PROVIDE develops climate risk pathways.</p>',
     '<h3>SPARCCLE</h3>',
     '<h4>Overview</h4>',
     '<p>Read about <a href="/projects/sparccle">SPARCCLE</a> and the <a href="/impacts/eu-scoreboard">EU Scoreboard</a>.</p>',
-    '<h3>Other partner</h3>',
-    '<p>Other content remains.</p>',
+    '<h3>EU funding</h3>',
+    '<p>European Union Horizon grant.</p>',
   ].join('\n');
 
   const offHtml = sanitizeAboutHtml(projectsHtml, false);
   expect(offHtml).toContain('<h3>PROVIDE</h3>');
-  expect(offHtml).toContain('<h3>Other partner</h3>');
+  expect(offHtml).toContain('<h3>EU funding</h3>');
   expect(offHtml).toContain(DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff);
-  expect(offHtml).not.toMatch(/sparccle|scoreboard|<h4>Overview<\/h4>/i);
+  expect(offHtml).not.toMatch(/sparccle|<h4>Overview<\/h4>/i);
 
   const customOffHtml = sanitizeAboutHtml(projectsHtml, false, {
     aboutSparccleTextWhenOff: 'Custom **partner** update.',

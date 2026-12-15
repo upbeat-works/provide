@@ -50,12 +50,12 @@ test('feature-flag single type seeds false + default alt texts, grants public re
     // Toggle the flag and customize alt text as an editor would, then verify restart persistence.
     await strapi.documents(UID).update({
       documentId: initial.documentId,
-      data: { euScoreboard: true, homeHeroTextWhenOff: 'Custom editor subtitle', sparccleHeroTextWhenOff: '' },
+      data: { euScoreboard: true, homeProjectIntroWhenOff: 'Custom editor intro', aboutSparccleTextWhenOff: '' },
     });
 
     const queriedLikeFrontend = await strapi.documents(UID).findFirst({ locale: 'en-EU', populate: '*' });
     assert.equal(queriedLikeFrontend.euScoreboard, true);
-    assert.equal(queriedLikeFrontend.homeHeroTextWhenOff, 'Custom editor subtitle');
+    assert.equal(queriedLikeFrontend.homeProjectIntroWhenOff, 'Custom editor intro');
 
     await strapi.destroy();
     strapi = createStrapi({ appDir, distDir: appDir });
@@ -63,8 +63,8 @@ test('feature-flag single type seeds false + default alt texts, grants public re
 
     const afterRestart = await strapi.documents(UID).findFirst();
     assert.equal(afterRestart.euScoreboard, true);
-    assert.equal(afterRestart.homeHeroTextWhenOff, 'Custom editor subtitle');
-    assert.equal(afterRestart.sparccleHeroTextWhenOff, '');
+    assert.equal(afterRestart.homeProjectIntroWhenOff, 'Custom editor intro');
+    assert.equal(afterRestart.aboutSparccleTextWhenOff, '');
 
     const permissionsCount = await strapi.db.query('plugin::users-permissions.permission').count({
       where: { role: publicRole.id, action: `${UID}.find` },

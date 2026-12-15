@@ -14,10 +14,8 @@ let pending = null;
 function normalizeFeatureFlags(entry) {
   return {
     euScoreboard: entry?.euScoreboard === true,
-    homeHeroTextWhenOff: resolveAltText(entry?.homeHeroTextWhenOff, DEFAULT_ALT_TEXT.homeHeroTextWhenOff),
     homeProjectIntroWhenOff: resolveAltText(entry?.homeProjectIntroWhenOff, DEFAULT_ALT_TEXT.homeProjectIntroWhenOff),
     aboutSparccleTextWhenOff: resolveAltText(entry?.aboutSparccleTextWhenOff, DEFAULT_ALT_TEXT.aboutSparccleTextWhenOff),
-    sparccleHeroTextWhenOff: resolveAltText(entry?.sparccleHeroTextWhenOff, DEFAULT_ALT_TEXT.sparccleHeroTextWhenOff),
   };
 }
 
@@ -27,10 +25,10 @@ export function resetFeatureFlagsCache() {
 }
 
 /**
- * Load site feature flags and flag-off alternative copy from the Strapi
- * `feature-flag` single type. Successful responses are cached briefly (30s)
- * so admin toggles take effect quickly without hitting Strapi on every SSR
- * navigation; failures are never cached and fall back safely to all flags OFF.
+ * Load site feature flags and SPARCCLE flag-off alternative copy from the
+ * Strapi `feature-flag` single type. Successful responses are cached briefly
+ * (30s) so admin toggles take effect quickly without hitting Strapi on every
+ * SSR navigation; failures are never cached and fall back safely to OFF.
  */
 export async function loadFeatureFlags({ fetch, now = () => Date.now(), cacheTtlMs = FEATURE_FLAGS_CACHE_TTL_MS } = {}) {
   const timestamp = now();

@@ -22,7 +22,7 @@
   $: analysisCards = showEuScoreboard ? [scoreboardCard] : [];
 </script>
 
-<SparccleHero featureFlags={data?.featureFlags} />
+<SparccleHero />
 <div class="mx-auto max-w-7xl lg:px-6">
   <div class="border-x border-dashed border-contour-weakest">
     <SectionExplore />
