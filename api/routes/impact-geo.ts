@@ -70,7 +70,8 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
     spatialHost = new URL(c.env.SCSE_SPATIAL_URL ?? '').hostname;
   } catch {}
   const rawHierarchyId = c.env.SCSE_SPATIAL_HIERARCHY_ID?.trim();
-  const hierarchyId = rawHierarchyId && /^[1-9]\d*$/.test(rawHierarchyId) ? Number(rawHierarchyId) : undefined;
+  const parsedHierarchyId = rawHierarchyId && /^[1-9]\d*$/.test(rawHierarchyId) ? Number(rawHierarchyId) : undefined;
+  const hierarchyId = parsedHierarchyId !== undefined && Number.isSafeInteger(parsedHierarchyId) ? parsedHierarchyId : undefined;
   const details = { upstreamStatus: upstream?.upstreamStatus, timeoutMs: upstream?.timeoutMs };
   console.error(JSON.stringify({
     event: 'map_request_failed',

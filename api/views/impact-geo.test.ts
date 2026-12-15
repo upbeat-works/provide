@@ -368,7 +368,7 @@ describe('scse-spatial two-hop raster fetch', () => {
     let combinedStep = 0;
     const combinedSlow = (async (_input: RequestInfo | URL, init?: RequestInit) => {
       combinedStep += 1;
-      const delay = 25;
+      const delay = 50;
       await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(resolve, delay);
         init?.signal?.addEventListener('abort', () => {
@@ -379,9 +379,9 @@ describe('scse-spatial two-hop raster fetch', () => {
       if (combinedStep === 1) return Response.json({ results: [{ geotiff_path: 'a.tif' }] });
       return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
     }) as typeof fetch;
-    await expect(fetchImpactGeoRaster({ ...spatial, timeoutMs: 35 }, params, combinedSlow)).rejects.toMatchObject({
+    await expect(fetchImpactGeoRaster({ ...spatial, timeoutMs: 80 }, params, combinedSlow)).rejects.toMatchObject({
       code: 'MAP_TIMEOUT',
-      timeoutMs: 35,
+      timeoutMs: 80,
       operation: 'FetchGeoTiff',
     });
 

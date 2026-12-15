@@ -193,7 +193,6 @@ async function boundedRequest<T>(
 
   const controller = new AbortController();
   const signal = callerSignal ? AbortSignal.any([callerSignal, controller.signal]) : controller.signal;
-  signal.throwIfAborted();
 
   let timer: ReturnType<typeof setTimeout>;
   let onAbort: () => void;
