@@ -1,4 +1,6 @@
 <script>
+  import { onMount } from 'svelte';
+  import { DEFAULT_LOGO_HEIGHT_EM, measureLogoElement } from '$lib/content/logo-optical-metrics.js';
   import { externalLinkAttrs } from '$lib/content/safe-url.js';
 
   export let heading = 'Learn about';
@@ -8,18 +10,63 @@
   export let intro = null;
   export let highlights = null;
 
+  let logoEl;
+  let opticalStyle = null;
+  let measureToken = 0;
+
   $: hasContent = Boolean(intro || highlights);
   $: gridCols = intro && highlights ? 'lg:grid-cols-2' : 'lg:grid-cols-1';
   $: showSrOnlyLogoAlt = Boolean(!logoSrc && logoAlt && !heading.toLowerCase().includes(logoAlt.toLowerCase()));
+
+  $: logoHeightEm = opticalStyle?.heightEm ?? DEFAULT_LOGO_HEIGHT_EM;
+  $: logoOffsetYEm = opticalStyle?.offsetYEm ?? 0;
+  $: logoInlineStyle = `height: ${logoHeightEm}em; transform: translateY(${logoOffsetYEm}em);`;
+
+  $: if (logoSrc) {
+    opticalStyle = null;
+    if (logoEl?.complete && logoEl?.naturalWidth > 0) {
+      void updateLogoMetrics(logoEl, logoSrc);
+    }
+  } else {
+    opticalStyle = null;
+  }
+
+  async function updateLogoMetrics(el, src) {
+    if (!el || !src) return;
+    const token = ++measureToken;
+    const measured = await measureLogoElement(el, src);
+    if (token === measureToken && src === logoSrc && measured) {
+      opticalStyle = measured;
+    }
+  }
+
+  function handleLogoLoad() {
+    if (logoEl && logoSrc) {
+      void updateLogoMetrics(logoEl, logoSrc);
+    }
+  }
+
+  onMount(() => {
+    if (logoEl?.complete && logoEl?.naturalWidth > 0 && logoSrc) {
+      void updateLogoMetrics(logoEl, logoSrc);
+    }
+  });
 </script>
 
 {#if hasContent}
   <section class="border-b border-contour-weakest bg-grass-25">
     <div class="mx-auto max-w-[1224px] px-6 pt-16 lg:px-0">
-      <h2 class="mb-8 flex flex-wrap items-center gap-4 text-[28px] font-normal leading-[1.2] text-theme-800 md:text-[34px]">
+      <h2 class="mb-8 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-[28px] font-normal leading-[1.2] text-theme-800 md:text-[34px]">
         <span>{heading}</span>
         {#if logoSrc}
-          <img src={logoSrc} alt={logoAlt} class="h-10 w-auto md:h-[50px]" />
+          <img
+            bind:this={logoEl}
+            src={logoSrc}
+            alt={logoAlt}
+            on:load={handleLogoLoad}
+            style={logoInlineStyle}
+            class={`block w-auto max-w-full shrink-0 object-contain ${opticalStyle?.isWhiteBg ? 'mix-blend-multiply' : ''}`}
+          />
         {:else if showSrOnlyLogoAlt}
           <span class="sr-only"> {logoAlt}</span>
         {/if}

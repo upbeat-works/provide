@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import Fixture from './Header.test.fixture.svelte';
 
@@ -9,7 +9,10 @@ vi.mock('$stores/state.js', async () => {
 });
 vi.mock('$utils/url.js', () => ({ checkCurrentLink: (href, page) => page?.url?.pathname?.startsWith(href) }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  document.body.style.overflow = '';
+});
 
 test('hides the EU Scoreboard from Tools by default', async () => {
   render(Fixture);
@@ -62,4 +65,74 @@ test('matches exact project path segments without falsely theming typo 404 slugs
 
   const rescue = render(Fixture, { url: new URL('http://localhost/projects/rescue/') });
   expect(rescue.container.querySelector('nav').className).toContain('bg-[#205B4E]');
+});
+
+test('mobile menu toggles aria-expanded/aria-controls, moves focus, locks body scroll, and closes on Escape', async () => {
+  render(Fixture, { url: new URL('http://localhost/projects/provide'), data: { featureFlags: { euScoreboard: false } } });
+
+  const trigger = screen.getByRole('button', { name: 'Open navigation menu' });
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(trigger.getAttribute('aria-controls')).toBe('mobile-site-menu');
+  expect(screen.queryByRole('dialog', { name: 'Site navigation' })).toBeNull();
+  expect(document.body.style.overflow).toBe('');
+
+  await fireEvent.click(trigger);
+
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  const dialog = screen.getByRole('dialog', { name: 'Site navigation' });
+  expect(dialog.id).toBe('mobile-site-menu');
+  expect(document.body.style.overflow).toBe('hidden');
+
+  const closeBtn = within(dialog).getByRole('button', { name: 'Close navigation menu' });
+  expect(document.activeElement).toBe(closeBtn);
+
+  // Expand Tools inside the mobile menu
+  const toolsBtn = within(dialog).getByRole('button', { name: 'Tools' });
+  expect(toolsBtn.getAttribute('aria-expanded')).toBe('false');
+  await fireEvent.click(toolsBtn);
+  expect(toolsBtn.getAttribute('aria-expanded')).toBe('true');
+  expect(within(dialog).getByRole('link', { name: 'Avoid future impacts' }).getAttribute('href')).toBe('/impacts/avoid');
+  expect(within(dialog).queryByRole('link', { name: 'EU Scoreboard' })).toBeNull();
+
+  // Escape closes and returns focus to trigger
+  await fireEvent.keyDown(window, { key: 'Escape' });
+
+  expect(screen.queryByRole('dialog', { name: 'Site navigation' })).toBeNull();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.body.style.overflow).toBe('');
+  expect(document.activeElement).toBe(trigger);
+});
+
+test('mobile menu closes on link click and on route navigation, and shows EU Scoreboard in Tools when enabled', async () => {
+  const { rerender } = render(Fixture, {
+    url: new URL('http://localhost/projects/sparccle'),
+    data: { featureFlags: { euScoreboard: true } },
+  });
+
+  const trigger = screen.getByRole('button', { name: 'Open navigation menu' });
+  await fireEvent.click(trigger);
+
+  const dialog = screen.getByRole('dialog', { name: 'Site navigation' });
+  const toolsBtn = within(dialog).getByRole('button', { name: 'Tools' });
+  await fireEvent.click(toolsBtn);
+  expect(within(dialog).getByRole('link', { name: 'EU Scoreboard' }).getAttribute('href')).toBe('/impacts/eu-scoreboard');
+
+  // Clicking a link closes the menu and unlocks body scroll
+  await fireEvent.click(within(dialog).getByRole('link', { name: 'About' }));
+  expect(screen.queryByRole('dialog', { name: 'Site navigation' })).toBeNull();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.body.style.overflow).toBe('');
+
+  // Re-open and simulate programmatic navigation via $page URL update
+  await fireEvent.click(trigger);
+  expect(screen.getByRole('dialog', { name: 'Site navigation' })).toBeTruthy();
+
+  await rerender({
+    url: new URL('http://localhost/about'),
+    data: { featureFlags: { euScoreboard: true } },
+  });
+
+  expect(screen.queryByRole('dialog', { name: 'Site navigation' })).toBeNull();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  expect(document.body.style.overflow).toBe('');
 });

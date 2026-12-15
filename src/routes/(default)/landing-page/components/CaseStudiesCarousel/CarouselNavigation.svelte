@@ -1,46 +1,76 @@
 <script>
-	import { createEventDispatcher } from 'svelte';
+  import { createEventDispatcher } from 'svelte';
 
-	export let currentIndex = 0;
-	export let totalDots = 1;
-	export let canGoPrev = true;
-	export let canGoNext = true;
+  export let currentIndex = 0;
+  export let totalDots = 1;
+  export let canGoPrev = false;
+  export let canGoNext = false;
 
-	const dispatch = createEventDispatcher();
+  const dispatch = createEventDispatcher();
+  let dotButtons = [];
+
+  function handleDotsKeydown(event) {
+    if (totalDots <= 1) return;
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = Math.min(totalDots - 1, currentIndex + 1);
+    else if (event.key === 'ArrowLeft') nextIndex = Math.max(0, currentIndex - 1);
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = totalDots - 1;
+
+    if (nextIndex === null) return;
+    event.preventDefault();
+    if (nextIndex !== currentIndex) {
+      dispatch('dot', { index: nextIndex });
+    }
+    dotButtons[nextIndex]?.focus();
+  }
 </script>
 
-<div class="flex items-center justify-center gap-4 mt-8">
-	<button
-		on:click={() => dispatch('prev')}
-		disabled={!canGoPrev}
-		class="w-8 h-8 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-		aria-label="Previous slides"
-	>
-		<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-			<path d="M10 4L6 8L10 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-		</svg>
-	</button>
+<nav aria-label="Case studies pagination" class="mt-6 flex items-center justify-between gap-4">
+  <div class="flex items-center -ml-1.5" role="group" aria-label="Slide pages">
+    {#each Array(totalDots) as _, i}
+      <button
+        bind:this={dotButtons[i]}
+        type="button"
+        on:click={() => dispatch('dot', { index: i })}
+        on:keydown={handleDotsKeydown}
+        aria-label="Go to page {i + 1} of {totalDots}"
+        aria-current={i === currentIndex ? 'true' : undefined}
+        class="group flex h-10 items-center justify-center rounded-sm px-1.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base"
+      >
+        <span
+          class={`block h-2.5 rounded-full transition-all duration-200 motion-reduce:transition-none ${i === currentIndex ? 'w-6 bg-theme-800' : 'w-2.5 bg-theme-200 group-hover:bg-theme-400'}`}
+          aria-hidden="true"
+        />
+      </button>
+    {/each}
+  </div>
 
-	<div class="flex gap-2">
-		{#each Array(totalDots) as _, i}
-			<button
-				on:click={() => dispatch('dot', { index: i })}
-				class="w-2 h-2 rounded-full transition-colors"
-				class:bg-theme-base={i === currentIndex}
-				class:bg-contour-weakest={i !== currentIndex}
-				aria-label="Go to slide group {i + 1}"
-			/>
-		{/each}
-	</div>
+  <div class="flex items-center gap-2">
+    <button
+      type="button"
+      on:click={() => dispatch('prev')}
+      disabled={!canGoPrev}
+      aria-disabled={!canGoPrev ? 'true' : 'false'}
+      class="flex h-10 w-10 items-center justify-center rounded-sm border border-theme-200 bg-white text-theme-800 transition-colors hover:border-theme-base hover:bg-theme-50 active:bg-theme-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base disabled:cursor-not-allowed disabled:border-contour-weakest disabled:bg-surface-weaker/70 disabled:text-contour-weaker/50 disabled:hover:border-contour-weakest disabled:hover:bg-surface-weaker/70"
+      aria-label="Previous case studies"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M11.25 4.5L6.75 9L11.25 13.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
 
-	<button
-		on:click={() => dispatch('next')}
-		disabled={!canGoNext}
-		class="w-8 h-8 flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-		aria-label="Next slides"
-	>
-		<svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-			<path d="M6 4L10 8L6 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-		</svg>
-	</button>
-</div>
+    <button
+      type="button"
+      on:click={() => dispatch('next')}
+      disabled={!canGoNext}
+      aria-disabled={!canGoNext ? 'true' : 'false'}
+      class="flex h-10 w-10 items-center justify-center rounded-sm border border-theme-200 bg-white text-theme-800 transition-colors hover:border-theme-base hover:bg-theme-50 active:bg-theme-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-theme-base disabled:cursor-not-allowed disabled:border-contour-weakest disabled:bg-surface-weaker/70 disabled:text-contour-weaker/50 disabled:hover:border-contour-weakest disabled:hover:bg-surface-weaker/70"
+      aria-label="Next case studies"
+    >
+      <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+        <path d="M6.75 4.5L11.25 9L6.75 13.5" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+    </button>
+  </div>
+</nav>
