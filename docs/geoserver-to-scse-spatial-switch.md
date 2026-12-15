@@ -2,6 +2,7 @@
 
 **Date:** 2026-12-15  
 **Approach:** Direct replacement in one PR — **no** `MAP_BACKEND` feature flag, **no** dual backend, **no** `provide-api` fallback.  
+**Decision (GeoTIFF-only downloads):** Rodrigo (23:11 Madrid, Dec 15) chose Option A — accept GeoTIFF-only downloads with `scse-spatial`; `?format=netcdf` on `/api/impact-geo` returns HTTP `400` (`Unsupported format: netcdf. Only GeoTIFF is supported (use format=geotiff).`).  
 **Rollout & rollback order** (required because `.github/workflows/deploy.yml` auto-deploys `iiasa-production` on push to `main`, while env manifests live outside this repo):
 1. **Before merging to `main`:** IIASA ops adds `SCSE_SPATIAL_*` to the external production manifest while **keeping `GEOSERVER_*` in place** (the running GeoServer image ignores `SCSE_SPATIAL_*`).
 2. **Merge PR to `main`:** Auto-deploy rolls out the new image reading `SCSE_SPATIAL_*`; run the live smoke check immediately.
@@ -23,7 +24,7 @@
   - Drop `netcdf` / `application/x-netcdf` and collapse `fetchImpactGeoRaster` + `fetchImpactGeoDownload` into one GeoTIFF fetch.
 - **`api/routes/impact-geo.ts`** — Explorer maps & downloads:
   - Switch `geoServerConfig(c)` to `scseSpatialConfig(c.env)`.
-  - In `invalidOptionalParams` (`L37`), accept only `format === 'geotiff'` (`?format=netcdf` → `400 Unsupported format: netcdf`).
+  - In `invalidOptionalParams` (`L36`), accept only `format === 'geotiff'` (`?format=netcdf` → `400 Unsupported format: netcdf. Only GeoTIFF is supported (use format=geotiff).`; GeoTIFF-only downloads approved by Rodrigo, 23:11 Madrid, Dec 15, Option A).
   - Remove the `.nc` download branch (`L118–132`); always serve `.tif` (`image/tiff`, `cache-control: no-store`). Set `cache-control: no-store` on grid responses (`L133–136`) as well.
   - Explicitly rename `GEOSERVER_*` error codes → `MAP_*` (`MAP_TIMEOUT` → `504`, `MAP_NETWORK_ERROR`, `MAP_HTTP_ERROR`, `MAP_ASSET_NOT_FOUND`, `MAP_INVALID_RESPONSE`, `MAP_CONFIGURATION_ERROR` → `503`, `MAP_UPSTREAM_ERROR`) and `geoserver_request_failed` → `map_request_failed` (logging `operation: 'LookupRaster' | 'FetchGeoTiff'`, `spatialHost`, `platform`, `hierarchyId`, never secrets).
 - **`api/routes/scoreboard.ts`** — EU Scoreboard raster maps:

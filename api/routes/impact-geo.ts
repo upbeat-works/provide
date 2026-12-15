@@ -33,7 +33,9 @@ function instanceStatus(instance: string | undefined): 'supported' | 'unavailabl
 
 function invalidOptionalParams(c: Context<Env>): string | null {
   const format = c.req.query('format');
-  if (format !== undefined && format !== 'geotiff') return `Unsupported format: ${format}`;
+  if (format !== undefined && format !== 'geotiff') {
+    return `Unsupported format: ${format}. Only GeoTIFF is supported (use format=geotiff).`;
+  }
   const resolution = c.req.query('resolution');
   if (resolution !== undefined && resolution !== 'native') return `Unsupported resolution: ${resolution}`;
   const frequency = c.req.query('frequency');

@@ -121,7 +121,7 @@ describe('GET /api/impact-geo', () => {
   test('rejects netcdf with 400 and rejects invalid selection or optional parameters', async () => {
     const netcdf = await api.request(`/api/impact-geo?${gridQuery}&format=netcdf`, {}, env);
     expect(netcdf.status).toBe(400);
-    expect(await netcdf.json()).toEqual({ error: 'Unsupported format: netcdf' });
+    expect(await netcdf.json()).toEqual({ error: 'Unsupported format: netcdf. Only GeoTIFF is supported (use format=geotiff).' });
 
     for (const query of [
       gridQuery.replace('provide-internal', 'unknown'),
