@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('prepares an Explorer map from the selected data without a GeoServer availability request', async () => {
+test('prepares an Explorer map from the selected data without a map availability request', async () => {
   const indicator = { id: 'Mean Temperature', instance: 'provide-internal', unit: '°C' };
   const parameters = { time: 'Annual', reference: '2011-2020 (Present Day)', spatial: 'Area' };
   const requests = [];

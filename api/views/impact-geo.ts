@@ -73,6 +73,9 @@ function parseSpatialBaseUrl(rawUrl: string): URL {
   if (parsed.username || parsed.password) {
     throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must not contain embedded credentials');
   }
+  if (parsed.search || parsed.hash) {
+    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must not contain a query string or fragment');
+  }
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL must use http or https');
   }
@@ -87,7 +90,7 @@ export function scseSpatialConfig(
   const parsed = parseSpatialBaseUrl(url);
 
   const platform = env.SCSE_SPATIAL_PLATFORM?.trim();
-  if (!platform || !/^[a-zA-Z0-9._-]+$/.test(platform)) {
+  if (!platform || platform === '.' || platform === '..' || !/^[a-zA-Z0-9._-]+$/.test(platform)) {
     throw new ImpactGeoConfigurationError('SCSE_SPATIAL_PLATFORM is missing or invalid');
   }
 
@@ -101,7 +104,7 @@ export function scseSpatialConfig(
   }
 
   return {
-    url: parsed.href.replace(/\/$/, ''),
+    url: parsed.href.replace(/\/+$/, ''),
     platform,
     hierarchyId,
   };
@@ -122,7 +125,7 @@ export function buildRasterParameters(params: ImpactGeoParams) {
 
 export function buildRastersLookupUrl(config: ScseSpatialConfig): URL {
   const base = parseSpatialBaseUrl(config.url);
-  const basePath = base.pathname.replace(/\/$/, '');
+  const basePath = base.pathname.replace(/\/+$/, '');
   const url = new URL(`${basePath}/v1/${encodeURIComponent(config.platform)}/rasters`, base.origin);
   url.search = 'limit=2';
   return url;
@@ -138,19 +141,26 @@ export function resolveGeoTiffUrl(baseUrl: string, geotiffPath: string): URL {
 
   if (typeof geotiffPath !== 'string' || !geotiffPath) throw invalid('empty path');
   if (/[\x00-\x1f\x7f\s?#]/.test(geotiffPath)) throw invalid('disallowed characters');
-  if (geotiffPath.includes('\\') || geotiffPath.startsWith('//') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(geotiffPath)) {
+  if (geotiffPath.startsWith('/') || geotiffPath.includes('\\') || /^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(geotiffPath)) {
     throw invalid('must be a relative path');
   }
 
-  const trimmed = geotiffPath.replace(/^\/+/, '');
-  const segments = trimmed.split('/');
-  if (segments.some((segment) => !segment || segment === '.' || segment === '..')) {
-    throw invalid('invalid path segment');
-  }
+  const encodedSegments = geotiffPath.split('/').map((rawSegment) => {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(rawSegment);
+    } catch {
+      throw invalid('invalid percent-encoding');
+    }
+    if (!decoded || decoded === '.' || decoded === '..' || /[\x00-\x1f\x7f\s/\\?#]/.test(decoded)) {
+      throw invalid('invalid path segment');
+    }
+    return encodeURIComponent(decoded);
+  });
 
-  const basePath = base.pathname.replace(/\/$/, '');
+  const basePath = base.pathname.replace(/\/+$/, '');
   const dataRoot = new URL(`${basePath}/data/`, base.origin);
-  const resolved = new URL(segments.map(encodeURIComponent).join('/'), dataRoot);
+  const resolved = new URL(encodedSegments.join('/'), dataRoot);
   if (
     resolved.origin !== base.origin ||
     !resolved.pathname.startsWith(dataRoot.pathname) ||
@@ -171,7 +181,8 @@ async function boundedRequest<T>(
   callerSignal: AbortSignal | undefined,
   consume: (response: Response) => Promise<T>,
 ): Promise<T> {
-  const remainingMs = deadlineAt - Date.now();
+  callerSignal?.throwIfAborted();
+  const remainingMs = deadlineAt - performance.now();
   if (remainingMs <= 0) {
     throw new ImpactGeoUpstreamError(`Map service did not respond within ${timeoutMs / 1000} seconds. Please try again.`, {
       code: 'MAP_TIMEOUT',
@@ -217,6 +228,7 @@ async function boundedRequest<T>(
       }
       return consume(response);
     })();
+    request.catch(() => {});
     return await Promise.race([request, cancellation]);
   } catch (error) {
     void response?.body?.cancel().catch(() => {});
@@ -241,7 +253,8 @@ export async function fetchImpactGeoRaster(
   signal?: AbortSignal,
 ): Promise<Response> {
   const timeoutMs = config.timeoutMs ?? MAP_TIMEOUT_MS;
-  const deadlineAt = Date.now() + timeoutMs;
+  const deadlineAt = performance.now() + timeoutMs;
+  const parameters = buildRasterParameters(params);
 
   const geotiffPath = await boundedRequest(
     buildRastersLookupUrl(config),
@@ -250,7 +263,7 @@ export async function fetchImpactGeoRaster(
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({
         hierarchy_id: config.hierarchyId,
-        parameters: buildRasterParameters(params),
+        parameters,
       }),
     },
     'LookupRaster',
@@ -267,14 +280,17 @@ export async function fetchImpactGeoRaster(
           operation: 'LookupRaster',
         });
       }
-      let payload: { results?: Array<{ id?: unknown; geotiff_path?: unknown }>; total?: unknown };
+      let payload: { results?: unknown[]; total?: unknown };
       try {
-        payload = (await response.json()) as { results?: Array<{ id?: unknown; geotiff_path?: unknown }>; total?: unknown };
-      } catch {
-        throw new ImpactGeoUpstreamError('Map service returned an invalid JSON lookup response', {
-          code: 'MAP_INVALID_RESPONSE',
-          operation: 'LookupRaster',
-        });
+        payload = (await response.json()) as { results?: unknown[]; total?: unknown };
+      } catch (error) {
+        if (error instanceof SyntaxError) {
+          throw new ImpactGeoUpstreamError('Map service returned an invalid JSON lookup response', {
+            code: 'MAP_INVALID_RESPONSE',
+            operation: 'LookupRaster',
+          });
+        }
+        throw error;
       }
       if (!payload || !Array.isArray(payload.results)) {
         throw new ImpactGeoUpstreamError('Map service returned an unexpected lookup payload', {
@@ -287,16 +303,26 @@ export async function fetchImpactGeoRaster(
       }
       const total = typeof payload.total === 'number' ? payload.total : payload.results.length;
       if (total > 1 || payload.results.length > 1) {
+        const ids = payload.results
+          .map((entry) => (entry && typeof entry === 'object' && !Array.isArray(entry) ? (entry as { id?: unknown }).id : undefined))
+          .filter((id) => id !== undefined);
         console.warn(JSON.stringify({
           event: 'map_duplicate_rasters',
           platform: config.platform,
           hierarchyId: config.hierarchyId,
           total,
-          ids: payload.results.map((entry) => entry?.id).filter((id) => id !== undefined),
-          parameters: buildRasterParameters(params),
+          ids,
+          parameters,
         }));
       }
-      const rawPath = payload.results[0]?.geotiff_path;
+      const first = payload.results[0];
+      if (!first || typeof first !== 'object' || Array.isArray(first)) {
+        throw new ImpactGeoUpstreamError('Map service returned an unexpected lookup entry', {
+          code: 'MAP_INVALID_RESPONSE',
+          operation: 'LookupRaster',
+        });
+      }
+      const rawPath = (first as { geotiff_path?: unknown }).geotiff_path;
       if (rawPath === null || rawPath === undefined || rawPath === '') {
         throw new ImpactGeoCoverageNotFoundError(`Map layer has no GeoTIFF for ${params.indicator} (${params.scenario}, ${params.year})`);
       }

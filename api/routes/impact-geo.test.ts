@@ -48,7 +48,7 @@ describe('GET /api/impact-geo errors', () => {
         elapsedMs: expect.any(Number),
         spatialHost: 'spatial.test',
         platform: 'provide',
-        hierarchyId: '3',
+        hierarchyId: 3,
         selection: { indicator: 'Mean Temperature', geography: 'Cameroon', time: 'Annual', scenario: '2020 Climate Policies' },
       });
       if (timeoutMs) expect(body.timeoutMs).toBe(timeoutMs);
@@ -68,6 +68,7 @@ describe('GET /api/impact-geo errors', () => {
       expect(response.status).toBe(502);
       expect(body).toMatchObject({ code: 'MAP_UPSTREAM_ERROR' });
       expect(typeof body.requestId).toBe('string');
+      expect(JSON.parse(log.mock.calls[0][0]).operation).toBeUndefined();
       expect(JSON.stringify([body, log.mock.calls])).not.toMatch(/secret|private/);
     } finally {
       log.mockRestore();
@@ -117,11 +118,14 @@ describe('GET /api/impact-geo', () => {
     expect(rasterSpy).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ year: 2030 }), expect.any(Function), expect.any(AbortSignal));
   });
 
-  test('rejects netcdf and invalid selection or optional parameters', async () => {
+  test('rejects netcdf with 400 and rejects invalid selection or optional parameters', async () => {
+    const netcdf = await api.request(`/api/impact-geo?${gridQuery}&format=netcdf`, {}, env);
+    expect(netcdf.status).toBe(400);
+    expect(await netcdf.json()).toEqual({ error: 'Unsupported format: netcdf' });
+
     for (const query of [
       gridQuery.replace('provide-internal', 'unknown'),
       gridQuery.replace('provide-internal', 'sparccle-internal'),
-      `${gridQuery}&format=netcdf`,
       `${gridQuery}&format=png`,
       `${gridQuery}&format=`,
       `${gridQuery}&frequency=1`,
@@ -143,6 +147,7 @@ describe('GET /api/impact-geo', () => {
     rasterSpy.mockRejectedValueOnce(new view.ImpactGeoCoverageNotFoundError('missing'));
     const missing = await api.request(`/api/impact-geo?${gridQuery}`, {}, env);
     expect(missing.status).toBe(404);
+    expect(missing.headers.get('cache-control')).toBe('no-store');
     expect(await missing.json()).toEqual({ message: 'missing', isExpected: true });
 
     rasterSpy.mockRejectedValueOnce(new view.ImpactGeoUpstreamError('broken'));

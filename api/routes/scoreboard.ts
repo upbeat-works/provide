@@ -103,6 +103,7 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   if (indicator.type === 'raster') {
     if (!country) return c.json({ status: 'unavailable', values: [], metadata: null });
     if (!validRasterIndicator(indicator)) return c.json({ error: 'Invalid scoreboard map configuration' }, 400);
+    c.header('cache-control', 'no-store');
     let config;
     try {
       config = scseSpatialConfig(c.env);
@@ -120,12 +121,10 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
         scenario: scenarioDefinition.rasterName ?? scenario,
         year,
       }, fetch, c.req.raw.signal);
-      c.header('cache-control', 'no-store');
       return c.json(await rasterMapResult(raster, indicator));
     } catch (reason) {
       if (c.req.raw.signal.aborted) return c.body(null, 499);
       if (reason instanceof ImpactGeoCoverageNotFoundError) {
-        c.header('cache-control', 'no-store');
         return c.json(emptyRasterMapResult(indicator));
       }
       if (reason instanceof ImpactGeoUpstreamError) {
@@ -137,7 +136,6 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
           operation: reason.operation,
           upstreamStatus: reason.upstreamStatus,
         });
-        c.header('cache-control', 'no-store');
         return c.json({ error: 'Map data unavailable' }, reason.code === 'MAP_TIMEOUT' ? 504 : 502);
       }
       return failure(c, 'Map data unavailable', reason);

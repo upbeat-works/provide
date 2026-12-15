@@ -14,7 +14,7 @@ export const GET = async ({ fetch, request, url }) => {
     signal: request?.signal,
     selections: selectionsFromUrl(url),
   });
-  const init = scoreboard.indicator?.type === 'raster' || result?.status === 'empty'
+  const init = scoreboard.indicator?.type === 'raster' || result?.status !== 'ready'
     ? { headers: { 'cache-control': 'no-store' } }
     : undefined;
   return json(result, init);

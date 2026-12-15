@@ -13,7 +13,7 @@ const metadata = {
   unit: 'days/yr',
 };
 // The raster layer exactly as testing.json configures it: prose facets, not
-// slugs — slugification happens at the GeoServer boundary, not in the config.
+// slugs — slugification happens at the scse-spatial boundary, not in the config.
 const raster = {
   name: 'Mean Temperature',
   type: 'raster',

@@ -53,6 +53,16 @@ test('validates scse-spatial configuration and rejects unsafe URLs', () => {
   });
 
   expect(scseSpatialConfig({
+    SCSE_SPATIAL_URL: 'https://spatial.test/sub///',
+    SCSE_SPATIAL_PLATFORM: 'provide',
+    SCSE_SPATIAL_HIERARCHY_ID: '3',
+  })).toEqual({
+    url: 'https://spatial.test/sub',
+    platform: 'provide',
+    hierarchyId: 3,
+  });
+
+  expect(scseSpatialConfig({
     SCSE_SPATIAL_URL: 'http://scse-spatial:8000',
     SCSE_SPATIAL_PLATFORM: 'sparccle',
     SCSE_SPATIAL_HIERARCHY_ID: '12',
@@ -61,8 +71,12 @@ test('validates scse-spatial configuration and rejects unsafe URLs', () => {
   for (const invalid of [
     {},
     { SCSE_SPATIAL_URL: 'https://user:pass@spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
+    { SCSE_SPATIAL_URL: 'https://spatial.test?token=foo', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
+    { SCSE_SPATIAL_URL: 'https://spatial.test#frag', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'file:///etc/passwd', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'ftp://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '3' },
+    { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: '.', SCSE_SPATIAL_HIERARCHY_ID: '3' },
+    { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: '..', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: '../bad', SCSE_SPATIAL_HIERARCHY_ID: '3' },
     { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: '0' },
     { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'provide', SCSE_SPATIAL_HIERARCHY_ID: 'abc' },
@@ -83,16 +97,25 @@ test('locks down resolveGeoTiffUrl to relative same-origin /data/ paths without 
     .toBe('https://spatial.test/data/provide/cameroon_2030.tif');
   expect(resolveGeoTiffUrl('https://spatial.test', 'data/a.tif').href)
     .toBe('https://spatial.test/data/data/a.tif');
-  expect(resolveGeoTiffUrl('https://spatial.test/sub', 'provide/a.tif').href)
-    .toBe('https://spatial.test/sub/data/provide/a.tif');
+  expect(resolveGeoTiffUrl('https://spatial.test/sub///', 'provide/a%2Bb.tif').href)
+    .toBe('https://spatial.test/sub/data/provide/a%2Bb.tif');
 
   for (const unsafe of [
     '',
     '/',
+    '/secret.tif',
     '/data/',
+    '/data/a.tif',
     '../secret.tif',
     'a/../b.tif',
     'a/./b.tif',
+    '%2e%2e/secret.tif',
+    'a/%2e%2e/b.tif',
+    'a/%2e/b.tif',
+    'a%2fb.tif',
+    'a%5cb.tif',
+    'a%00.tif',
+    '%ZZ/a.tif',
     '//evil.example/a.tif',
     'https://evil.example/a.tif',
     'http://169.254.169.254/latest/meta-data',
@@ -182,6 +205,26 @@ describe('scse-spatial two-hop raster fetch', () => {
         total: 2,
         ids: [101, 102],
       });
+
+      warn.mockClear();
+      step = 0;
+      const totalOnlyFetcher = (async () => {
+        step += 1;
+        if (step === 1) {
+          return Response.json({
+            results: [{ id: 201, geotiff_path: 'provide/first.tif' }],
+            total: 2,
+          });
+        }
+        return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+      }) as typeof fetch;
+      await fetchImpactGeoRaster(spatial, params, totalOnlyFetcher);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(warn.mock.calls[0][0])).toMatchObject({
+        event: 'map_duplicate_rasters',
+        total: 2,
+        ids: [201],
+      });
     } finally {
       warn.mockRestore();
     }
@@ -234,11 +277,35 @@ describe('scse-spatial two-hop raster fetch', () => {
     });
   });
 
-  test('rejects Hop 1 HTTP failures and non-TIFF Hop 2 responses without leaking bodies', async () => {
+  test('rejects Hop 1 malformed payloads, stream errors, HTTP failures, and non-TIFF Hop 2 responses', async () => {
     const hop1Error = (async () => new Response('private upstream details', { status: 403 })) as typeof fetch;
     await expect(fetchImpactGeoRaster(spatial, params, hop1Error)).rejects.toMatchObject({
       code: 'MAP_HTTP_ERROR',
       upstreamStatus: 403,
+      operation: 'LookupRaster',
+    });
+
+    for (const badHop1 of [
+      new Response('not-json', { headers: { 'content-type': 'application/json' } }),
+      Response.json({ results: 'not-an-array' }),
+      Response.json({ results: [null] }),
+      Response.json({ results: [{ geotiff_path: 42 }] }),
+    ]) {
+      const fetcher = (async () => badHop1) as typeof fetch;
+      await expect(fetchImpactGeoRaster(spatial, params, fetcher)).rejects.toMatchObject({
+        code: 'MAP_INVALID_RESPONSE',
+        operation: 'LookupRaster',
+      });
+    }
+
+    const brokenBody = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new TypeError('stream reset'));
+      },
+    });
+    const streamFailFetcher = (async () => new Response(brokenBody, { headers: { 'content-type': 'application/json' } })) as typeof fetch;
+    await expect(fetchImpactGeoRaster(spatial, params, streamFailFetcher)).rejects.toMatchObject({
+      code: 'MAP_NETWORK_ERROR',
       operation: 'LookupRaster',
     });
 
@@ -283,6 +350,46 @@ describe('scse-spatial two-hop raster fetch', () => {
       operation: 'LookupRaster',
     });
     expect(hop1Signal?.aborted).toBe(true);
+
+    // Slow Hop 1 body read hitting deadline
+    let hop1BodyController: ReadableStreamDefaultController<Uint8Array>;
+    const slowHop1Body = new ReadableStream<Uint8Array>({ start(c) { hop1BodyController = c; } });
+    const slowHop1BodyFetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      init?.signal?.addEventListener('abort', () => hop1BodyController.error(init.signal?.reason), { once: true });
+      return new Response(slowHop1Body, { headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    await expect(fetchImpactGeoRaster({ ...spatial, timeoutMs: 20 }, params, slowHop1BodyFetcher)).rejects.toMatchObject({
+      code: 'MAP_TIMEOUT',
+      timeoutMs: 20,
+      operation: 'LookupRaster',
+    });
+
+    // Combined Hop 1 + Hop 2 time exceeding one shared deadline
+    let combinedStep = 0;
+    const combinedSlow = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      combinedStep += 1;
+      const delay = 25;
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, delay);
+        init?.signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          reject(init.signal?.reason);
+        }, { once: true });
+      });
+      if (combinedStep === 1) return Response.json({ results: [{ geotiff_path: 'a.tif' }] });
+      return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
+    }) as typeof fetch;
+    await expect(fetchImpactGeoRaster({ ...spatial, timeoutMs: 35 }, params, combinedSlow)).rejects.toMatchObject({
+      code: 'MAP_TIMEOUT',
+      timeoutMs: 35,
+      operation: 'FetchGeoTiff',
+    });
+
+    // Caller abort takes precedence over deadline check
+    const alreadyAborted = new AbortController();
+    alreadyAborted.abort(new Error('caller disconnected'));
+    await expect(fetchImpactGeoRaster({ ...spatial, timeoutMs: 0 }, params, slowHop1, alreadyAborted.signal))
+      .rejects.toThrow('caller disconnected');
 
     let step = 0;
     let controller: ReadableStreamDefaultController<Uint8Array>;

@@ -50,7 +50,7 @@ test('rejects a raster whose cells do not match the map grid geometry', async ()
 
 test.each([
   [Response.json({ message: 'No map for this year', isExpected: true }, { status: 404 }), 'No map for this year'],
-  [Response.json({ error: 'GeoServer unavailable' }, { status: 502 }), 'GeoServer unavailable'],
+  [Response.json({ error: 'Map service unavailable' }, { status: 502 }), 'Map service unavailable'],
   [new Response('broken TIFF', { headers: { 'content-type': 'image/tiff' } }), undefined],
 ])('reports map response failures', async (failedResponse, message) => {
   const request = loadImpactGeoGrid('https://app.test/map', params, async () => failedResponse);
@@ -63,7 +63,7 @@ test.each([
 
 test('stops comparison downloads when a scenario fails', async () => {
   const fetcher = vi.fn().mockResolvedValue(
-    Response.json({ error: 'GeoServer unavailable' }, { status: 502 }),
+    Response.json({ error: 'Map service unavailable' }, { status: 502 }),
   );
   vi.stubGlobal('fetch', fetcher);
   const results = [];
@@ -75,6 +75,6 @@ test('stops comparison downloads when a scenario fails', async () => {
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(results).toEqual([{
     index: 0,
-    result: { status: 'failed', message: 'GeoServer unavailable', isExpected: false },
+    result: { status: 'failed', message: 'Map service unavailable', isExpected: false },
   }]);
 });

@@ -16,7 +16,7 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
     }
     throw Object.assign(new Error(message), { isExpected });
   }
-  const contentType = response.headers.get('content-type') ?? '';
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
   if (!contentType.includes('image/tiff') && !contentType.includes('application/octet-stream')) {
     throw new Error('Map request returned an invalid raster response');
   }

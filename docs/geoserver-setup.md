@@ -25,7 +25,7 @@ For each map request, the API performs two anonymous hops within one shared 30-s
 
 ### Failures and timeouts
 
-Map requests share a 30-second deadline to complete the metadata lookup and receive valid GeoTIFF headers (or drain an upstream error). Accepted downloads continue streaming afterward while client disconnects abort the upstream stream.
+Map requests share a 30-second deadline to complete the metadata lookup and receive valid GeoTIFF headers. Accepted downloads continue streaming afterward while client disconnects abort the upstream stream.
 
 The API server returns a JSON timeout after 45 seconds if a handler has not returned a response. Its connection idle timeout is 60 seconds. Production proxy timeouts must allow more than 45 seconds for this JSON response to reach the client.
 

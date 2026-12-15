@@ -285,11 +285,12 @@ describe('scoreboard requests', () => {
     }
   });
 
-  test('returns 503 when scse-spatial config is missing for a raster map', async () => {
+  test('returns 503 with cache-control: no-store when scse-spatial config is missing for a raster map', async () => {
     configureRaster();
     const { api } = await import('../index');
     const response = await api.request(rasterMapPath(), {}, { ...env, SCSE_SPATIAL_URL: undefined });
     expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   test('normalizes Float32 GDAL_NODATA fill values such as 1e20 to null in scoreboard rasters', async () => {

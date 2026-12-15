@@ -73,7 +73,7 @@ beforeEach(() => {
     const url = new URL(String(input));
     requests.push(url);
     if (url.pathname === '/api/impact-geo/') {
-      if (failMapRequests) return Response.json({ error: 'GeoServer unavailable' }, { status: 502 });
+      if (failMapRequests) return Response.json({ error: 'Map service unavailable' }, { status: 502 });
       const year = Number(url.searchParams.get('year'));
       if (year === 2030 && unavailableMapStatus) {
         return Response.json({ message: 'Map could not be loaded', isExpected: unavailableMapStatus === 404 }, { status: unavailableMapStatus });
@@ -237,7 +237,7 @@ test('retries a failed raster request and displays the selected map', async () =
   failMapRequests = true;
   const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
   render(Fixture, { year: 2050 });
-  await screen.findByText('GeoServer unavailable');
+  await screen.findByText('Map service unavailable');
   failMapRequests = false;
   await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByRole('heading', { name: 'Mean Temperature map 2050' });

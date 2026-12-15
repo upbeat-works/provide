@@ -47,6 +47,7 @@ function invalidOptionalParams(c: Context<Env>): string | null {
 
 function errorResponse(c: Context<Env>, error: unknown, started: number) {
   if (error instanceof ImpactGeoCoverageNotFoundError) {
+    c.header('cache-control', 'no-store');
     return c.json({ message: error.message, isExpected: true }, 404);
   }
   let status: 502 | 503 | 504 = 502;
@@ -68,6 +69,8 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
   try {
     spatialHost = new URL(c.env.SCSE_SPATIAL_URL ?? '').hostname;
   } catch {}
+  const rawHierarchyId = c.env.SCSE_SPATIAL_HIERARCHY_ID?.trim();
+  const hierarchyId = rawHierarchyId && /^[1-9]\d*$/.test(rawHierarchyId) ? Number(rawHierarchyId) : undefined;
   const details = { upstreamStatus: upstream?.upstreamStatus, timeoutMs: upstream?.timeoutMs };
   console.error(JSON.stringify({
     event: 'map_request_failed',
@@ -75,7 +78,7 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
     cfRay: c.req.header('cf-ray'),
     method: c.req.method,
     path: c.req.path,
-    operation: upstream?.operation ?? 'FetchGeoTiff',
+    operation: upstream?.operation,
     status,
     code,
     message,
@@ -83,7 +86,7 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
     elapsedMs: Math.round(performance.now() - started),
     spatialHost,
     platform: c.env.SCSE_SPATIAL_PLATFORM,
-    hierarchyId: c.env.SCSE_SPATIAL_HIERARCHY_ID,
+    hierarchyId,
     selection: { ...selection(c), scenario: c.req.query('scenario'), year: c.req.query('year'), format: c.req.query('format') },
   }));
   c.header('x-request-id', requestId);

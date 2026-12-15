@@ -27,7 +27,7 @@ test('uses the URL indicator for the same-origin map request', async () => {
   );
 });
 
-test('sets cache-control: no-store for raster and empty map responses', async () => {
+test('sets cache-control: no-store for raster and non-ready map responses', async () => {
   const rasterBoard = getScoreboard('testing', 'Mean Temperature');
   rasterBoard.indicator = { name: 'Mean Temperature', type: 'raster', indicator: 'Mean Temperature', reference: '1850-1900', time: 'Annual', spatial: 'Area' };
   loadMap.mockResolvedValue({ status: 'ready', grid: null });
@@ -37,12 +37,14 @@ test('sets cache-control: no-store for raster and empty map responses', async ()
   });
   expect(rasterResponse.headers.get('cache-control')).toBe('no-store');
 
-  loadMap.mockResolvedValue({ status: 'empty', values: [] });
-  const emptyResponse = await getMap({
-    fetch: vi.fn(async () => Response.json(getScoreboard('testing', 'Mean Air Temperature'))),
-    url: new URL('https://example.test/app/scoreboard/map?sector=testing&indicator=Mean%20Air%20Temperature&scenario=1.5C&region=Austria&year=2050'),
-  });
-  expect(emptyResponse.headers.get('cache-control')).toBe('no-store');
+  for (const status of ['empty', 'error']) {
+    loadMap.mockResolvedValue({ status, values: [] });
+    const response = await getMap({
+      fetch: vi.fn(async () => Response.json(getScoreboard('testing', 'Mean Air Temperature'))),
+      url: new URL('https://example.test/app/scoreboard/map?sector=testing&indicator=Mean%20Air%20Temperature&scenario=1.5C&region=Austria&year=2050'),
+    });
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  }
 });
 
 test('loads a same-origin chart without an indicator parameter', async () => {
