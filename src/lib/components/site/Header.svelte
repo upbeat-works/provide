@@ -41,9 +41,15 @@
   // during SSR and the first client render without flashing.
   const HEADER_THEME_TOOL = { bg: 'bg-[#1C4157]', border: 'border-petrol-400', menuText: 'text-[#1C4157]' };
 
+  function normalizePath(pathname = '') {
+    return (pathname || '').replace(/\/+$/, '') || '/';
+  }
+
   function matchesPath(pathname, prefix) {
-    const normalized = (pathname || '').replace(/\/+$/, '') || '/';
-    return normalized === prefix || normalized.startsWith(`${prefix}/`);
+    const normalized = normalizePath(pathname);
+    const normalizedPrefix = normalizePath(prefix);
+    if (normalizedPrefix === '/') return normalized === '/';
+    return normalized === normalizedPrefix || normalized.startsWith(`${normalizedPrefix}/`);
   }
 
   function getHeaderTheme(pathname = '') {
@@ -56,6 +62,7 @@
   }
 
   $: currentPathname = $page.url?.pathname ?? '';
+  $: isHomeRoute = normalizePath(currentPathname) === '/';
   $: theme = $page.data?.headerTheme ?? getHeaderTheme(currentPathname);
   // `$HEADER_CLASS` stays available as an explicit override; otherwise fall back
   // to the route-derived theme.
@@ -85,6 +92,7 @@
   let closeButtonEl;
   let lastPathname;
   let savedBodyOverflow = null;
+  let lockedScrollEl = null;
   let savedScrollElOverflow = null;
 
   function lockScroll() {
@@ -93,10 +101,13 @@
       savedBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
     }
-    const layoutScroll = document.querySelector('[data-layout-scroll]');
-    if (layoutScroll && savedScrollElOverflow === null) {
-      savedScrollElOverflow = layoutScroll.style.overflow;
-      layoutScroll.style.overflow = 'hidden';
+    if (!lockedScrollEl) {
+      const layoutScroll = document.querySelector('[data-layout-scroll]');
+      if (layoutScroll) {
+        lockedScrollEl = layoutScroll;
+        savedScrollElOverflow = layoutScroll.style.overflow;
+        layoutScroll.style.overflow = 'hidden';
+      }
     }
   }
 
@@ -106,9 +117,9 @@
       document.body.style.overflow = savedBodyOverflow;
       savedBodyOverflow = null;
     }
-    const layoutScroll = document.querySelector('[data-layout-scroll]');
-    if (layoutScroll && savedScrollElOverflow !== null) {
-      layoutScroll.style.overflow = savedScrollElOverflow;
+    if (lockedScrollEl) {
+      lockedScrollEl.style.overflow = savedScrollElOverflow ?? '';
+      lockedScrollEl = null;
       savedScrollElOverflow = null;
     }
   }
@@ -153,6 +164,11 @@
       if (!focusables.length) return;
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
+      if (!mobilePanelEl.contains(document.activeElement)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -163,8 +179,12 @@
     }
   }
 
-  function handleMobileLinkClick() {
-    closeMobileMenu({ restoreFocus: false });
+  function handleMobileLinkClick(event, href) {
+    if (event?.metaKey || event?.ctrlKey || event?.shiftKey || event?.altKey || event?.button > 0) {
+      return;
+    }
+    const isCurrentRoute = normalizePath(href) === normalizePath(currentPathname);
+    closeMobileMenu({ restoreFocus: isCurrentRoute });
   }
 
   $: {
@@ -241,44 +261,46 @@
       {/if}
     </button>
   </div>
+</nav>
 
-  {#if mobileMenuOpen}
-    <div class="fixed inset-0 z-50 flex justify-end lg:hidden">
-      <!-- Backdrop -->
-      <div class="fixed inset-0 bg-black/45" aria-hidden="true" on:click={() => closeMobileMenu({ restoreFocus: true })} />
+{#if mobileMenuOpen}
+  <div class="fixed inset-0 z-50 flex justify-end lg:hidden">
+    <!-- Backdrop -->
+    <div class="fixed inset-0 touch-none bg-black/45" aria-hidden="true" on:click={() => closeMobileMenu({ restoreFocus: true })} />
 
-      <!-- Drawer panel -->
-      <div
-        bind:this={mobilePanelEl}
-        id={MOBILE_MENU_ID}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Site navigation"
-        class={`relative z-10 flex h-full w-full flex-col overflow-y-auto overscroll-contain shadow-xl sm:max-w-[360px] sm:border-l sm:border-dashed ${headerClass}`}
-      >
-        <div class={`flex items-center justify-between border-b border-dashed px-6 py-3 ${theme.border}`}>
-          <a
-            href="/"
-            on:click={handleMobileLinkClick}
-            aria-current={checkCurrentLink('/', $page) ? 'page' : undefined}
-            class="shrink-0 rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <Logo />
-          </a>
+    <!-- Drawer panel (sibling of primary <nav> for clean modal landmark semantics) -->
+    <div
+      bind:this={mobilePanelEl}
+      id={MOBILE_MENU_ID}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Site navigation"
+      class={`relative z-10 flex h-full w-full flex-col overflow-y-auto overscroll-contain shadow-xl sm:max-w-[360px] sm:border-l sm:border-dashed ${headerClass}`}
+    >
+      <div class={`flex items-center justify-between border-b border-dashed px-6 py-3 ${theme.border}`}>
+        <a
+          href="/"
+          on:click={(event) => handleMobileLinkClick(event, '/')}
+          aria-current={isHomeRoute ? 'page' : undefined}
+          class="shrink-0 rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <Logo />
+        </a>
 
-          <button
-            bind:this={closeButtonEl}
-            type="button"
-            on:click={() => closeMobileMenu({ restoreFocus: true })}
-            aria-label="Close navigation menu"
-            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-white/25 text-white transition-colors hover:border-white/50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-              <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
-            </svg>
-          </button>
-        </div>
+        <button
+          bind:this={closeButtonEl}
+          type="button"
+          on:click={() => closeMobileMenu({ restoreFocus: true })}
+          aria-label="Close navigation menu"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-white/25 text-white transition-colors hover:border-white/50 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <path d="M5 5L15 15M15 5L5 15" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
 
+      <nav aria-label="Mobile navigation">
         <ul class="flex flex-col divide-y divide-dashed divide-white/20 px-6 py-2">
           {#each items as { label, href, submenu }}
             {#if submenu}
@@ -306,7 +328,7 @@
                       <li>
                         <a
                           href={subitem.href}
-                          on:click={handleMobileLinkClick}
+                          on:click={(event) => handleMobileLinkClick(event, subitem.href)}
                           aria-current={subActive ? 'page' : undefined}
                           class={`block rounded-sm py-2.5 text-[15px] leading-snug transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                             subActive ? 'font-semibold text-white underline underline-offset-4' : 'font-normal text-white/90'
@@ -324,7 +346,7 @@
               <li class="py-1">
                 <a
                   {href}
-                  on:click={handleMobileLinkClick}
+                  on:click={(event) => handleMobileLinkClick(event, href)}
                   aria-current={linkActive ? 'page' : undefined}
                   class={`flex min-h-[48px] items-center rounded-sm py-3 text-base transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                     linkActive ? 'font-semibold text-white underline underline-offset-4' : 'font-semibold text-white/95'
@@ -336,7 +358,7 @@
             {/if}
           {/each}
         </ul>
-      </div>
+      </nav>
     </div>
-  {/if}
-</nav>
+  </div>
+{/if}

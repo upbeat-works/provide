@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/sv
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { computePageOffsets, getActivePageIndex, getCardsPerView, getNavigationState } from './carousel-math.js';
 import CaseStudiesCarousel from './CaseStudiesCarousel.svelte';
+import SectionCaseStudies from '../../sections/SectionCaseStudies.svelte';
 
 function makeStudies(count) {
   return Array.from({ length: count }, (_, i) => ({
@@ -15,7 +16,7 @@ function makeStudies(count) {
   }));
 }
 
-function mockCarouselLayout(container, { viewportWidth = 1400, clientWidth = 1224, cardWidth = 392, gap = 24 } = {}) {
+function mockCarouselLayout(container, { viewportWidth = 1400, clientWidth = 1224, cardWidth = 392, gap = 24, asyncSmoothScroll = false } = {}) {
   Object.defineProperty(window, 'innerWidth', { value: viewportWidth, configurable: true, writable: true });
 
   const scroller = container.querySelector('[class*="overflow-x-auto"]');
@@ -37,6 +38,10 @@ function mockCarouselLayout(container, { viewportWidth = 1400, clientWidth = 122
   });
 
   scroller.scrollTo = vi.fn(({ left }) => {
+    if (asyncSmoothScroll) {
+      // Simulate real browser smooth scroll: scrollLeft hasn't jumped immediately
+      return;
+    }
     scroller.scrollLeft = left;
     scroller.dispatchEvent(new Event('scroll'));
   });
@@ -74,13 +79,11 @@ describe('carousel-math', () => {
   });
 
   test('handles non-multiple card counts (4 and 7 cards at 3 per view) with accurate end states', () => {
-    // 4 cards at 3/view -> maxScroll = 1 card step (416)
     const offsets4 = computePageOffsets([0, 416, 832, 1248], 416, 3);
     expect(offsets4).toEqual([0, 416]);
     expect(getNavigationState(0, offsets4, 416)).toEqual({ totalPages: 2, currentIndex: 0, canGoPrev: false, canGoNext: true });
     expect(getNavigationState(416, offsets4, 416)).toEqual({ totalPages: 2, currentIndex: 1, canGoPrev: true, canGoNext: false });
 
-    // 7 cards at 3/view -> 3 pages [0, 1248, 1664]; at maxScroll (1664), 3rd dot is active and Next is disabled
     const offsets7 = computePageOffsets([0, 416, 832, 1248, 1664, 2080, 2496], 1664, 3);
     expect(offsets7).toEqual([0, 1248, 1664]);
     expect(getActivePageIndex(0, offsets7, 1664)).toBe(0);
@@ -101,7 +104,7 @@ describe('CaseStudiesCarousel component', () => {
     });
   });
 
-  test('disables end arrows, syncs dots on arrow clicks, dot clicks, and swipe/scroll (7 cards on desktop)', async () => {
+  test('disables end arrows without redundant aria-disabled="false", preserves focus at ends, and syncs dots/scroll/keys', async () => {
     const { container } = render(CaseStudiesCarousel, { caseStudies: makeStudies(7) });
     const { scroller, maxScroll } = mockCarouselLayout(container, { viewportWidth: 1400, clientWidth: 1224, cardWidth: 392, gap: 24 });
     window.dispatchEvent(new Event('resize'));
@@ -116,36 +119,49 @@ describe('CaseStudiesCarousel component', () => {
     const dot2 = screen.getByRole('button', { name: 'Go to page 2 of 3' });
     const dot3 = screen.getByRole('button', { name: 'Go to page 3 of 3' });
 
-    // Start state: dot 1 active, prev disabled, next enabled
+    // Start state: roving tabindex, aria-disabled only when disabled
     expect(prev.disabled).toBe(true);
     expect(prev.getAttribute('aria-disabled')).toBe('true');
     expect(next.disabled).toBe(false);
+    expect(next.getAttribute('aria-disabled')).toBeNull();
     expect(dot1.getAttribute('aria-current')).toBe('true');
-    expect(dot2.getAttribute('aria-current')).toBeNull();
-    expect(dot3.getAttribute('aria-current')).toBeNull();
+    expect(dot1.getAttribute('tabindex')).toBe('0');
+    expect(dot2.getAttribute('tabindex')).toBe('-1');
+    expect(dot3.getAttribute('tabindex')).toBe('-1');
 
-    // Step 1 -> page 2 (offset 1248)
+    // Step 1 -> page 2
+    next.focus();
     await fireEvent.click(next);
     expect(scroller.scrollLeft).toBe(1248);
     expect(prev.disabled).toBe(false);
+    expect(prev.getAttribute('aria-disabled')).toBeNull();
     expect(next.disabled).toBe(false);
     expect(dot2.getAttribute('aria-current')).toBe('true');
+    expect(dot2.getAttribute('tabindex')).toBe('0');
 
-    // Step 2 -> page 3 (maxScroll 1664): dot 3 active, next disabled!
+    // Step 2 -> page 3 (maxScroll 1664): Next disables and shifts focus to Prev instead of body
+    next.focus();
     await fireEvent.click(next);
     expect(scroller.scrollLeft).toBe(maxScroll);
-    expect(prev.disabled).toBe(false);
     expect(next.disabled).toBe(true);
     expect(next.getAttribute('aria-disabled')).toBe('true');
     expect(dot3.getAttribute('aria-current')).toBe('true');
-    expect(dot2.getAttribute('aria-current')).toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(prev);
+    });
 
-    // Dot click back to page 1
-    await fireEvent.click(dot1);
+    // Dot arrow keys step relative to the focused dot's index
+    dot3.focus();
+    await fireEvent.keyDown(dot3, { key: 'ArrowLeft' });
+    expect(scroller.scrollLeft).toBe(1248);
+    expect(dot2.getAttribute('aria-current')).toBe('true');
+    expect(document.activeElement).toBe(dot2);
+
+    // Home jumps to page 1
+    await fireEvent.keyDown(dot2, { key: 'Home' });
     expect(scroller.scrollLeft).toBe(0);
-    expect(prev.disabled).toBe(true);
-    expect(next.disabled).toBe(false);
     expect(dot1.getAttribute('aria-current')).toBe('true');
+    expect(prev.disabled).toBe(true);
 
     // Manual swipe/drag to the end updates dot 3 and disables next
     scroller.scrollLeft = maxScroll;
@@ -153,14 +169,60 @@ describe('CaseStudiesCarousel component', () => {
     expect(dot3.getAttribute('aria-current')).toBe('true');
     expect(next.disabled).toBe(true);
     expect(prev.disabled).toBe(false);
+  });
 
-    // Arrow key navigation on dot buttons
-    await fireEvent.keyDown(dot3, { key: 'Home' });
-    expect(scroller.scrollLeft).toBe(0);
+  test('does not flicker or swallow rapid clicks during async smooth-scroll frames', async () => {
+    const { container } = render(CaseStudiesCarousel, { caseStudies: makeStudies(7) });
+    const { scroller, maxScroll } = mockCarouselLayout(container, {
+      viewportWidth: 1400,
+      clientWidth: 1224,
+      cardWidth: 392,
+      gap: 24,
+      asyncSmoothScroll: true,
+    });
+    window.dispatchEvent(new Event('resize'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('navigation', { name: 'Case studies pagination' })).toBeTruthy();
+    });
+
+    const next = screen.getByRole('button', { name: 'Next case studies' });
+    const dot1 = screen.getByRole('button', { name: 'Go to page 1 of 3' });
+    const dot2 = screen.getByRole('button', { name: 'Go to page 2 of 3' });
+    const dot3 = screen.getByRole('button', { name: 'Go to page 3 of 3' });
+
+    // Click Next once (starts animating toward page 2 = 1248), browser emits early frame near page 1
+    await fireEvent.click(next);
+    scroller.scrollLeft = 40;
+    await fireEvent.scroll(scroller);
+
+    // Indicator must NOT revert back to dot 1 mid-animation
+    expect(dot2.getAttribute('aria-current')).toBe('true');
+    expect(dot1.getAttribute('aria-current')).toBeNull();
+
+    // Rapid second Next click while still animating advances to page 3 (1664)
+    await fireEvent.click(next);
+    expect(scroller.scrollTo).toHaveBeenLastCalledWith({ left: maxScroll, behavior: 'smooth' });
+    expect(dot3.getAttribute('aria-current')).toBe('true');
+    expect(next.disabled).toBe(true);
+
+    // Intermediate frame must not flicker dot 3 back to dot 1 or dot 2
+    scroller.scrollLeft = 600;
+    await fireEvent.scroll(scroller);
+    expect(dot3.getAttribute('aria-current')).toBe('true');
+
+    // Arrival settles cleanly
+    scroller.scrollLeft = maxScroll;
+    await fireEvent.scroll(scroller);
+    expect(dot3.getAttribute('aria-current')).toBe('true');
+    expect(next.disabled).toBe(true);
+
+    // User wheel interruption hands control back to live scroll position
+    await fireEvent.click(dot1);
     expect(dot1.getAttribute('aria-current')).toBe('true');
-
-    await fireEvent.keyDown(dot1, { key: 'ArrowRight' });
-    expect(scroller.scrollLeft).toBe(1248);
+    await fireEvent.wheel(scroller);
+    scroller.scrollLeft = 1248;
+    await fireEvent.scroll(scroller);
     expect(dot2.getAttribute('aria-current')).toBe('true');
   });
 
@@ -173,7 +235,6 @@ describe('CaseStudiesCarousel component', () => {
       expect(screen.queryByRole('navigation', { name: 'Case studies pagination' })).toBeNull();
     });
 
-    // Resize to mobile 390px (1 card per view -> 3 pages)
     mockCarouselLayout(container, { viewportWidth: 390, clientWidth: 342, cardWidth: 342, gap: 24 });
     window.dispatchEvent(new Event('resize'));
 
@@ -187,5 +248,14 @@ describe('CaseStudiesCarousel component', () => {
     await fireEvent.click(next);
     expect(screen.getByRole('button', { name: 'Go to page 3 of 3' }).getAttribute('aria-current')).toBe('true');
     expect(next.disabled).toBe(true);
+  });
+});
+
+describe('SectionCaseStudies', () => {
+  test('hides heading, description, and View all link completely when caseStudies is empty', () => {
+    const { container } = render(SectionCaseStudies, { props: { caseStudies: [] } });
+    expect(container.querySelector('section')).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Case studies' })).toBeNull();
+    expect(screen.queryByRole('link', { name: /View all/i })).toBeNull();
   });
 });
