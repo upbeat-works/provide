@@ -260,6 +260,15 @@ Set `"hideInEuropeView": true` on a chart to show it only when a country is
 selected. The Europe view skips the chart, its menu link and its data request.
 This is set for **Population by age and sex** in the socioeconomic topic.
 
+Set `"showOnlyInEuropeView": true` on a chart to show it only in the Europe
+view (`region=all`). Country views skip the chart, its menu link and its data
+request. Both flags default to omitted (`false`), keeping existing charts visible
+in both views.
+
+Setting both `"hideInEuropeView": true` and `"showOnlyInEuropeView": true` on
+the same chart is rejected as a configuration error, because the two rules
+contradict each other and would hide the chart in every view.
+
 Set `"decimals"` (whole number from 0 to 6) at the topic root as a default or on
 an individual chart to override it; omit both to keep automatic formatting.
 Fallback order is `chart.decimals` → `topic.decimals` → automatic default.

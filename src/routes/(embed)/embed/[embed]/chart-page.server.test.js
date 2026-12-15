@@ -116,13 +116,18 @@ test('returns a chart error that can be retried when the source fails', async ()
   expect(data.chart).toMatchObject({ definition, status: 'error', error: 'Chart data could not be loaded.' });
 });
 
-test.each([[0, false], [3, true]])('keeps decimal precision %i and Europe visibility %s in an exported chart', async (decimals, hideInEuropeView) => {
+test.each([
+  [0, false, false, 'Austria'],
+  [3, true, false, 'Austria'],
+  [2, false, true, 'all'],
+])('keeps decimal precision %i, hideInEuropeView %s, and showOnlyInEuropeView %s in an exported chart for region %s', async (decimals, hideInEuropeView, showOnlyInEuropeView, region) => {
   source();
-  const chart = { ...definition, chartId: '001', description: '', decimals, hideInEuropeView };
-  const selection = Object.fromEntries(Object.entries(selections).map(([key, uid]) => [key, { uid }]));
+  const chart = { ...definition, chartId: '001', description: '', decimals, hideInEuropeView, showOnlyInEuropeView };
+  const selection = Object.fromEntries(Object.entries({ ...selections, region }).map(([key, uid]) => [key, { uid }]));
   const query = stringify(graphParamsFor(chart, selection, instance), queryOptions);
   const url = new URL(`https://example.test/embed/${EMBED_UID}?${query}`);
   const data = await load({ fetch: requestFetch, params: { embed: EMBED_UID }, url });
+  expect(data.selection.region).toEqual({ uid: region, label: region });
   expect(data.chart).toMatchObject({ definition: chart, status: 'ready' });
 });
 
@@ -157,20 +162,36 @@ test.each([
 });
 
 test.each([
-  { decimals: '' },
-  { decimals: 'invalid' },
-  { decimals: '2.5' },
-  { decimals: '2.0' },
-  { decimals: '0x2' },
-  { decimals: '1e0' },
-  { decimals: '+2' },
-  { decimals: '-0' },
-  { decimals: '-1' },
-  { decimals: '7' },
-  { hideInEuropeView: 'invalid' },
-])('rejects invalid chart options before querying data: %j', async (options) => {
+  [{ decimals: '' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: 'invalid' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '2.5' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '2.0' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '0x2' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '1e0' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '+2' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '-0' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '-1' }, 'decimals must be a whole number from 0 to 6'],
+  [{ decimals: '7' }, 'decimals must be a whole number from 0 to 6'],
+  [{ hideInEuropeView: 'invalid' }, 'hideInEuropeView must be a boolean'],
+  [{ showOnlyInEuropeView: 'invalid' }, 'showOnlyInEuropeView must be a boolean'],
+  [{ showOnlyInEuropeView: '' }, 'showOnlyInEuropeView must be a boolean'],
+  [{ hideInEuropeView: true, showOnlyInEuropeView: true }, 'hideInEuropeView and showOnlyInEuropeView cannot both be true'],
+])('rejects invalid chart options before querying data: %j', async (options, message) => {
   const fetch = vi.fn(requestFetch);
   const chart = { ...definition, ...options };
-  await expect(load({ fetch, params: { embed: EMBED_UID }, url: embedUrl({ chart }) })).rejects.toMatchObject({ status: 400 });
+  await expect(load({ fetch, params: { embed: EMBED_UID }, url: embedUrl({ chart }) })).rejects.toMatchObject({
+    status: 400,
+    body: { message: expect.stringContaining(message) },
+  });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test('rejects duplicate showOnlyInEuropeView query parameters before querying data', async () => {
+  const fetch = vi.fn(requestFetch);
+  const url = new URL(`${embedUrl().href}&chart[showOnlyInEuropeView]=true&chart[showOnlyInEuropeView]=false`);
+  await expect(load({ fetch, params: { embed: EMBED_UID }, url })).rejects.toMatchObject({
+    status: 400,
+    body: { message: expect.stringContaining('showOnlyInEuropeView must be a boolean') },
+  });
   expect(fetch).not.toHaveBeenCalled();
 });

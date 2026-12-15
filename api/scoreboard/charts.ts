@@ -12,6 +12,8 @@ export function validateChart(definition: Definition) {
   if (!text(definition?.chartId)) throw new Error('chartId is required');
   const { chartId } = definition;
   if (definition.hideInEuropeView !== undefined && typeof definition.hideInEuropeView !== 'boolean') throw new Error(`${chartId}: hideInEuropeView must be a boolean`);
+  if (definition.showOnlyInEuropeView !== undefined && typeof definition.showOnlyInEuropeView !== 'boolean') throw new Error(`${chartId}: showOnlyInEuropeView must be a boolean`);
+  if (definition.hideInEuropeView && definition.showOnlyInEuropeView) throw new Error(`${chartId}: hideInEuropeView and showOnlyInEuropeView cannot both be true`);
   if (definition.decimals !== undefined && !isValidDecimals(definition.decimals)) throw new Error(`${chartId}: ${DECIMALS_ERROR}`);
   if (!text(definition.title) || typeof definition.description !== 'string') throw new Error(`${chartId}: title and description are required`);
   if (!Array.isArray(definition.data?.variables) || !definition.data.variables.every(text)) throw new Error(`${chartId}: variables must be strings`);

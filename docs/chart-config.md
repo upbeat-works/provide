@@ -20,7 +20,8 @@ place it in the `charts` array of a file under
 | `title` | Chart heading. |
 | `description` | Text explaining what the reader sees. |
 | `chartType` | One of the types below. |
-| `hideInEuropeView` | Optional boolean. Set to `true` to hide the chart and its menu link when Geography is Europe (`region=all`). Its data is not requested in that view. Omitted or `false` keeps it visible. Applies to saved topics and JSON previews. |
+| `hideInEuropeView` | Optional boolean. Set to `true` to hide the chart and its menu link when Geography is Europe (`region=all`). Its data is not requested in that view. Omitted or `false` keeps it visible. Cannot be `true` at the same time as `showOnlyInEuropeView`. Applies to saved topics and JSON previews. |
+| `showOnlyInEuropeView` | Optional boolean. Set to `true` to show the chart and its menu link only when Geography is Europe (`region=all`). Its data is not requested when a country is selected. Omitted or `false` keeps it visible in country views. Cannot be `true` at the same time as `hideInEuropeView`. Applies to saved topics and JSON previews. |
 | `decimals` | Optional whole number from 0 to 6. Fixes the decimal places of values on value-axis ticks and tooltips, such as `1` for 12.3 (year ticks stay four-digit integers; exact `0` renders as `0`; nonzero magnitudes `< 0.01` still use scientific notation (3 significant digits)). On `scatter`, `bubble` and `box_plot` charts, setting `decimals` replaces compact SI tick prefixes (`42k`, `1.23M`) with fixed-decimal ticks, and axis ticks are filtered to match the configured precision so coarse settings do not produce duplicate labels. Can also be set at the topic root as a default for charts that omit it (`chart.decimals` -> `topic.decimals` -> automatic default). Omit both to keep the existing automatic formatting. |
 | `data` | Source variables and the settings that assign, group and display them. |
 | `caseStudyId` | Optional Strapi case-study `documentId` string from the migrated CMS. Omit when there is no linked study. |
@@ -80,7 +81,7 @@ Fields become parameters such as `chart[chartType]=line` and
 a one-item list uses `[]` on its key so it stays a list. Commas inside names are
 encoded as `%2C`. Keep the generated query intact when adding other parameters.
 The widget reads it with `qs.parse` and `comma: true`, then restores the types of
-`decimals` and `hideInEuropeView`. IDs and labels stay strings.
+`decimals`, `hideInEuropeView` and `showOnlyInEuropeView`. IDs and labels stay strings.
 
 The widget reads the definition from the URL. `chartId` inside that definition
 names the chart; it does not look up a saved chart. Topic edits do not change

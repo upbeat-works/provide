@@ -27,9 +27,16 @@ test('prepares charts without a map for a charts-only sector', async () => {
   expect(result.charts).toHaveLength(chartsOnly.charts.length);
 });
 
-test.each(['all', 'Austria'])('loads charts allowed in the %s view', async (region) => {
-  const charts = scoreboard.charts.slice(0, 3).map((chart, i) => ({ ...chart, hideInEuropeView: i === 0 }));
+test.each([
+  ['all', [0, 2]],
+  ['Austria', [0, 1]],
+])('loads charts allowed in the %s view', async (region, expectedIndices) => {
+  const [normal, countryOnly, europeOnly] = scoreboard.charts.slice(0, 3);
+  const charts = [
+    normal,
+    { ...countryOnly, hideInEuropeView: true },
+    { ...europeOnly, showOnlyInEuropeView: true },
+  ];
   const result = await load({ parent: async () => ({ scoreboard: { ...scoreboard, charts }, selection: { ...selection, region: option(region) } }) });
-  const expected = region === 'all' ? charts.slice(1) : charts;
-  expect(result.charts.map(({ definition }) => definition.chartId)).toEqual(expected.map(({ chartId }) => chartId));
+  expect(result.charts.map(({ definition }) => definition.chartId)).toEqual(expectedIndices.map((index) => charts[index].chartId));
 });
