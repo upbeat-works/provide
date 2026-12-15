@@ -17,6 +17,7 @@
     PATH_PROJECTS,
     PATH_PROVIDE,
     PATH_SPARCCLE,
+    PATH_RESCUE,
     PATH_EU_SCOREBOARD,
     LABEL_EU_SCOREBOARD,
     CLASS_SCOREBOARD_BG,
@@ -38,17 +39,20 @@
   // The EU scoreboard and SPARCCLE project carry purple, so the nav meets their heroes.
   const HEADER_THEME_DEFAULT = { bg: 'bg-sky-700', border: 'border-petrol-400', menuText: 'text-sky-700' };
   const HEADER_THEME_TOOL = { bg: 'bg-[#1C4157]', border: 'border-petrol-400', menuText: 'text-[#1C4157]' };
+  const HEADER_THEME_PROVIDE = { bg: 'bg-sky-800', border: 'border-petrol-400', menuText: 'text-sky-800' };
+  const HEADER_THEME_RESCUE = { bg: 'bg-[#205B4E]', border: 'border-white/40', menuText: 'text-[#205B4E]' };
   const HEADER_THEME_SCOREBOARD = { bg: CLASS_SCOREBOARD_BG, border: CLASS_SCOREBOARD_BORDER, menuText: CLASS_SCOREBOARD_TEXT };
 
   function getHeaderTheme(pathname = '') {
     if (pathname.startsWith(`/${PATH_IMPACT}/${PATH_AVOID}`)) return HEADER_THEME_TOOL;
-    if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_PROVIDE}`)) return HEADER_THEME_TOOL;
+    if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_PROVIDE}`)) return HEADER_THEME_PROVIDE;
+    if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_RESCUE}`)) return HEADER_THEME_RESCUE;
     if (pathname.startsWith(`/${PATH_PROJECTS}/${PATH_SPARCCLE}`)) return HEADER_THEME_SCOREBOARD;
     if (pathname.startsWith(`/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}`)) return HEADER_THEME_SCOREBOARD;
     return HEADER_THEME_DEFAULT;
   }
 
-  $: theme = getHeaderTheme($page.url?.pathname);
+  $: theme = $page.data?.headerTheme ?? getHeaderTheme($page.url?.pathname);
   // `$HEADER_CLASS` stays available as an explicit override; otherwise fall back
   // to the route-derived theme.
   $: headerClass = $HEADER_CLASS || `${theme.bg} ${theme.border}`;

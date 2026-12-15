@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_landing_project_tools",
+  "info": {
+    "displayName": "ProjectTools",
+    "icon": "wrench",
+    "description": "Optional analysis tools section displaying one or more tool cards."
+  },
+  "options": {},
+  "attributes": {
+    "Heading": {
+      "type": "string"
+    },
+    "Cards": {
+      "type": "component",
+      "repeatable": true,
+      "component": "landing.project-tool-card"
+    }
+  }
+}

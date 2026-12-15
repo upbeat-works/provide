@@ -1,3 +1,4 @@
+import { CMS_TIMEOUT_MS } from '$lib/requests/index.js';
 import { loadContentValue } from '$lib/server/content-block.js';
 import { loadFromStrapi } from '$utils/apis.js';
 import { generatePageTitle } from '$utils/meta.js';
@@ -6,6 +7,51 @@ import { parse } from 'marked';
 import { LABEL_ABOUT, LABEL_CONTACT } from '$config';
 import { toProjectSection } from '$lib/content/landing-project.js';
 import { toAnalysisCards } from '$lib/content/landing-analysis-cards.js';
+import { toProjectPage } from '$lib/content/landing-project-page.js';
+
+export const PROJECT_PAGE_POPULATE = [
+  'populate[HeroLogo]=true',
+  'populate[Logo]=true',
+  'populate[Hero]=true',
+  'populate[LearnAbout][populate][Intro]=true',
+  'populate[LearnAbout][populate][Highlights][populate]=*',
+  'populate[Scenarios][populate][Image]=true',
+  'populate[Explorer]=true',
+  'populate[Tools][populate][Cards][populate][Image]=true',
+  'populate[Tools][populate][Cards][populate][Logo]=true',
+  'populate[CaseStudies][populate][Cards][populate][Image]=true',
+  'populate[Partners][populate][Coordinator][populate][Logo]=true',
+  'populate[Partners][populate][Partners][populate][Logo]=true',
+].join('&');
+
+export const loadProjectPage = (slug, fetch) =>
+  loadContentValue(
+    `project page (${slug})`,
+    async () => {
+      const entries = await loadFromStrapi('landing-project-pages', fetch, PROJECT_PAGE_POPULATE, `filters[Slug][$eq]=${encodeURIComponent(slug)}`, {
+        timeoutMs: CMS_TIMEOUT_MS,
+      });
+      const entry = Array.isArray(entries) ? entries[0] : entries;
+      return toProjectPage(entry, import.meta.env.VITE_CMS_URL);
+    },
+    null
+  );
+
+export const loadProjectCaseStudies = (fetch, projectFilter = '') =>
+  loadContentValue(
+    `project case studies (${projectFilter || 'all'})`,
+    async () => {
+      const filter = projectFilter ? `filters[Project][UID][$eq]=${encodeURIComponent(projectFilter)}` : undefined;
+      const studies = await loadFromStrapi('case-study-dynamics', fetch, 'populate[CoverImage]=true&populate[Topics]=true', filter);
+      return (studies ?? []).map((study) => ({
+        city: { uid: study.Slug, label: study.Slug },
+        abstract: study.Abstract,
+        category: study.Topics?.[0]?.Title,
+        image: study.CoverImage ?? null,
+      }));
+    },
+    []
+  );
 
 export const loadAboutPage = ({ fetch }) =>
   loadContentValue(

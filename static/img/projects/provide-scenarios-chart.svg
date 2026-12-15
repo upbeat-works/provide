@@ -1,0 +1,31 @@
+<svg width="495" height="194" viewBox="0 0 495 194" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <text x="0" y="13" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="14" font-weight="700">Global mean temperature in °C</text>
+  <svg x="24.1" y="35.55" width="470.9" height="112.46" viewBox="0 0 470.908 113.457" preserveAspectRatio="none" overflow="visible">
+    <g id="pg_grid_Group">
+<path id="pg_grid_Vector" d="M470.908 112.957H0" stroke="#E0EBF1"/>
+<path id="pg_grid_Vector_2" d="M470.908 54.8828H0" stroke="#E0EBF1"/>
+<path id="pg_grid_Vector_3" d="M470.908 0.5H0" stroke="#E0EBF1"/>
+</g>
+  </svg>
+  <text x="18" y="40" text-anchor="end" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2.5</text>
+  <text x="18" y="94.38" text-anchor="end" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2.0</text>
+  <text x="18" y="152.46" text-anchor="end" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">1.5</text>
+  <svg x="28.91" y="19" width="466.09" height="160.11" viewBox="0 0 469.087 163.113" preserveAspectRatio="none" overflow="visible">
+    <g id="pg_lines_Group">
+<path id="pg_lines_Vector" opacity="0.13" d="M1.50041 160.664L30.6429 151.114L59.7693 142.167L88.8957 133.88L118.022 127.073L147.165 122.982L176.291 120.688L205.417 119.34L234.544 118.289L263.686 117.754L292.813 117.295L321.939 117.171L351.065 117.151L380.208 117.725L409.334 118.279L438.461 119.331L467.587 119.971" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_2" opacity="0.13" d="M1.50041 159.975L30.6429 149.336L59.7693 140.704L88.8957 135.265L118.022 133.334L147.165 133.573L176.291 135.858L205.417 138.793L234.544 141.517L263.686 143.821L292.813 145.78L321.939 147.778L351.065 149.441L380.208 151.104L409.334 152.471L438.461 153.972L467.587 155.31" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_3" opacity="0.13" d="M1.50041 160.482L30.6429 151.248L59.7693 141.125L88.8957 130.658L118.022 120.745L147.165 110.986L176.291 101.522L205.417 91.9155L234.544 82.433L263.686 73.304L292.813 65.1119L321.939 57.1971L351.065 50.372L380.208 44.8664L409.334 40.0389L438.461 36.6452L467.587 33.8827" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_4" opacity="0.13" d="M1.50041 160.176L30.6429 149.174L59.7693 139.892L88.8957 134.405L118.022 132.474L147.165 132.178L176.291 132.741L205.417 133.688L234.544 134.892L263.686 135.819L292.813 136.718L321.939 137.148L351.065 137.712L380.208 138.2L409.334 138.601L438.461 139.031L467.587 139.232" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_5" opacity="0.13" d="M1.50041 159.841L30.6429 149.279L59.7693 140.35L88.8957 135.839L118.022 133.994L147.165 134.481L176.291 136.049L205.417 137.846L234.544 139.854L263.686 141.746L292.813 143.113L321.939 144.604L351.065 146.019L380.208 147.319L409.334 148.256L438.461 149.202L467.587 149.891" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_6" opacity="0.13" d="M1.50041 159.019L30.6429 148.504L59.7693 141.134L88.8957 137.158L118.022 136.001L147.165 136.221L176.291 137.272L205.417 139.232L234.544 141.192L263.686 142.855L292.813 144.643L321.939 146.096L351.065 147.787L380.208 149.413L409.334 151.535L438.461 153.771L467.587 156.228" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_7" opacity="0.13" d="M1.50041 159.841L30.6429 149.279L59.7693 140.35L88.8957 135.839L118.022 134.931H147.165H176.291H205.417H234.544H263.686H292.813H321.939H351.065H380.208H409.334H438.461H467.587" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#003C5B"/>
+<path id="pg_lines_Vector_8" d="M1.50041 161.613L30.6429 152.436L59.7693 145.019L88.8957 136.033L118.022 127.028L147.165 118.502L176.291 110.358L205.417 100.789L234.544 90.6761L263.686 79.8742L292.813 68.7092L321.939 57.5065L351.065 46.2363L380.208 35.0714L409.334 24.0499L438.461 12.8849L467.587 1.5004" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#A7B451"/>
+<path id="pg_lines_Vector_9" d="M1.50041 160.523L30.6429 150.228L59.7693 140.774L88.8957 133.452L118.022 128.654L147.165 125.643L176.291 123.779L205.417 122.402L234.544 122.058L263.686 123.368L292.813 125.394L321.939 128.377L351.065 131.569L380.208 134.341L409.334 136.549L438.461 139.742L467.587 142.849" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#51A6D3"/>
+<path id="pg_lines_Vector_10" d="M1.50041 159.882L30.6429 146.567L59.7693 132.869L88.8957 116.552L118.022 98.7149L147.165 80.3424L176.291 66.8643L205.417 59.8482L234.544 58.3285L263.686 60.8904L292.813 65.2011L321.939 70.669L351.065 76.4141L380.208 82.3977L409.334 88.0473L438.461 93.3426L467.587 98.6863" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke="#E9974A"/>
+</g>
+  </svg>
+  <text x="86.3" y="191" text-anchor="middle" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2030</text>
+  <text x="202.8" y="191" text-anchor="middle" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2050</text>
+  <text x="319.6" y="191" text-anchor="middle" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2070</text>
+  <text x="435.8" y="191" text-anchor="middle" fill="#003C5B" font-family="Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="12" font-weight="400">2090</text>
+</svg>

@@ -1,0 +1,28 @@
+{
+  "collectionName": "components_landing_project_learn_abouts",
+  "info": {
+    "displayName": "ProjectLearnAbout",
+    "icon": "book",
+    "description": "Two-card Learn about block reusing the ProjectIntro and ProjectHighlights components."
+  },
+  "options": {},
+  "attributes": {
+    "Heading": {
+      "type": "string",
+      "default": "Learn about"
+    },
+    "LogoAlt": {
+      "type": "string"
+    },
+    "Intro": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-intro"
+    },
+    "Highlights": {
+      "type": "component",
+      "repeatable": false,
+      "component": "landing.project-highlights"
+    }
+  }
+}

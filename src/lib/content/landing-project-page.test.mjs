@@ -1,0 +1,101 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+import { toProjectPage } from './landing-project-page.js';
+
+const require = createRequire(import.meta.url);
+const { LANDING_PROJECT_PAGES } = require('../../../cms/src/api/landing-project-page/lib/seed.js');
+
+const CMS_URL = 'https://cms.example.test';
+
+describe('toProjectPage', () => {
+  test('maps all three seeded Strapi entries with expected themes, sections, and partner counts', () => {
+    const bySlug = Object.fromEntries(LANDING_PROJECT_PAGES.map((entry) => [entry.Slug, toProjectPage(entry, CMS_URL)]));
+
+    assert.equal(bySlug.provide.theme.heroBg, 'bg-sky-800');
+    assert.equal(bySlug.provide.hero.logoSrc, '/img/provide-logo-white.png');
+    assert.match(bySlug.provide.hero.introHtml, /target="_blank"/);
+    assert.equal(bySlug.provide.learnAbout.highlights.items.length, 3);
+    assert.equal(bySlug.provide.learnAbout.highlights.items[0].number, '01');
+    assert.equal(bySlug.provide.tools.cards.length, 1);
+    assert.equal(bySlug.provide.caseStudies.useCmsCaseStudies, true);
+    assert.equal(bySlug.provide.partners.partners.length, 17);
+
+    assert.equal(bySlug.sparccle.theme.heroBg, 'bg-[#5A0F6B]');
+    assert.equal(bySlug.sparccle.scenarios.showPlaceholder, true);
+    assert.equal(bySlug.sparccle.tools.cards[0].path, '/impacts/eu-scoreboard');
+    assert.equal(bySlug.sparccle.partners.partners.length, 13);
+
+    assert.equal(bySlug.rescue.theme.heroBg, 'bg-[#205B4E]');
+    assert.equal(bySlug.rescue.learnAbout.highlights.items.length, 4);
+    assert.equal(bySlug.rescue.explorer, null);
+    assert.equal(bySlug.rescue.tools, null);
+    assert.equal(bySlug.rescue.partners.partners.length, 17);
+  });
+
+  test('prefers uploaded Strapi media URLs over static fallback paths and sanitizes unsafe URLs', () => {
+    const entry = {
+      Slug: 'new-project',
+      Title: 'New Project',
+      ThemePreset: 'rescue',
+      HeroLogo: { url: '/uploads/new-hero-logo.svg', alternativeText: 'New Hero' },
+      HeroLogoUrl: '/img/fallback-logo.svg',
+      Hero: {
+        Title: 'New Hero Title',
+        Intro: 'Visit [site](javascript:alert(1)) or [docs](/methodology).',
+      },
+      Scenarios: {
+        Heading: 'Scenarios',
+        Description: 'Summary',
+        LinkLabel: 'Bad link',
+        LinkUrl: 'javascript:alert(1)',
+        Image: { url: '/uploads/chart.png', alternativeText: 'Uploaded chart' },
+        ImageUrl: '/img/old-chart.svg',
+      },
+      Explorer: { Enabled: true, Heading: 'Custom explore' },
+      Tools: {
+        Heading: 'Tools',
+        Cards: [
+          { Path: 'javascript:alert(1)', Description: 'Should drop' },
+          { Path: '/impacts/custom', Description: 'Valid card' },
+        ],
+      },
+      Partners: null,
+    };
+
+    const page = toProjectPage(entry, CMS_URL);
+    assert.equal(page.hero.logoSrc, 'https://cms.example.test/uploads/new-hero-logo.svg');
+    assert.equal(page.hero.logoAlt, 'New Hero');
+    assert.equal(page.scenarios.imageSrc, 'https://cms.example.test/uploads/chart.png');
+    assert.equal(page.scenarios.imageAlt, 'Uploaded chart');
+    assert.equal(page.scenarios.link, null);
+    assert.equal(page.tools.cards.length, 1);
+    assert.equal(page.tools.cards[0].path, '/impacts/custom');
+    assert.equal(page.partners, null);
+    assert.equal(page.learnAbout, null);
+    assert.equal(page.caseStudies, null);
+  });
+
+  test('returns null sections cleanly when optional components are empty or disabled', () => {
+    const emptySections = toProjectPage({
+      Slug: 'minimal',
+      Title: 'Minimal',
+      ThemePreset: 'default',
+      Hero: null,
+      LearnAbout: { Intro: { Text: '' }, Highlights: { Items: [] } },
+      Scenarios: { Heading: '', Description: '' },
+      Explorer: { Enabled: false },
+      Tools: { Heading: 'Empty Tools', Cards: [] },
+      CaseStudies: { Heading: 'Empty Studies', UseCmsCaseStudies: false, Cards: [] },
+      Partners: { Heading: 'Empty Partners', Partners: [] },
+    });
+
+    assert.equal(emptySections.hero, null);
+    assert.equal(emptySections.learnAbout, null);
+    assert.equal(emptySections.scenarios, null);
+    assert.equal(emptySections.explorer, null);
+    assert.equal(emptySections.tools, null);
+    assert.equal(emptySections.caseStudies, null);
+    assert.equal(emptySections.partners, null);
+  });
+});
