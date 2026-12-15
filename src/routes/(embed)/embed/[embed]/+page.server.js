@@ -41,5 +41,7 @@ export const load = async ({ fetch, params, request, url }) => {
   if (typeof chart?.decimals === 'string' && chart.decimals.trim()) chart.decimals = Number(chart.decimals);
   if (chart?.hideInEuropeView === 'true') chart.hideInEuropeView = true;
   if (chart?.hideInEuropeView === 'false') chart.hideInEuropeView = false;
+  if (chart?.showOnlyInEuropeView === 'true') chart.showOnlyInEuropeView = true;
+  if (chart?.showOnlyInEuropeView === 'false') chart.showOnlyInEuropeView = false;
   return { chart: await loadChartFromDefinition({ definition: chart, instance, fetch, selections, signal: request?.signal }), instance, selection };
 };

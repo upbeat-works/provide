@@ -313,3 +313,28 @@ test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps
   expect(url.searchParams.get('year')).toBe('2050');
   expect(url.hash).toBe('');
 });
+
+test.each([
+  ['all', ['Normal chart', 'Europe-only chart'], ['Country-only chart']],
+  ['Austria', ['Normal chart', 'Country-only chart'], ['Europe-only chart']],
+])('filters overview chart anchor links for region %s so no dead anchors are listed', (region, visibleTitles, hiddenTitles) => {
+  const base = getScoreboard('testing').charts[0];
+  const charts = [
+    { ...base, chartId: 'normal-chart', title: 'Normal chart' },
+    { ...base, chartId: 'country-only-chart', title: 'Country-only chart', hideInEuropeView: true },
+    { ...base, chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true },
+  ];
+  const data = dataFor('empty');
+  data.scoreboard = { ...data.scoreboard, charts };
+  data.selection.region = option(region, region === 'all' ? 'Europe' : region);
+  render(Page, {
+    data,
+    url: new URL(`http://localhost/impacts/eu-scoreboard?sector=heat-stress&region=${region}`),
+  });
+  for (const title of visibleTitles) {
+    expect(screen.getByRole('link', { name: title })).toBeTruthy();
+  }
+  for (const title of hiddenTitles) {
+    expect(screen.queryByRole('link', { name: title })).toBeNull();
+  }
+});

@@ -259,6 +259,15 @@ Set `"hideInEuropeView": true` on a chart to show it only when a country is
 selected. The Europe view skips the chart, its menu link and its data request.
 This is set for **Population by age and sex** in the socioeconomic topic.
 
+Set `"showOnlyInEuropeView": true` on a chart to show it only in the Europe
+view (`region=all`). Country views skip the chart, its menu link and its data
+request. Both flags default to omitted (`false`), keeping existing charts visible
+in both views.
+
+Setting both `"hideInEuropeView": true` and `"showOnlyInEuropeView": true` on
+the same chart is rejected as a configuration error, because the two rules
+contradict each other and would hide the chart in every view.
+
 The `charts` array controls chart order. The complete topic example above shows
 where a chart belongs; the [chart reference](chart-config.md)
 explains its fields and provides examples for each type.

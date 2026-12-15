@@ -66,6 +66,17 @@ test.each([
 });
 
 test.each([
+  ['showOnlyInEuropeView', { ...definition, showOnlyInEuropeView: 'true' }, 'showOnlyInEuropeView must be a boolean'],
+  ['both Europe visibility flags', { ...definition, hideInEuropeView: true, showOnlyInEuropeView: true }, 'hideInEuropeView and showOnlyInEuropeView cannot both be true'],
+])('rejects %s with a specific validation error before querying data', async (_, chart, message) => {
+  const source = vi.spyOn(platform, 'createPlatform');
+  const response = await post(chart);
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ error: expect.stringContaining(message) });
+  expect(source).not.toHaveBeenCalled();
+});
+
+test.each([
   { ...selections, instance: '' },
   { ...selections, scenario: '' },
   { ...selections, region: '' },

@@ -108,3 +108,34 @@ test.each(['true', 1, null])('rejects hideInEuropeView value %s', (hideInEuropeV
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView })) });
   expect(() => load()).toThrow('hideInEuropeView must be a boolean');
 });
+
+test.each(['true', 1, null])('rejects showOnlyInEuropeView value %s', (showOnlyInEuropeView) => {
+  const value = topic();
+  save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, showOnlyInEuropeView })) });
+  expect(() => load()).toThrow('showOnlyInEuropeView must be a boolean');
+});
+
+test.each([
+  [true, undefined],
+  [undefined, true],
+  [true, false],
+  [false, true],
+  [false, false],
+])('accepts non-contradictory Europe visibility flags hideInEuropeView=%s showOnlyInEuropeView=%s', (hideInEuropeView, showOnlyInEuropeView) => {
+  const value = topic();
+  save('flood-risk.json', {
+    ...value,
+    charts: value.charts.map((chart) => ({
+      ...chart,
+      ...(hideInEuropeView !== undefined ? { hideInEuropeView } : {}),
+      ...(showOnlyInEuropeView !== undefined ? { showOnlyInEuropeView } : {}),
+    })),
+  });
+  expect(() => load()).not.toThrow();
+});
+
+test('rejects setting both hideInEuropeView and showOnlyInEuropeView to true', () => {
+  const value = topic();
+  save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView: true, showOnlyInEuropeView: true })) });
+  expect(() => load()).toThrow(/flood-risk\.json.*hideInEuropeView and showOnlyInEuropeView cannot both be true/);
+});

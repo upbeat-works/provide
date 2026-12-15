@@ -12,6 +12,7 @@
   import { page } from '$app/stores';
   import { PATH_DOCUMENTATION, PATH_EU_SCOREBOARD, PATH_IMPACT } from '$config';
   import { RISK_CLASSES, riskRankingFor, riskValuesFor } from './components/scores.js';
+  import { chartsForRegion } from '../../../../../api/scoreboard/choices.js';
   import { resolveScoreboardChoices, SCOREBOARD_COUNTRIES } from './controller.js';
 
   export let data;
@@ -52,7 +53,7 @@
   const countriesByIso3 = new Map(SCOREBOARD_COUNTRIES.map((country) => [country.iso3, country]));
   let contentRef;
   $: hazard = data.scoreboard.sector.label;
-  $: chartDefinitions = data.scoreboard.charts;
+  $: chartDefinitions = chartsForRegion(data.scoreboard.charts, data.selection?.region?.uid);
   $: indicators = data.scoreboard.map.indicators.map(({ name }) => name);
   $: indicatorsHref = `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}/indicators${$page.url.search}`;
   $: rankingView = { scenario: data.selection?.scenario, year: data.selection?.year };
