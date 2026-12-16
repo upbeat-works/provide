@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { validateChart } from './charts.ts';
+import { DECIMALS_ERROR, isValidDecimals } from './types.ts';
 
 const topicsDirectory = join(dirname(fileURLToPath(import.meta.url)), 'topics');
 const text = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -19,6 +20,7 @@ function uniqueNames(items, field, name) {
 export function validateTopic(topic) {
   requireField(text(topic?.label), 'label is required');
   requireField(topic.order === undefined || Number.isFinite(topic.order), 'order must be a number');
+  requireField(topic.decimals === undefined || isValidDecimals(topic.decimals), DECIMALS_ERROR);
   const map = topic.map;
   requireField(map && typeof map === 'object', 'map is required');
   uniqueNames(map.indicators, 'name', 'map.indicators');

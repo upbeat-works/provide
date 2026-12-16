@@ -157,3 +157,35 @@ test('skips country-only charts in a Europe preview and loads them after selecti
   page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=Austria${hash}`) });
   await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/new-chart') && url.includes('region=Austria'))).toBe(true));
 });
+
+test('preserves top-level topic decimals when opening the preview JSON editor', async () => {
+  render(Preview, { data: { scoreboard: { ...data.scoreboard, decimals: 0 } } });
+  const editor = await screen.findByLabelText('Topic JSON');
+  expect(JSON.parse(editor.value).decimals).toBe(0);
+});
+
+test('loads Europe-only charts in a Europe preview and skips them after selecting a country', async () => {
+  const normal = { ...draft.charts[0], chartId: 'normal-chart', title: 'Normal chart' };
+  const europeOnly = { ...draft.charts[0], chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true };
+  const topic = { ...draft, charts: [normal, europeOnly] };
+  const hash = `#preview=${await encodePreview(topic)}`;
+  page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=all${hash}`) });
+  render(Preview, { data });
+  await waitFor(() => {
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/normal-chart') && url.includes('region=all'))).toBe(true);
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/europe-only-chart') && url.includes('region=all'))).toBe(true);
+  });
+  page.set({ url: new URL(`http://localhost/impacts/eu-scoreboard/indicators?region=Austria${hash}`) });
+  await waitFor(() => expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/normal-chart') && url.includes('region=Austria'))).toBe(true));
+  expect(fetcher.mock.calls.some(([url]) => url.includes('/charts/europe-only-chart') && url.includes('region=Austria'))).toBe(false);
+});
+
+test('rejects a preview draft when both hideInEuropeView and showOnlyInEuropeView are true', async () => {
+  render(Preview, { data });
+  const invalid = { ...draft, charts: [{ ...draft.charts[0], hideInEuropeView: true, showOnlyInEuropeView: true }] };
+  await fireEvent.input(await screen.findByLabelText('Topic JSON'), { target: { value: JSON.stringify(invalid) } });
+  await fireEvent.click(screen.getByRole('button', { name: 'Preview', exact: true }));
+  expect((await screen.findByRole('alert')).textContent).toContain('hideInEuropeView and showOnlyInEuropeView cannot both be true');
+  expect(goto).not.toHaveBeenCalled();
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});

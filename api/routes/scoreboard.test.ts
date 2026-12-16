@@ -6,6 +6,7 @@ import * as controller from '../scoreboard/controller.js';
 import * as topics from '../scoreboard/topics.js';
 import { __resetBinAnchorCache } from '../scoreboard/bins';
 import { scoreboardTopicsDirectory } from '../../test/fixtures/scoreboard.js';
+import { graphParamsFor } from '../../src/lib/charts/chart-embed.js';
 
 const readTopics = topics.readTopics;
 const tabulate = vi.fn();
@@ -820,4 +821,28 @@ describe('scoreboard map bin bounds', () => {
     expect(second.status).toBe(200);
     expect(await second.json()).toMatchObject({ binBounds: { min: 100, max: 900 } });
   });
+});
+
+test('GET /api/scoreboard/charts/:chartId inherits topic decimals, lets chart 0 override, and propagates to graphParamsFor', async () => {
+  const configured = getScoreboard('testing');
+  const [firstChart, secondChart] = configured.charts;
+  const chartWithoutDecimals = { ...firstChart, chartId: 'inherited' };
+  delete chartWithoutDecimals.decimals;
+  const chartWithZero = { ...secondChart, chartId: 'overridden', decimals: 0 };
+  vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+    ...configured,
+    decimals: 3,
+    charts: [chartWithoutDecimals, chartWithZero],
+  } as never);
+  tabulate.mockResolvedValue(frame([[firstChart.data.variables[0], 'CurrentPolicies', 'Austria', 'Model', '°C', 1, 2, 3]]));
+
+  const inheritedRes = await request('/api/scoreboard/charts/inherited?sector=testing&scenario=CurrentPolicies&region=Austria&year=2050');
+  expect(inheritedRes.status).toBe(200);
+  const inheritedJson = await inheritedRes.json();
+  expect(inheritedJson.definition.decimals).toBe(3);
+  expect(graphParamsFor(inheritedJson.definition, { scenario: { uid: 'CurrentPolicies' }, region: { uid: 'Austria' }, year: { uid: '2050' } }, 'sparccle-internal').chart.decimals).toBe(3);
+
+  const overriddenRes = await request('/api/scoreboard/charts/overridden?sector=testing&scenario=CurrentPolicies&region=Austria&year=2050');
+  expect(overriddenRes.status).toBe(200);
+  expect((await overriddenRes.json()).definition.decimals).toBe(0);
 });

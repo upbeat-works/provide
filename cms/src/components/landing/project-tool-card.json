@@ -1,0 +1,60 @@
+{
+  "collectionName": "components_landing_project_tool_cards",
+  "info": {
+    "displayName": "ProjectToolCard",
+    "icon": "dashboard",
+    "description": "One analysis tool card linking to a dashboard tool route."
+  },
+  "options": {},
+  "attributes": {
+    "Key": {
+      "type": "string"
+    },
+    "Path": {
+      "type": "string",
+      "required": true
+    },
+    "Description": {
+      "type": "text",
+      "required": true
+    },
+    "Image": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "ImageUrl": {
+      "type": "string"
+    },
+    "ImageAlt": {
+      "type": "string"
+    },
+    "ImageFit": {
+      "type": "enumeration",
+      "enum": ["contain", "cover"],
+      "default": "contain"
+    },
+    "Logo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "LogoUrl": {
+      "type": "string"
+    },
+    "LogoAlt": {
+      "type": "string"
+    },
+    "Project": {
+      "type": "string"
+    },
+    "Geography": {
+      "type": "string"
+    },
+    "DataSource": {
+      "type": "string"
+    }
+  }
+}

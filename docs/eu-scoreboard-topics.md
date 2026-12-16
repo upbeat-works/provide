@@ -167,6 +167,7 @@ Keep both `map` and `charts` in every file, even when one has no content.
 | --- | --- |
 | `label` | Required topic name, shown in the Topic menu. |
 | `order` | Optional number that sets menu order, smallest first. Topics without it come last. |
+| `decimals` | Optional whole number from 0 to 6. Default decimal places for charts in the topic that omit `decimals`. |
 | `map.indicators` | Map choices in menu order, with unique `name` values used in the URL. Use `[]` for charts only. |
 | `map.defaultIndicator` | An exact indicator `name`; omit to use the first, or use `null` for no indicators. Unknown names are rejected. |
 | `map.scenarios` | Nonempty list of objects with unique source `id` values. The first is the default. Labels come from Strapi when available; otherwise the ID is shown. |
@@ -266,6 +267,19 @@ overview does not yet read them. Editing these fields will not change its scores
 Set `"hideInEuropeView": true` on a chart to show it only when a country is
 selected. The Europe view skips the chart, its menu link and its data request.
 This is set for **Population by age and sex** in the socioeconomic topic.
+
+Set `"showOnlyInEuropeView": true` on a chart to show it only in the Europe
+view (`region=all`). Country views skip the chart, its menu link and its data
+request. Both flags default to omitted (`false`), keeping existing charts visible
+in both views.
+
+Setting both `"hideInEuropeView": true` and `"showOnlyInEuropeView": true` on
+the same chart is rejected as a configuration error, because the two rules
+contradict each other and would hide the chart in every view.
+
+Set `"decimals"` (whole number from 0 to 6) at the topic root as a default or on
+an individual chart to override it; omit both to keep automatic formatting.
+Fallback order is `chart.decimals` → `topic.decimals` → automatic default.
 
 The `charts` array controls chart order. The complete topic example above shows
 where a chart belongs; the [chart reference](chart-config.md)

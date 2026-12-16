@@ -53,5 +53,5 @@
 </script>
 
 <ChartFigure legend={resolvedLegend} {yLabel} {height} {...$$restProps}>
-  <LineTimeSeries data={tooltipSeries} {xTicks} yTicks={6} {unit} {yDomain} {selectedYear} showDots strokeWidth={3} />
+  <LineTimeSeries data={tooltipSeries} {xTicks} yTicks={6} {unit} {yDomain} {selectedYear} {decimals} showDots strokeWidth={3} />
 </ChartFigure>

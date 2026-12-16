@@ -38,7 +38,12 @@
   $: if (mounted) sync($page.url.hash, $page.url.search);
 
   function topicOf(scoreboard) {
-    return { label: scoreboard.sector.label, map: scoreboard.map, charts: scoreboard.charts };
+    return {
+      label: scoreboard.sector.label,
+      ...(scoreboard.decimals !== undefined ? { decimals: scoreboard.decimals } : {}),
+      map: scoreboard.map,
+      charts: scoreboard.charts,
+    };
   }
 
   async function sync(hash, search) {

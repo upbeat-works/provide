@@ -2,6 +2,7 @@ import { quantileSorted } from 'd3-array';
 import colorTokens from '$styles/color-tokens-light.json';
 import { parseVariable } from '../../../../../../../api/conventions.ts';
 import { barSeriesIndices, chartSeries } from '../../../../../../../api/scoreboard/series.ts';
+import { MAX_DECIMALS, isValidDecimals } from '../../../../../../../api/scoreboard/types.ts';
 import { rescaleToBaseUnit } from '$lib/utils/formatting';
 
 // The palette explore's charts use: `$THEME.color.category` is this token file's
@@ -383,8 +384,8 @@ export function adaptChartResult(result, selection = {}, { colorFor } = {}) {
 }
 
 // A chart definition's optional `decimals`: whole decimal places for values.
-export const MAX_DECIMALS = 6;
-export const isDecimals = (value) => Number.isInteger(value) && value >= 0 && value <= MAX_DECIMALS;
+export { MAX_DECIMALS };
+export const isDecimals = isValidDecimals;
 
 export const isChartVisible = (result, selection = {}) => adaptChartResult(result, selection).status !== 'empty';
 

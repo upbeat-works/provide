@@ -1,0 +1,34 @@
+{
+  "collectionName": "components_landing_partner_items",
+  "info": {
+    "displayName": "Partner",
+    "icon": "briefcase",
+    "description": "One consortium partner (or coordinator) card."
+  },
+  "options": {},
+  "attributes": {
+    "Name": {
+      "type": "string",
+      "required": true
+    },
+    "FullName": {
+      "type": "string"
+    },
+    "Country": {
+      "type": "string"
+    },
+    "Logo": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "LinkUrl": {
+      "type": "string"
+    },
+    "Order": {
+      "type": "integer",
+      "default": 0
+    }
+  }
+}

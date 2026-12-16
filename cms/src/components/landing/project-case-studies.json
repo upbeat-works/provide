@@ -1,0 +1,34 @@
+{
+  "collectionName": "components_landing_project_case_studies",
+  "info": {
+    "displayName": "ProjectCaseStudies",
+    "icon": "layers",
+    "description": "Case studies band header with optional CMS case study loading or custom cards."
+  },
+  "options": {},
+  "attributes": {
+    "Heading": {
+      "type": "string",
+      "default": "Case studies"
+    },
+    "Description": {
+      "type": "text"
+    },
+    "ViewAllLabel": {
+      "type": "string",
+      "default": "View all ↗"
+    },
+    "UseCmsCaseStudies": {
+      "type": "boolean",
+      "default": false
+    },
+    "ProjectFilter": {
+      "type": "string"
+    },
+    "Cards": {
+      "type": "component",
+      "repeatable": true,
+      "component": "landing.project-case-study-card"
+    }
+  }
+}
