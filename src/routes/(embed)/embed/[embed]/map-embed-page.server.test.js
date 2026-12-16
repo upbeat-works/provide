@@ -94,6 +94,7 @@ test('skips 1.5C and STS3 anchor queries on socioeconomic embeds with or without
       url: embedUrl({ map: socioDef, scenario: 'SSP2', ...extra }),
     });
     expect(data.map.result.status).toBe('ready');
+    expect(data.map.result.binBounds).toEqual({ min: 0, max: 1.5 });
     expect(tabulate).toHaveBeenCalledTimes(1);
   }
 });

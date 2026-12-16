@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   __resetBinAnchorCache,
@@ -8,6 +11,7 @@ import {
   loadMapWithBinBounds,
   normalizeBinBounds,
   resolveBinPolicy,
+  TOPIC_BIN_OVERRIDES,
   valuesMax,
   valuesMin,
   type BinConfig,
@@ -35,29 +39,40 @@ describe('scoreboard bin config', () => {
     }
   });
 
-  test('uses fixed override policy with null placeholders for socioeconomic indicators, aliases, and legacy preview embeds', () => {
-    const indicators = ['Old age dependency ratio', 'Gender Differential Vulnerability', 'Gender Differential Adaptive Capacity', 'Heat wave fatalities', 'Heat wave economic losses'];
-    for (const indicator of indicators) {
+  test('uses fixed override bounds for configured socioeconomic indicators, aliases, and legacy preview embeds', () => {
+    const expectedByIndicator = {
+      'Old age dependency ratio': { min: 0, max: 1.5 },
+      'Gender Differential Vulnerability': { min: 0.7, max: 1 },
+      'Gender Differential Adaptive Capacity': { min: 0.7, max: 1 },
+      'Heat wave fatalities': { min: null, max: null },
+      'Heat wave economic losses': { min: null, max: null },
+    };
+    for (const [indicator, bounds] of Object.entries(expectedByIndicator)) {
       expect(resolveBinPolicy('socioeconomic', indicator)).toEqual({
         mode: 'fixed',
-        bounds: { min: null, max: null },
+        bounds,
       });
       expect(resolveBinPolicy('preview', indicator, indicator)).toEqual({
         mode: 'fixed',
-        bounds: { min: null, max: null },
+        bounds,
       });
     }
     expect(resolveBinPolicy('preview', 'Old age dependency ratio', 'Socioeconomic')).toEqual({
       mode: 'fixed',
-      bounds: { min: null, max: null },
+      bounds: { min: 0, max: 1.5 },
     });
     expect(resolveBinPolicy('preview', 'Old age dependency ratio', 'Socioeconomic development')).toEqual({
       mode: 'fixed',
-      bounds: { min: null, max: null },
+      bounds: { min: 0, max: 1.5 },
     });
     expect(resolveBinPolicy('socioeconomic-development', 'Old age dependency ratio')).toEqual({
       mode: 'fixed',
-      bounds: { min: null, max: null },
+      bounds: { min: 0, max: 1.5 },
+    });
+    expect(resolveBinPolicy('preview', 'Gender Differential Vulnerability', 'Heat stress')).toEqual({
+      mode: 'scenario',
+      min: { scenario: '1.5C', year: 2020 },
+      max: { scenario: 'STS3', year: 2100 },
     });
     expect(resolveBinPolicy('preview', 'Heat wave fatalities', 'Heat stress')).toEqual({
       mode: 'scenario',
@@ -72,6 +87,16 @@ describe('scoreboard bin config', () => {
       mode: 'fixed',
       bounds: { min: null, max: null },
     });
+  });
+
+  test('matches exact socioeconomic indicator names in topics/socioeconomic.json', () => {
+    const topicPath = join(dirname(fileURLToPath(import.meta.url)), 'topics', 'socioeconomic.json');
+    const topic = JSON.parse(readFileSync(topicPath, 'utf8'));
+    const realNames = new Set(topic.map.indicators.map(({ name }: { name: string }) => name));
+    for (const configuredName of ['Old age dependency ratio', 'Gender Differential Vulnerability', 'Gender Differential Adaptive Capacity']) {
+      expect(realNames.has(configuredName)).toBe(true);
+      expect(Object.hasOwn(TOPIC_BIN_OVERRIDES.socioeconomic.indicators ?? {}, configuredName)).toBe(true);
+    }
   });
 
   test('guards against Object.prototype keys in sectorUid, topicLabel, and indicatorName', () => {

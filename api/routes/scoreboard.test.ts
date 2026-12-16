@@ -493,26 +493,29 @@ describe('scoreboard map bin bounds', () => {
     expect(tabulate).toHaveBeenCalledTimes(1);
   });
 
-  test('skips scenario anchor queries for socioeconomic and omits binBounds while placeholders are null', async () => {
+  test('skips scenario anchor queries for socioeconomic and returns fixed or fallback binBounds', async () => {
     const socioeconomic = {
       uid: 'socioeconomic',
       label: 'Socioeconomic',
       map: {
         defaultIndicator: 'Old age dependency ratio',
-        indicators: [{ name: 'Old age dependency ratio', variable: 'Population|Old Age Dependency [Ratio]', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' }],
+        indicators: [
+          { name: 'Old age dependency ratio', variable: 'Population|Old Age Dependency [Ratio]', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' },
+          { name: 'Heat wave fatalities', variable: 'Vulnerability|Fatalities|Heat Waves|Return Period|1 Year', type: 'choropleth', europeLevel: 'NUTS2', level: 'NUTS2' },
+        ],
         scenarios: [{ id: 'SSP2' }],
         years: [2050],
       },
       charts: [],
     };
-    vi.spyOn(controller, 'getScoreboard').mockReturnValue({
+    vi.spyOn(controller, 'getScoreboard').mockImplementation((_sector, indicatorName) => ({
       instance: 'sparccle-internal',
       sectors: [{ uid: 'socioeconomic', label: 'Socioeconomic', indicators: socioeconomic.map.indicators, defaultIndicator: 'Old age dependency ratio' }],
       sector: { uid: 'socioeconomic', label: 'Socioeconomic' },
       map: socioeconomic.map,
       charts: socioeconomic.charts,
-      indicator: socioeconomic.map.indicators[0],
-    } as never);
+      indicator: socioeconomic.map.indicators.find(({ name }) => name === indicatorName) ?? socioeconomic.map.indicators[0],
+    }) as never);
     const ratioVar = socioeconomic.map.indicators[0].variable;
     tabulate.mockResolvedValue(frame([[ratioVar, 'SSP2', 'AT11', 'SubNatMultiPop', 'ratio', null, 0.45, null]]));
 
@@ -525,7 +528,20 @@ describe('scoreboard map bin bounds', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.status).toBe('ready');
-    expect(body).not.toHaveProperty('binBounds');
+    expect(body.binBounds).toEqual({ min: 0, max: 1.5 });
+    expect(tabulate).toHaveBeenCalledTimes(1);
+
+    tabulate.mockClear();
+    const fallbackResponse = await request(mapPath({
+      sector: 'socioeconomic',
+      indicator: 'Heat wave fatalities',
+      scenario: 'SSP2',
+      year: '2050',
+    }));
+    expect(fallbackResponse.status).toBe(200);
+    const fallbackBody = await fallbackResponse.json();
+    expect(fallbackBody.status).toBe('ready');
+    expect(fallbackBody).not.toHaveProperty('binBounds');
     expect(tabulate).toHaveBeenCalledTimes(1);
   });
 

@@ -56,18 +56,17 @@ export const DEFAULT_BIN_SCENARIOS: { min: BinAnchor; max: BinAnchor } = {
 export const TOPIC_BIN_OVERRIDES: Record<string, TopicBinOverride> = {
   // "Socioeconomic development" (api/scoreboard/topics/socioeconomic.json, uid: "socioeconomic", label: "Socioeconomic")
   // Uses SSP1–SSP5 scenarios rather than 1.5C/STS3.
-  // TODO: awaiting values from Mia — replace null with numeric min/max once provided.
-  // Any null value falls back to the current dynamic min/max from displayed map values.
+  // Fixed min/max bounds from Mia; null entries fall back to displayed map values.
   socioeconomic: {
     aliases: ['socioeconomic-development'],
-    min: null, // TODO: awaiting values from Mia
-    max: null, // TODO: awaiting values from Mia
+    min: null,
+    max: null,
     indicators: {
-      'Old age dependency ratio': { min: null, max: null }, // TODO: awaiting values from Mia
-      'Gender Differential Vulnerability': { min: null, max: null }, // TODO: awaiting values from Mia
-      'Gender Differential Adaptive Capacity': { min: null, max: null }, // TODO: awaiting values from Mia
-      'Heat wave fatalities': { min: null, max: null }, // TODO: awaiting values from Mia
-      'Heat wave economic losses': { min: null, max: null }, // TODO: awaiting values from Mia
+      'Old age dependency ratio': { min: 0, max: 1.5 },
+      'Gender Differential Vulnerability': { min: 0.7, max: 1 },
+      'Gender Differential Adaptive Capacity': { min: 0.7, max: 1 },
+      'Heat wave fatalities': { min: null, max: null }, // being removed by IIASA; fallback only
+      'Heat wave economic losses': { min: null, max: null }, // being removed by IIASA; fallback only
     },
   },
 };
