@@ -7,7 +7,7 @@
   import MapLegendPanel from './MapLegendPanel.svelte';
   import FilterSelect from './FilterSelect.svelte';
   import { legendOf, numericClasses } from './choropleth.js';
-  import { combinedValues, comparisonViews, legendParts, mapValues } from './comparison.js';
+  import { combinedBinBounds, combinedValues, comparisonViews, legendParts, mapValues } from './comparison.js';
   import { startResource, mapResourceKey } from './resource.js';
   import { mapBoundaryLevel } from '../../../../../../api/scoreboard/choices.js';
   import { SCOREBOARD_COUNTRIES } from '../../../../../../api/scoreboard/countries.ts';
@@ -53,7 +53,8 @@
   $: unit = maps.find((map) => map?.metadata?.unit)?.metadata.unit;
   // A sector's JSON may give an indicator its own `colorRamp`; without one the
   // choropleth keeps the default ramp.
-  $: classes = numericClasses(combinedValues(maps), unit, definition?.colorRamp);
+  $: binBounds = combinedBinBounds(maps);
+  $: classes = numericClasses(combinedValues(maps), unit, definition?.colorRamp, binBounds);
   $: legend = legendOf(classes, { labelMode: 'boundaries' });
   $: compareSelectProps = compareBy?.uid === 'region' ? { placeholder: 'Search region' } : {};
 
@@ -179,7 +180,7 @@
   // chart block. Built in the browser, where the page's own origin is known.
   $: embedLinkFor = (view) => {
     if (!browser || !embeddable || !definition) return undefined;
-    const query = stringify(mapEmbedParams(definition, view, scenarios), MAP_EMBED_QUERY_OPTIONS);
+    const query = stringify(mapEmbedParams(definition, view, scenarios, sector), MAP_EMBED_QUERY_OPTIONS);
     return `${window.location.origin}/embed/${MAP_EMBED_UID}?${query}`;
   };
 

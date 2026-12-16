@@ -31,6 +31,64 @@ export function mapValues(result = {}) {
 
 export const combinedValues = (results = []) => results.flatMap(mapValues);
 
+function finiteExtent(values = [], compare, initial) {
+  let extreme = initial;
+  let found = false;
+  for (const entry of values) {
+    if (typeof entry?.value === 'number' && Number.isFinite(entry.value)) {
+      if (!found || compare(entry.value, extreme)) {
+        extreme = entry.value;
+        found = true;
+      }
+    }
+  }
+  return found ? extreme : null;
+}
+
+// Combines fixed/scenario-anchored bin bounds across all ready comparison maps.
+// When any ready map carries a finite min (or max), every ready map contributes
+// either its own finite bound or its displayed data extent as fallback, so a map
+// missing an anchor is never clipped by a narrower sibling.
+export function combinedBinBounds(results = []) {
+  const ready = results.filter((result) => result?.status === 'ready');
+  if (!ready.length) return undefined;
+  const hasMinBound = ready.some((result) => Number.isFinite(result?.binBounds?.min));
+  const hasMaxBound = ready.some((result) => Number.isFinite(result?.binBounds?.max));
+  if (!hasMinBound && !hasMaxBound) return undefined;
+
+  let min = Infinity;
+  let hasMin = false;
+  let max = -Infinity;
+  let hasMax = false;
+
+  for (const result of ready) {
+    if (hasMinBound) {
+      const candidateMin = Number.isFinite(result?.binBounds?.min)
+        ? result.binBounds.min
+        : finiteExtent(mapValues(result), (a, b) => a < b, Infinity);
+      if (Number.isFinite(candidateMin) && (!hasMin || candidateMin < min)) {
+        min = candidateMin;
+        hasMin = true;
+      }
+    }
+    if (hasMaxBound) {
+      const candidateMax = Number.isFinite(result?.binBounds?.max)
+        ? result.binBounds.max
+        : finiteExtent(mapValues(result), (a, b) => a > b, -Infinity);
+      if (Number.isFinite(candidateMax) && (!hasMax || candidateMax > max)) {
+        max = candidateMax;
+        hasMax = true;
+      }
+    }
+  }
+
+  if (!hasMin && !hasMax) return undefined;
+  return {
+    min: hasMin ? min : null,
+    max: hasMax ? max : null,
+  };
+}
+
 // The eyebrow over each chart. Charts always draw the filter selection, which
 // the left map opens on but does not change, so while comparing they name it in
 // full: scrolled past the maps, the reader otherwise cannot tell what they show.

@@ -8,7 +8,7 @@ const noStore = { 'Cache-Control': 'no-store' };
 export const POST = async ({ fetch, request, url, params }) => {
   const [kind, chartId, extra] = params.resource.split('/');
   const chart = kind === 'charts' && chartId && !['.', '..'].includes(chartId) && extra === undefined;
-  if (!chart && !['definition', 'map'].includes(params.resource)) {
+  if (!chart && !['definition', 'map', 'ranking'].includes(params.resource)) {
     return json({ error: 'Preview resource not found' }, { status: 404, headers: noStore });
   }
   const resource = chart ? `charts/${encodeURIComponent(chartId)}` : kind;

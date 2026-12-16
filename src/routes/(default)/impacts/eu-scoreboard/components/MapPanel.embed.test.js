@@ -36,7 +36,7 @@ test("copies a link that embeds the map with its definition and selection", asyn
 
   const link = new URL(copy.mock.calls[0][0]);
   expect(link.pathname).toBe('/embed/map');
-  expect(parseMapEmbed(link)).toEqual({ definition, scenario: 'CurrentPolicies', region: 'Austria', year: '2050', rasterScenario: undefined });
+  expect(parseMapEmbed(link)).toEqual({ definition, sector: 'testing', scenario: 'CurrentPolicies', region: 'Austria', year: '2050', rasterScenario: undefined });
 });
 
 test('includes rasterScenario in the embed link for a raster indicator', () => {

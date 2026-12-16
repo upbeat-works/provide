@@ -1,4 +1,4 @@
-import { loadScoreboardChart, loadScoreboardMap } from '$utils/apis.js';
+import { loadScoreboardChart, loadScoreboardMap, loadScoreboardRanking } from '$utils/apis.js';
 import { enrichChart } from '$lib/server/charts.js';
 
 function reportFailure(operation, reason) {
@@ -31,6 +31,19 @@ export async function loadMap({ scoreboard, fetch, selections, signal }) {
     if (reason?.name === 'AbortError') throw reason;
     reportFailure('load-map', reason);
     return { definition: scoreboard.indicator, status: 'error', values: [], error: 'Map data could not be loaded.' };
+  }
+}
+
+export async function loadRanking({ scoreboard, fetch, selections, signal }) {
+  if (!scoreboard.map?.ranking) return { status: 'unavailable', values: [], metadata: null };
+  const request = { sector: scoreboard.sector.uid, scenario: selections?.scenario, year: selections?.year };
+  try {
+    return await loadScoreboardRanking(fetch, request, { signal });
+  } catch (reason) {
+    signal?.throwIfAborted();
+    if (reason?.name === 'AbortError') throw reason;
+    reportFailure('load-ranking', reason);
+    return { definition: scoreboard.map.ranking, status: 'error', values: [], metadata: null, error: 'Ranking data could not be loaded.' };
   }
 }
 

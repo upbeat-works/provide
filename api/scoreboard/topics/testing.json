@@ -5,7 +5,7 @@
     "defaultIndicator": "Maximum Air Temperature",
     "ranking": {
       "variable": "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile",
-      "bins": [25, 30, 35]
+      "bins": [12, 16, 20]
     },
     "indicators": [
       {
