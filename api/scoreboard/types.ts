@@ -18,6 +18,12 @@ export type RasterMapIndicator = {
 export type MapIndicator =
   | { name: string; variable: string; unit?: string; type: 'choropleth'; level: 'NUTS1' | 'NUTS2' | 'NUTS3'; europeLevel: 'NUTS0' | 'NUTS2' | 'NUTS3'; colorRamp?: ColorRamp; aggregate?: 'sum' }
   | RasterMapIndicator;
+export type RankingConfig = {
+  variable: string;
+  bins: [number, number, number];
+  unit?: string;
+  model?: string;
+};
 export type ChartSeries = Array<Record<string, ScoreboardVariableReference>>;
 export type ChartData = {
   variables: string[];

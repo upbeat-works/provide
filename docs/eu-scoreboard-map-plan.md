@@ -5,10 +5,11 @@ decisions remain in [the architecture review](architecture-review.md#eu-scoreboa
 
 ## Overview
 
-The overview draws the existing 40 NUTS0 country polygons and the mock ranking.
-Every polygon can open the indicators view. Ranking rows need both a score and a
-country boundary, so countries without scores remain available through the map.
-Country links keep the current sector and filters.
+The overview draws the existing NUTS0 country polygons and the live country
+ranking from `/api/scoreboard/ranking` using each topic's `map.ranking` variable
+and `bins`. Every polygon can open the indicators view. Ranking rows need both a
+value and a country boundary, so countries without values remain available
+through the map. Country links keep the current sector and filters.
 
 The NUTS0 boundary sets the selected country's map bounds. This is independent
 of regional values, so the outline remains visible while data loads, when the

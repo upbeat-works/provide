@@ -7,7 +7,7 @@ import { getScoreboard, previewScoreboard, SCOREBOARD_INSTANCE } from '../scoreb
 import { mapBoundaryLevel } from '../scoreboard/choices.js';
 import { SCOREBOARD_COUNTRIES, scoreboardCountry } from '../scoreboard/countries';
 import { loadRegionalBoundaries, type NutsLevel } from '../scoreboard/boundaries';
-import { aggregatedCountryMapResult, regionalMapResult } from '../scoreboard/maps';
+import { aggregatedCountryMapResult, rankingMapResult, regionalMapResult } from '../scoreboard/maps';
 import {
   gridMax,
   gridMin,
@@ -243,6 +243,34 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
     return c.json(binBounds ? { ...result, binBounds } : result);
   } catch (reason) {
     return failure(c, 'Map data unavailable', reason);
+  }
+});
+
+scoreboard.on(['GET', 'POST'], '/ranking', async (c) => {
+  const sector = c.req.query('sector');
+  const scenario = c.req.query('scenario');
+  const yearText = c.req.query('year');
+  if (!sector || !scenario || !yearText || !/^\d{4}$/.test(yearText)) {
+    return c.json({ error: 'sector, scenario and a four-digit year are required' }, 400);
+  }
+  const scoreboard = await requestScoreboard(c);
+  if (scoreboard instanceof Response) return scoreboard;
+  const { map, sectors } = scoreboard;
+  if (!sectors.some(({ uid }) => uid === sector)) return c.json({ error: 'Invalid scoreboard ranking selection' }, 400);
+  const year = Number(yearText);
+  const scenarioDefinition = map.scenarios.find(({ id }) => id === scenario);
+  if (!scenarioDefinition || !map.years.includes(year)) {
+    return c.json({ error: 'Invalid scoreboard ranking selection' }, 400);
+  }
+  const ranking = map.ranking;
+  if (!ranking) return c.json({ status: 'unavailable', values: [], metadata: null });
+  try {
+    const regions = SCOREBOARD_COUNTRIES.map(({ name }) => name);
+    const platform = await source(c);
+    const rows = await readScoreboardMapSeries(platform, ranking, { scenario, regions, year });
+    return c.json(rankingMapResult(rows, ranking, scenario, year));
+  } catch (reason) {
+    return failure(c, 'Ranking data unavailable', reason);
   }
 });
 

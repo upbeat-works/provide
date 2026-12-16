@@ -128,7 +128,8 @@ export controls. To embed a draft chart, use its
 
 Preview sends the JSON to the API in POST bodies. It does not write topic files
 or change the published scoreboard. **Exit preview** returns to saved settings.
-The ranking still uses mock scores, so preview links open **Explore indicators**.
+Preview links currently open **Explore indicators**; the overview ranking reads
+the published topic file.
 
 ### 2. Check the displayed values
 
@@ -141,9 +142,9 @@ A valid file can still point to missing or conflicting source data. Check:
   when using regional sums or a fixed list of regions.
 
 Empty charts show a message in preview and are hidden on the published page.
-Confirm that values appear on **Explore indicators**; the overview ranking
-still uses mock scores. See [Troubleshooting](#troubleshooting)
-for missing results.
+Confirm that indicator maps and charts appear in **Explore indicators** during
+preview, and check the overview ranking once the topic file is published.
+See [Troubleshooting](#troubleshooting) for missing results.
 
 ### 3. Release the checked file
 
@@ -259,8 +260,12 @@ require a selected country; they do not support the all-countries view. A layer
 must be published for the exact country, scenario and year. Adding a choice to
 JSON does not publish a raster layer.
 
-`map.ranking` can hold a `variable` and increasing numeric `bins`, but the
-overview does not yet read them. Editing these fields will not change its scores.
+`map.ranking` configures the overview country ranking and choropleth. Set
+`variable` to the exact ixmp4 variable name, optional `unit` (and `model`) to
+select rows when the source has multiple units, and `bins` to three strictly
+increasing numeric upper limits (`≤b0`, `>b0–b1`, `>b1–b2`, `>b2`) that map
+unrounded country values into the four risk bands (`Very Low`, `Low`, `Medium`,
+`High`). Omit `map.ranking` when a topic has no overview ranking.
 
 ### Charts
 
@@ -308,6 +313,6 @@ explains its fields and provides examples for each type.
 
 For a service maintainer, the definition request is
 `/api/scoreboard/definition?sector=<topic-id>`. Browser data requests use
-`/app/scoreboard/map` and `/app/scoreboard/charts/<chartId>`. Inspect their result
+`/app/scoreboard/ranking`, `/app/scoreboard/map` and `/app/scoreboard/charts/<chartId>`. Inspect their result
 bodies as well as HTTP status: a successful response can still contain a data
 error or an empty result.

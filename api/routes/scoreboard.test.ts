@@ -862,3 +862,89 @@ test('GET /api/scoreboard/charts/:chartId inherits topic decimals, lets chart 0 
   expect(overriddenRes.status).toBe(200);
   expect((await overriddenRes.json()).definition.decimals).toBe(0);
 });
+
+describe('scoreboard ranking requests', () => {
+  const rankingPath = (overrides: Record<string, string> = {}) => {
+    const values = { sector: 'heat-stress', scenario: 'CurrentPolicies', year: '2050', ...overrides };
+    return `/api/scoreboard/ranking?${new URLSearchParams(values)}`;
+  };
+
+  test('queries country rows for the configured ranking variable, unit and bins', async () => {
+    tabulate.mockImplementation(recordedFrame);
+
+    const response = await request(rankingPath());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      definition: { variable: highHeatRiskVariable, unit: 'days/yr', bins: [2, 6, 23] },
+      status: 'ready',
+      values: [
+        { region: 'France', value: recorded2050[highHeatRiskVariable].France },
+        { region: 'Germany', value: recorded2050[highHeatRiskVariable].Germany },
+        { region: 'Austria', value: recorded2050[highHeatRiskVariable].Austria },
+      ],
+      metadata: { variable: highHeatRiskVariable, model: 'RIME-X v1.0.0', unit: 'days/yr' },
+    });
+    const query = tabulate.mock.calls[0][0];
+    expect(query).toMatchObject({
+      variable: { name: highHeatRiskVariable },
+      unit: { name: 'days/yr' },
+      scenario: { name: 'CurrentPolicies' },
+      stepYear: 2050,
+      run: { defaultOnly: true },
+      wide: true,
+    });
+    expect(query.region.name_in).toContain('Austria');
+    expect(query.region.name_in).toContain('France');
+    expect(query.region.name_in).not.toContain('AT11');
+  });
+
+  test('validates ranking parameters before querying ixmp4', async () => {
+    for (const path of [
+      '/api/scoreboard/ranking?sector=heat-stress',
+      rankingPath({ sector: 'missing' }),
+      rankingPath({ scenario: 'Missing' }),
+      rankingPath({ year: '2041' }),
+      rankingPath({ year: '50' }),
+    ]) {
+      expect((await request(path)).status).toBe(400);
+    }
+    expect(createPlatform).not.toHaveBeenCalled();
+  });
+
+  test('returns unavailable without querying ixmp4 when a topic omits map.ranking', async () => {
+    const configured = getScoreboard('testing');
+    const { ranking: _omitted, ...mapWithoutRanking } = configured.map;
+    vi.spyOn(controller, 'getScoreboard').mockReturnValue({ ...configured, map: mapWithoutRanking } as never);
+
+    const response = await request(rankingPath({ sector: 'testing' }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: 'unavailable', values: [], metadata: null });
+    expect(createPlatform).not.toHaveBeenCalled();
+  });
+
+  test('returns empty when no country rows match the selection', async () => {
+    tabulate.mockResolvedValue(frame([]));
+
+    const response = await request(rankingPath());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      definition: { variable: highHeatRiskVariable, unit: 'days/yr', bins: [2, 6, 23] },
+      status: 'empty',
+      values: [],
+      metadata: null,
+    });
+  });
+
+  test('returns 502 when ixmp4 returns ambiguous duplicate rows for a country', async () => {
+    tabulate.mockResolvedValue(
+      frame([
+        [highHeatRiskVariable, 'CurrentPolicies', 'Austria', 'RIME-X v1.0.0', 'days/yr', null, 4, null],
+        [highHeatRiskVariable, 'CurrentPolicies', 'Austria', 'RIME-X v1.0.0', '°C', null, 5, null],
+      ])
+    );
+
+    const response = await request(rankingPath());
+    expect(response.status).toBe(502);
+    expect(await response.json()).toEqual({ error: 'Ranking data unavailable' });
+  });
+});

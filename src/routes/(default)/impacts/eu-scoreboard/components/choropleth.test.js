@@ -12,6 +12,8 @@ import {
   scoredUids,
   legendOf,
   numericClasses,
+  rankCountryValues,
+  rankingClasses,
   countryValues,
   rampColors,
   isRamp,
@@ -19,58 +21,87 @@ import {
   rasterFeatures,
   COUNTRY_CODE,
 } from './choropleth.js';
-import { RISK_CLASSES, riskRankingFor, riskValues } from './scores.js';
+
+const HEAT_RANKING_CLASSES = rankingClasses([2, 6, 23]);
+const SAMPLE_VALUES = [
+  { uid: 'ESP', value: 40.4 },
+  { uid: 'AUT', value: 4.4 },
+  { uid: 'IRL', value: 0.01 },
+];
 
 describe('classOf', () => {
-  test('picks the last class the value reaches', () => {
-    expect(classOf(88, RISK_CLASSES).label).toBe('High');
-    expect(classOf(60, RISK_CLASSES).label).toBe('Medium');
-    expect(classOf(59.9, RISK_CLASSES).label).toBe('Low');
-    expect(classOf(0, RISK_CLASSES).label).toBe('Very Low');
+  test('places values into upper-limit ranking bins without rounding', () => {
+    expect(classOf(0, HEAT_RANKING_CLASSES).label).toBe('Very Low');
+    expect(classOf(2, HEAT_RANKING_CLASSES).label).toBe('Very Low');
+    expect(classOf(2.0001, HEAT_RANKING_CLASSES).label).toBe('Low');
+    expect(classOf(6, HEAT_RANKING_CLASSES).label).toBe('Low');
+    expect(classOf(6.0001, HEAT_RANKING_CLASSES).label).toBe('Medium');
+    expect(classOf(23, HEAT_RANKING_CLASSES).label).toBe('Medium');
+    expect(classOf(23.0001, HEAT_RANKING_CLASSES).label).toBe('High');
+    expect(classOf(-1, HEAT_RANKING_CLASSES).label).toBe('Very Low');
   });
 
   test('has no class for a missing or non-numeric value', () => {
-    expect(classOf(undefined, RISK_CLASSES)).toBeUndefined();
-    expect(classOf(null, RISK_CLASSES)).toBeUndefined();
-    expect(classOf(NaN, RISK_CLASSES)).toBeUndefined();
-    expect(colorFor(undefined, RISK_CLASSES)).toBeUndefined();
+    expect(classOf(undefined, HEAT_RANKING_CLASSES)).toBeUndefined();
+    expect(classOf(null, HEAT_RANKING_CLASSES)).toBeUndefined();
+    expect(classOf(NaN, HEAT_RANKING_CLASSES)).toBeUndefined();
+    expect(colorFor(undefined, HEAT_RANKING_CLASSES)).toBeUndefined();
+  });
+});
+
+describe('rankingClasses', () => {
+  test('builds four risk bands and legend ranges from three increasing upper limits', () => {
+    const classes = rankingClasses([0.375, 0.75, 1.125]);
+    expect(classes.map(({ label, range }) => ({ label, range }))).toEqual([
+      { label: 'Very Low', range: '≤0.375' },
+      { label: 'Low', range: '0.375–0.75' },
+      { label: 'Medium', range: '0.75–1.13' },
+      { label: 'High', range: '>1.13' },
+    ]);
+  });
+
+  test('returns empty classes for missing or invalid bins', () => {
+    expect(rankingClasses(undefined)).toEqual([]);
+    expect(rankingClasses([1, 2])).toEqual([]);
+    expect(rankingClasses([2, 2, 5])).toEqual([]);
+    expect(rankingClasses([5, 2, 10])).toEqual([]);
   });
 });
 
 describe('countryFillColor', () => {
   test('matches each country on the alpha-3 geo id the NUTS features carry', () => {
     const values = [
-      { uid: 'ITA', value: 88 },
-      { uid: 'IRL', value: 34 },
+      { uid: 'ITA', value: 40 },
+      { uid: 'IRL', value: 1 },
     ];
     // Colours read off the classes, not repeated here: the ramp is allowed to be
     // restyled, the join key and the shape of the expression are not.
-    const high = classOf(88, RISK_CLASSES).color;
-    const veryLow = classOf(34, RISK_CLASSES).color;
-    expect(countryFillColor(values, RISK_CLASSES)).toEqual(['match', COUNTRY_CODE, 'ITA', high, 'IRL', veryLow, 'transparent']);
+    const high = classOf(40, HEAT_RANKING_CLASSES).color;
+    const veryLow = classOf(1, HEAT_RANKING_CLASSES).color;
+    expect(countryFillColor(values, HEAT_RANKING_CLASSES)).toEqual(['match', COUNTRY_CODE, 'ITA', high, 'IRL', veryLow, 'transparent']);
   });
 
   test('leaves unscored countries to the basemap', () => {
     // No case for Morocco, and no value at all means nothing is painted.
-    expect(countryFillColor(riskValues, RISK_CLASSES).flat()).not.toContain('MAR');
-    expect(countryFillColor([], RISK_CLASSES)).toBe('transparent');
-    expect(countryFillColor([{ uid: 'ITA', value: undefined }], RISK_CLASSES)).toBe('transparent');
+    expect(countryFillColor(SAMPLE_VALUES, HEAT_RANKING_CLASSES).flat()).not.toContain('MAR');
+    expect(countryFillColor([], HEAT_RANKING_CLASSES)).toBe('transparent');
+    expect(countryFillColor([{ uid: 'ITA', value: undefined }], HEAT_RANKING_CLASSES)).toBe('transparent');
   });
 });
 
 describe('scoredCountryFilter', () => {
   test('draws borders around the scored countries only', () => {
-    expect(scoredCountryFilter([{ uid: 'ITA', value: 88 }], RISK_CLASSES)).toEqual(['in', COUNTRY_CODE, ['literal', ['ITA']]]);
+    expect(scoredCountryFilter([{ uid: 'ITA', value: 40 }], HEAT_RANKING_CLASSES)).toEqual(['in', COUNTRY_CODE, ['literal', ['ITA']]]);
   });
 
   test('covers exactly the countries the fill colours', () => {
-    const [, , codes] = scoredCountryFilter(riskValues, RISK_CLASSES);
-    expect(codes[1]).toEqual(scoredUids(riskValues, RISK_CLASSES));
-    expect(codes[1]).toHaveLength(riskValues.length);
+    const [, , codes] = scoredCountryFilter(SAMPLE_VALUES, HEAT_RANKING_CLASSES);
+    expect(codes[1]).toEqual(scoredUids(SAMPLE_VALUES, HEAT_RANKING_CLASSES));
+    expect(codes[1]).toHaveLength(SAMPLE_VALUES.length);
   });
 
   test('has no id for a value no class covers, so it is neither drawn nor clickable', () => {
-    expect(scoredUids([{ uid: 'ITA', value: undefined }], RISK_CLASSES)).toEqual([]);
+    expect(scoredUids([{ uid: 'ITA', value: undefined }], HEAT_RANKING_CLASSES)).toEqual([]);
   });
 });
 
@@ -121,10 +152,12 @@ describe('countriesBounds', () => {
 });
 
 describe('legendOf', () => {
-  test('reads low to high by default, high first for the ranking panel', () => {
-    expect(legendOf(RISK_CLASSES).labels).toEqual(['Very Low', 'Low', 'Medium', 'High']);
-    expect(legendOf(RISK_CLASSES, { highestFirst: true }).labels).toEqual(['High', 'Medium', 'Low', 'Very Low']);
-    expect(legendOf(RISK_CLASSES, { highestFirst: true }).scale[0]).toBe(RISK_CLASSES.at(-1).color);
+  test('reads low to high by default, high first for the ranking panel, and carries bin ranges', () => {
+    const legend = legendOf(HEAT_RANKING_CLASSES);
+    expect(legend.labels).toEqual(['Very Low', 'Low', 'Medium', 'High']);
+    expect(legend.ranges).toEqual(['≤2', '2–6', '6–23', '>23']);
+    expect(legendOf(HEAT_RANKING_CLASSES, { highestFirst: true }).labels).toEqual(['High', 'Medium', 'Low', 'Very Low']);
+    expect(legendOf(HEAT_RANKING_CLASSES, { highestFirst: true }).scale[0]).toBe(HEAT_RANKING_CLASSES.at(-1).color);
   });
 
   test('shows numeric class boundaries once instead of repeating interval ends', () => {
@@ -197,20 +230,33 @@ describe('rasterFeatures', () => {
   });
 });
 
-describe('riskRankingFor', () => {
-  test('ranks the same values the map is coloured from, highest first', () => {
-    const ranking = riskRankingFor();
-    expect(ranking).toHaveLength(riskValues.length);
-    expect(ranking[0]).toMatchObject({ rank: 1 });
-    expect(ranking.map((e) => e.value)).toEqual([...riskValues.map((e) => e.value)].sort((a, b) => b - a));
-  });
+describe('rankCountryValues', () => {
+  const countries = [
+    { name: 'Austria', iso3: 'AUT' },
+    { name: 'Belgium', iso3: 'BEL' },
+    { name: 'Spain', iso3: 'ESP' },
+    { name: 'Ireland', iso3: 'IRL' },
+  ];
 
-  test('reorders under a comparison, so two rankings side by side differ', () => {
-    const a = riskRankingFor({ scenario: '2020 Climate Policies' });
-    const b = riskRankingFor({ scenario: '2020 Climate Targets' });
-    expect(a.map((e) => e.uid)).not.toEqual(b.map((e) => e.uid));
-    // Scores stay whole, and on their own scale however far they are nudged.
-    expect(b.every(({ value }) => value >= 0 && value <= 100 && Number.isInteger(value))).toBe(true);
+  test('ranks scoreboard countries highest first with alphabetical tie-break and skips unknown or non-finite entries', () => {
+    const ranked = rankCountryValues(
+      [
+        { region: 'Belgium', value: 4.5 },
+        { region: 'Spain', value: 40.37 },
+        { region: 'Austria', value: 4.5 },
+        { region: 'Ireland', value: 0 },
+        { region: 'Albania', value: 99 },
+        { region: 'Unknown', value: 50 },
+        { region: 'Spain', value: Number.NaN },
+      ],
+      countries
+    );
+    expect(ranked).toEqual([
+      { rank: 1, uid: 'ESP', label: 'Spain', value: 40.37 },
+      { rank: 2, uid: 'AUT', label: 'Austria', value: 4.5 },
+      { rank: 3, uid: 'BEL', label: 'Belgium', value: 4.5 },
+      { rank: 4, uid: 'IRL', label: 'Ireland', value: 0 },
+    ]);
   });
 });
 

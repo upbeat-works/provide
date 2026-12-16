@@ -38,12 +38,19 @@ export function countriesBounds(shape, uids) {
   return merge(continental.length ? continental : boxes);
 }
 
-// The class a value falls in: the last one whose `min` it reaches, clamping
-// values below the lowest bin into the first class so fixed/scenario-anchored
-// scales never leave valid regions unpainted.
+// The class a value falls in. Lower-bounded classes (`numericClasses`) use
+// inclusive `min` (`value >= min`), clamping values below the first bin into
+// `classes[0]`. Upper-bounded ranking classes set `exclusiveMin: true`, so
+// thresholds `[b0, b1, b2]` put `value <= b0` in the first band, `b0 < value
+// <= b1` in the second, `b1 < value <= b2` in the third, and `value > b2` in
+// the fourth without rounding.
 export function classOf(value, classes = []) {
   if (!Number.isFinite(value) || !classes.length) return undefined;
-  return classes.reduce((match, klass) => (value >= klass.min ? klass : match), classes[0]);
+  return classes.reduce((match, klass) => {
+    if (!Number.isFinite(klass.min)) return match;
+    const reached = klass.exclusiveMin ? value > klass.min : value >= klass.min;
+    return reached ? klass : match;
+  }, classes[0]);
 }
 
 export const colorFor = (value, classes) => classOf(value, classes)?.color;
@@ -130,6 +137,48 @@ export const formatValue = (value) => {
 };
 
 const formatNumber = formatValue;
+
+export const RANKING_BANDS = [
+  { label: 'Very Low', color: '#FBD95A' },
+  { label: 'Low', color: '#F2AF4B' },
+  { label: 'Medium', color: '#DC6360' },
+  { label: 'High', color: '#8A55BF' },
+];
+
+// Three increasing upper limits from `map.ranking.bins` define the four risk
+// bands: ≤b0, >b0–b1, >b1–b2, >b2. Values are classified unrounded.
+export function rankingClasses(bins) {
+  if (
+    !Array.isArray(bins) ||
+    bins.length !== 3 ||
+    !bins.every((value) => typeof value === 'number' && Number.isFinite(value)) ||
+    !(bins[0] < bins[1] && bins[1] < bins[2])
+  ) {
+    return [];
+  }
+  const [b0, b1, b2] = bins;
+  const [f0, f1, f2] = bins.map(formatNumber);
+  return [
+    { max: b0, label: RANKING_BANDS[0].label, range: `≤${f0}`, color: RANKING_BANDS[0].color },
+    { min: b0, max: b1, exclusiveMin: true, label: RANKING_BANDS[1].label, range: `${f0}–${f1}`, color: RANKING_BANDS[1].color },
+    { min: b1, max: b2, exclusiveMin: true, label: RANKING_BANDS[2].label, range: `${f1}–${f2}`, color: RANKING_BANDS[2].color },
+    { min: b2, exclusiveMin: true, label: RANKING_BANDS[3].label, range: `>${f2}`, color: RANKING_BANDS[3].color },
+  ];
+}
+
+// Joins country-level API values (`{ region, value }`) to the scoreboard's
+// shared country list (`{ name, iso3 }`) and ranks them highest first.
+export function rankCountryValues(values = [], countries = []) {
+  const byName = new Map(countries.map((country) => [country.name, country]));
+  return values
+    .flatMap((entry) => {
+      const country = byName.get(entry?.region);
+      if (!country?.iso3 || typeof entry?.value !== 'number' || !Number.isFinite(entry.value)) return [];
+      return [{ uid: country.iso3, label: country.name, value: entry.value }];
+    })
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label))
+    .map((entry, index) => ({ rank: index + 1, ...entry }));
+}
 
 // `ramp` is the indicator's `colorRamp` from the sector JSON, if it set one;
 // anything missing or malformed falls back to the default ramp. Optional
@@ -225,6 +274,9 @@ export function legendOf(classes = [], { highestFirst = false, labelMode = 'clas
     scale: ordered.map(({ color }) => color),
     labels: ordered.map(({ label }) => label),
   };
+  if (ordered.length && ordered.every(({ range }) => typeof range === 'string')) {
+    legend.ranges = ordered.map(({ range }) => range);
+  }
   if (labelMode === 'boundaries') legend.ticks = boundaryLabels(ordered, highestFirst, unit);
   return legend;
 }

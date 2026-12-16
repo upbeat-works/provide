@@ -154,3 +154,34 @@ test('rejects setting both hideInEuropeView and showOnlyInEuropeView to true', (
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView: true, showOnlyInEuropeView: true })) });
   expect(() => load()).toThrow(/flood-risk\.json.*hideInEuropeView and showOnlyInEuropeView cannot both be true/);
 });
+
+test('accepts valid map.ranking config with optional unit and model', () => {
+  const value = topic();
+  save('flood-risk.json', {
+    ...value,
+    map: { ...value.map, ranking: { variable: 'Flood|Days', unit: 'days/yr', model: 'FloodModel', bins: [2, 6, 23] } },
+  });
+  expect(load('flood-risk').map.ranking).toEqual({
+    variable: 'Flood|Days',
+    unit: 'days/yr',
+    model: 'FloodModel',
+    bins: [2, 6, 23],
+  });
+});
+
+test.each([
+  ['null ranking', null, /map\.ranking must be an object/],
+  ['array ranking', [], /map\.ranking must be an object/],
+  ['blank variable', { variable: '  ', bins: [1, 2, 3] }, /map\.ranking\.variable is required/],
+  ['blank unit', { variable: 'Flood|Days', unit: '', bins: [1, 2, 3] }, /map\.ranking\.unit must be a nonempty string/],
+  ['blank model', { variable: 'Flood|Days', model: '', bins: [1, 2, 3] }, /map\.ranking\.model must be a nonempty string/],
+  ['too few bins', { variable: 'Flood|Days', bins: [1, 2] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['too many bins', { variable: 'Flood|Days', bins: [1, 2, 3, 4] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['non-increasing bins', { variable: 'Flood|Days', bins: [2, 2, 5] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['descending bins', { variable: 'Flood|Days', bins: [5, 2, 10] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['non-numeric bin', { variable: 'Flood|Days', bins: [1, '2', 3] }, /map\.ranking\.bins must contain three increasing numbers/],
+])('rejects invalid map.ranking (%s)', (_label, ranking, pattern) => {
+  const value = topic();
+  save('flood-risk.json', { ...value, map: { ...value.map, ranking } });
+  expect(() => load()).toThrow(pattern);
+});

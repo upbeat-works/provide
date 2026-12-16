@@ -1,5 +1,5 @@
 import type { WideRow } from '../tabulate';
-import type { MapIndicator } from './types';
+import type { MapIndicator, RankingConfig } from './types';
 import { SCOREBOARD_COUNTRIES } from './countries';
 
 export function regionalMapResult(rows: WideRow[], definition: MapIndicator, scenario: string, year: number) {
@@ -17,6 +17,33 @@ export function regionalMapResult(rows: WideRow[], definition: MapIndicator, sce
   const metadata = first
     ? { variable: String(first.variable), model: String(first.model), unit: String(first.unit) }
     : null;
+  return { definition, status: values.length ? 'ready' : 'empty', values, metadata };
+}
+
+export function rankingMapResult(rows: WideRow[], definition: RankingConfig, scenario: string, year: number) {
+  const values: Array<{ region: string; value: number }> = [];
+  const regions = new Set<string>();
+  let variable: string | undefined;
+  let model: string | undefined;
+  let unit: string | undefined;
+  for (const row of rows) {
+    const value = row[String(year)];
+    if (row.scenario !== scenario || typeof value !== 'number' || !Number.isFinite(value)) continue;
+    const region = String(row.region);
+    if (regions.has(region)) throw new Error('Ambiguous ranking map rows');
+    const rowModel = row.model == null ? '' : String(row.model);
+    const rowUnit = row.unit == null ? '' : String(row.unit);
+    if (model !== undefined && (rowModel !== model || rowUnit !== unit)) {
+      throw new Error('Ambiguous ranking map rows');
+    }
+    regions.add(region);
+    variable ??= row.variable == null ? '' : String(row.variable);
+    model ??= rowModel;
+    unit ??= rowUnit;
+    values.push({ region, value });
+  }
+  values.sort((a, b) => b.value - a.value || a.region.localeCompare(b.region));
+  const metadata = values.length ? { variable: variable ?? '', model: model ?? '', unit: unit ?? '' } : null;
   return { definition, status: values.length ? 'ready' : 'empty', values, metadata };
 }
 
