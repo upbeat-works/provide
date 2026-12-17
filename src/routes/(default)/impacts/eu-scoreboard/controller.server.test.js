@@ -1,10 +1,10 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { loadFromStrapi, loadScoreboardChart, loadScoreboardDefinition, loadScoreboardMap } from '$utils/apis.js';
+import { loadFromStrapi, loadScoreboardChart, loadScoreboardDefinition, loadScoreboardMap, loadScoreboardRanking } from '$utils/apis.js';
 import { GET as getChart } from '$routes/app/scoreboard/charts/[chartId]/+server.js';
-import { loadChart, loadMap, selectionsFromUrl } from './controller.server.js';
+import { loadChart, loadMap, loadRanking, selectionsFromUrl } from './controller.server.js';
 import { getTestScoreboard as getScoreboard } from '../../../../../test/fixtures/scoreboard.js';
 
-vi.mock('$utils/apis.js', () => ({ loadScoreboardChart: vi.fn(), loadScoreboardDefinition: vi.fn(), loadScoreboardMap: vi.fn(), loadFromStrapi: vi.fn() }));
+vi.mock('$utils/apis.js', () => ({ loadScoreboardChart: vi.fn(), loadScoreboardDefinition: vi.fn(), loadScoreboardMap: vi.fn(), loadScoreboardRanking: vi.fn(), loadFromStrapi: vi.fn() }));
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -106,4 +106,34 @@ test.each([
   expect(response.headers.get('cache-control')).toBe(cacheControl);
   expect(response.headers.get('x-content-incomplete')).toBe(cacheControl ? 'true' : null);
   await expect(response.json()).resolves.toEqual(chart);
+});
+
+test('loads the ranking data and isolates upstream ranking failures', async () => {
+  const ready = { definition: scoreboard.map.ranking, status: 'ready', values: [{ region: 'Spain', value: 22 }] };
+  loadScoreboardRanking.mockResolvedValueOnce(ready);
+
+  await expect(loadRanking({ scoreboard, selections, fetch: vi.fn() })).resolves.toBe(ready);
+  expect(loadScoreboardRanking).toHaveBeenCalledWith(
+    expect.any(Function),
+    { sector: 'testing', scenario: 'CurrentPolicies', year: '2050' },
+    expect.any(Object)
+  );
+
+  loadScoreboardRanking.mockRejectedValueOnce(new Error('private ranking details'));
+  await expect(loadRanking({ scoreboard, selections, fetch: vi.fn() })).resolves.toMatchObject({
+    definition: scoreboard.map.ranking,
+    status: 'error',
+    values: [],
+    error: 'Ranking data could not be loaded.',
+  });
+});
+
+test('returns unavailable when a sector omits map.ranking without calling the API', async () => {
+  const { ranking: _omitted, ...mapWithoutRanking } = scoreboard.map;
+  await expect(loadRanking({ scoreboard: { ...scoreboard, map: mapWithoutRanking }, selections, fetch: vi.fn() })).resolves.toEqual({
+    status: 'unavailable',
+    values: [],
+    metadata: null,
+  });
+  expect(loadScoreboardRanking).not.toHaveBeenCalled();
 });

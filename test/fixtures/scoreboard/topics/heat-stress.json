@@ -5,6 +5,7 @@
     "defaultIndicator": "High Heat Risk",
     "ranking": {
       "variable": "High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile",
+      "unit": "days/yr",
       "bins": [
         2,
         6,

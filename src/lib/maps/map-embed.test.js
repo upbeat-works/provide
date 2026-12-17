@@ -17,11 +17,20 @@ const choropleth = {
 };
 const raster = { name: 'Mean Temperature', type: 'raster', indicator: 'Mean Temperature', reference: '1850-1900 (Pre-industrial)', time: 'Annual', spatial: 'Area', unit: '°C' };
 const scenarios = [{ id: 'CurrentPolicies', rasterName: 'Current Policies' }, { id: '1.5C' }];
-const linkFor = (definition, chosen = selection) => new URL(`https://provide.example/embed/map?${stringify(mapEmbedParams(definition, chosen, scenarios), MAP_EMBED_QUERY_OPTIONS)}`);
+const linkFor = (definition, chosen = selection, sector = undefined) =>
+  new URL(`https://provide.example/embed/map?${stringify(mapEmbedParams(definition, chosen, scenarios, sector), MAP_EMBED_QUERY_OPTIONS)}`);
 
 describe('map embed links', () => {
   test('round-trips a choropleth definition and selection through the URL', () => {
     expect(parseMapEmbed(linkFor(choropleth))).toEqual({ definition: choropleth, scenario: 'CurrentPolicies', region: 'Austria', year: '2050', rasterScenario: undefined });
+    expect(parseMapEmbed(linkFor(choropleth, selection, 'socioeconomic'))).toEqual({
+      definition: choropleth,
+      sector: 'socioeconomic',
+      scenario: 'CurrentPolicies',
+      region: 'Austria',
+      year: '2050',
+      rasterScenario: undefined,
+    });
   });
 
   test('keeps names with separators intact', () => {
@@ -58,7 +67,8 @@ describe('map embed links', () => {
   });
 
   test('wraps the definition in a topic the scoreboard accepts', () => {
-    const topic = mapEmbedTopic(raster, { scenario: 'CurrentPolicies', rasterScenario: 'Current Policies', year: '2050' });
+    const topic = mapEmbedTopic(raster, { scenario: 'CurrentPolicies', rasterScenario: 'Current Policies', year: '2050', sector: 'testing' });
+    expect(topic.label).toBe('testing');
     expect(topic.map).toEqual({ defaultIndicator: 'Mean Temperature', indicators: [raster], scenarios: [{ id: 'CurrentPolicies', rasterName: 'Current Policies' }], years: [2050] });
     expect(() => validateTopic(topic)).not.toThrow();
   });

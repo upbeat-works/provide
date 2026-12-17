@@ -17,11 +17,12 @@ export const MAP_EMBED_SECTOR = 'preview';
  * map names its scenario's GeoServer layer, which the topic keeps beside the
  * scenario rather than on the indicator, so it travels as its own parameter.
  */
-export function mapEmbedParams(definition, selection = {}, scenarios = []) {
+export function mapEmbedParams(definition, selection = {}, scenarios = [], sector = undefined) {
   const scenario = selection.scenario?.uid;
   const rasterScenario = definition?.type === 'raster' ? scenarios.find(({ id }) => id === scenario)?.rasterName : undefined;
   return {
     map: definition,
+    ...(sector && sector !== MAP_EMBED_SECTOR ? { sector } : {}),
     scenario,
     region: selection.region?.uid,
     year: selection.year?.uid,
@@ -34,9 +35,9 @@ export function mapEmbedParams(definition, selection = {}, scenarios = []) {
  * scoreboard's draft (preview) requests accept, so the map loads through the
  * same validated path as the topic editor's preview.
  */
-export function mapEmbedTopic(definition, { scenario, rasterScenario, year }) {
+export function mapEmbedTopic(definition, { scenario, rasterScenario, year, sector }) {
   return {
-    label: definition.name,
+    label: sector || definition.name,
     map: {
       defaultIndicator: definition.name,
       indicators: [definition],
@@ -54,6 +55,7 @@ export function mapEmbedTopic(definition, { scenario, rasterScenario, year }) {
  */
 export function parseMapEmbed(url) {
   const { map } = parse(url.search, { ignoreQueryPrefix: true, comma: true });
+  const sector = url.searchParams.get('sector')?.trim() || undefined;
   const scenario = url.searchParams.get('scenario')?.trim();
   const region = url.searchParams.get('region')?.trim();
   const year = url.searchParams.get('year')?.trim();
@@ -62,5 +64,5 @@ export function parseMapEmbed(url) {
   if (!scenario || !region || !year || !/^\d{4}$/.test(year)) return undefined;
   // `qs` reads a one-colour ramp written without `[]` as text; a ramp is a list.
   if (typeof map.colorRamp === 'string') map.colorRamp = [map.colorRamp];
-  return { definition: map, scenario, region, year, rasterScenario };
+  return { definition: map, scenario, region, year, rasterScenario, ...(sector ? { sector } : {}) };
 }

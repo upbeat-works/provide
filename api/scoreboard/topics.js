@@ -31,6 +31,19 @@ export function validateTopic(topic) {
   requireField(map.scenarios.length > 0, 'map.scenarios must not be empty');
   requireField(Array.isArray(map.years) && map.years.length > 0 && map.years.every((year) => Number.isInteger(year) && year >= 1000 && year <= 9999), 'map.years must contain four-digit numbers');
   requireField(map.defaultIndicator == null || map.indicators.some(({ name }) => name === map.defaultIndicator), 'map.defaultIndicator must name an indicator');
+  if (map.ranking !== undefined) {
+    requireField(map.ranking && typeof map.ranking === 'object' && !Array.isArray(map.ranking), 'map.ranking must be an object');
+    requireField(text(map.ranking.variable), 'map.ranking.variable is required');
+    requireField(map.ranking.unit === undefined || text(map.ranking.unit), 'map.ranking.unit must be a nonempty string');
+    requireField(map.ranking.model === undefined || text(map.ranking.model), 'map.ranking.model must be a nonempty string');
+    requireField(
+      Array.isArray(map.ranking.bins) &&
+        map.ranking.bins.length === 3 &&
+        map.ranking.bins.every((value) => typeof value === 'number' && Number.isFinite(value)) &&
+        map.ranking.bins.every((value, index) => index === 0 || value > map.ranking.bins[index - 1]),
+      'map.ranking.bins must contain three increasing numbers'
+    );
+  }
   for (const indicator of map.indicators) {
     requireField(indicator.unit === undefined || text(indicator.unit), `${indicator.name}: unit must be a nonempty string`);
     requireField(indicator.model === undefined || text(indicator.model), `${indicator.name}: model must be a nonempty string`);

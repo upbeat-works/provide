@@ -28,6 +28,18 @@ test('supports chart IDs with spaces and returns chart data', async () => {
   expect(await response.json()).toEqual(result);
 });
 
+test('supports preview ranking forwarding', async () => {
+  const result = { status: 'ready', values: [{ region: 'Spain', value: 40 }] };
+  const fetch = vi.fn(async () => Response.json(result));
+  const response = await POST(event('ranking', fetch));
+  expect(fetch).toHaveBeenCalledWith(
+    'http://api.test/api/scoreboard/ranking?sector=preview&scenario=Draft&region=Austria&year=2050',
+    expect.objectContaining({ method: 'POST', body: '{"label":"Draft"}' })
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(result);
+});
+
 test('does not proxy unrelated resources', async () => {
   const fetch = vi.fn();
   expect((await POST(event('../indicators', fetch))).status).toBe(404);

@@ -160,6 +160,8 @@ const SCOREBOARD_SHARED_FIELDS = ['sector', 'scenario', 'region', 'year'];
 export const loadScoreboardDefinition = (svelteFetch = fetch, selections = {}, options) => scoreboardResource('definition', svelteFetch, selections, ['sector', 'indicator'], options);
 export const loadScoreboardMap = (svelteFetch = fetch, selections = {}, { signal } = {}) =>
   scoreboardResource('map', svelteFetch, selections, ['sector', 'indicator', 'scenario', 'region', 'year'], { signal, timeoutMs: HEAVY_TIMEOUT_MS });
+export const loadScoreboardRanking = (svelteFetch = fetch, selections = {}, { signal } = {}) =>
+  scoreboardResource('ranking', svelteFetch, selections, ['sector', 'scenario', 'year'], { signal, timeoutMs: HEAVY_TIMEOUT_MS });
 export const loadScoreboardChart = (svelteFetch = fetch, selections = {}, { signal } = {}) =>
   scoreboardResource(`charts/${encodeURIComponent(selections.chartId)}`, svelteFetch, selections, SCOREBOARD_SHARED_FIELDS, { signal, timeoutMs: HEAVY_TIMEOUT_MS });
 
