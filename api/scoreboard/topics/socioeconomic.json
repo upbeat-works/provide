@@ -6,9 +6,9 @@
     "ranking": {
       "variable": "Population|Old Age Dependency [Ratio]",
       "bins": [
-        1,
-        5,
-        10
+        0.4,
+        0.5,
+        0.6
       ]
     },
     "indicators": [
@@ -32,22 +32,6 @@
         "type": "choropleth",
         "europeLevel": "NUTS2",
         "level": "NUTS2"
-      },
-      {
-        "name": "Heat wave fatalities",
-        "variable": "Vulnerability|Fatalities|Heat Waves|Return Period|1 Year",
-        "type": "choropleth",
-        "europeLevel": "NUTS2",
-        "level": "NUTS2",
-        "aggregate": "sum"
-      },
-      {
-        "name": "Heat wave economic losses",
-        "variable": "Vulnerability|Economic Losses|Heat Waves|Return Period|1 Year",
-        "type": "choropleth",
-        "europeLevel": "NUTS2",
-        "level": "NUTS2",
-        "aggregate": "sum"
       }
     ],
     "scenarios": [
@@ -173,32 +157,15 @@
       }
     },
     {
-      "chartId": "heat-wave-fatalities-by-region",
-      "title": "Heat wave fatalities by region",
-      "description": "Heat wave fatalities for a 1-year return period over time. Each line shows a NUTS2 region in the selected country and scenario.",
+      "chartId": "european-index-gender-equality-region",
+      "title": "European index of gender equality",
+      "showOnlyInEuropeView": true,
+      "description": "ADD DESCRIPTION OF INDICATOR HERE!",
       "chartType": "line",
       "data": {
-        "groupBy": "region",
-        "regionLevel": "NUTS2",
-        "aggregate": "sum",
-        "model": "Vulnerability Model v1.0.0",
+        "model": "Gender Vulnerability v1.0.0",
         "variables": [
-          "Vulnerability|Fatalities|Heat Waves|Return Period|1 Year"
-        ]
-      }
-    },
-    {
-      "chartId": "heat-wave-economic-losses-by-region",
-      "title": "Heat wave economic losses by region",
-      "description": "Heat wave economic losses for a 1-year return period over time. Each line shows a NUTS2 region in the selected country and scenario.",
-      "chartType": "line",
-      "data": {
-        "groupBy": "region",
-        "regionLevel": "NUTS2",
-        "aggregate": "sum",
-        "model": "Vulnerability Model v1.0.0",
-        "variables": [
-          "Vulnerability|Economic Losses|Heat Waves|Return Period|1 Year"
+          "European Index of Gender Equality Projections"
         ]
       }
     }
