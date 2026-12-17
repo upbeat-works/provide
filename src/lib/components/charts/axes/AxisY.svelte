@@ -21,6 +21,8 @@
   // Overrides the unit formatting for one axis, the way AxisX takes a
   // formatter. A band scale's ticks are its own labels and are never formatted.
   export let formatTick = undefined;
+  // Optional filter applied to generated numeric ticks before label formatting.
+  export let filterTicks = undefined;
   // Tick text styling, for a chart whose row names carry the reading order.
   export let tickClass = 'fill-contour-weak text-xs';
 
@@ -30,7 +32,8 @@
 
   $: isBandwidth = typeof $yScale.bandwidth === 'function';
 
-  $: tickVals = Array.isArray(ticks) ? ticks : isBandwidth ? $yScale.domain() : $yScale.ticks(ticks);
+  $: rawTickVals = Array.isArray(ticks) ? ticks : isBandwidth ? $yScale.domain() : $yScale.ticks(ticks);
+  $: tickVals = !isBandwidth && filterTicks ? filterTicks(rawTickVals) : rawTickVals;
   $: tickLabels = formatTick ? tickVals.map(formatTick) : isBandwidth ? tickVals : formatRange(tickVals, unit).values;
 </script>
 

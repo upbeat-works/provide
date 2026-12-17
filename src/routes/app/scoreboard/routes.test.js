@@ -1,12 +1,13 @@
 import { beforeEach, expect, test, vi } from 'vitest';
-import { loadChart, loadMap } from '$routes/(default)/impacts/eu-scoreboard/controller.server.js';
+import { loadChart, loadMap, loadRanking } from '$routes/(default)/impacts/eu-scoreboard/controller.server.js';
 import { GET as getMap } from './map/+server.js';
+import { GET as getRanking } from './ranking/+server.js';
 import { GET as getChart } from './charts/[chartId]/+server.js';
 import { getTestScoreboard as getScoreboard } from '../../../../test/fixtures/scoreboard.js';
 
 vi.mock('$routes/(default)/impacts/eu-scoreboard/controller.server.js', async (source) => {
   const actual = await source();
-  return { ...actual, loadMap: vi.fn(), loadChart: vi.fn() };
+  return { ...actual, loadMap: vi.fn(), loadRanking: vi.fn(), loadChart: vi.fn() };
 });
 
 beforeEach(() => vi.resetAllMocks());
@@ -56,5 +57,20 @@ test('loads a same-origin chart without an indicator parameter', async () => {
   expect(response.status).toBe(200);
   expect(loadChart).toHaveBeenCalledWith(
     expect.objectContaining({ selections: { indicator: undefined, scenario: '1.5C', region: 'Austria', year: '2050' } })
+  );
+});
+
+test('loads the same-origin ranking without indicator or region parameters', async () => {
+  loadRanking.mockResolvedValue({ status: 'ready', values: [] });
+  const url = new URL('https://example.test/app/scoreboard/ranking?sector=heat-stress&scenario=CurrentPolicies&year=2050');
+
+  const response = await getRanking({ fetch: vi.fn(async () => Response.json(getScoreboard('heat-stress'))), url });
+
+  expect(response.status).toBe(200);
+  expect(loadRanking).toHaveBeenCalledWith(
+    expect.objectContaining({
+      scoreboard: expect.objectContaining({ sector: expect.objectContaining({ uid: 'heat-stress' }) }),
+      selections: { indicator: undefined, scenario: 'CurrentPolicies', region: undefined, year: '2050' },
+    })
   );
 });

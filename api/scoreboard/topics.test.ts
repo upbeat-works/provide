@@ -91,20 +91,97 @@ test('reports malformed JSON and an empty topic directory', () => {
   expect(() => load()).toThrow(/broken\.json/);
 });
 
-test.each([-1, 1.5, 7, '2', null])('rejects decimals value %s', (decimals) => {
+test.each([-1, 1.5, 7, '2', null])('rejects chart decimals value %s', (decimals) => {
   const value = topic();
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, decimals })) });
   expect(() => load()).toThrow('decimals must be a whole number from 0 to 6');
 });
 
-test.each([0, 2, 6])('accepts decimals value %s', (decimals) => {
+test.each([0, 2, 6])('accepts chart decimals value %s', (decimals) => {
   const value = topic();
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, decimals })) });
   expect(() => load()).not.toThrow();
+});
+
+test.each([-1, 1.5, 7, '2', null])('rejects topic decimals value %s', (decimals) => {
+  save('flood-risk.json', { ...topic(), decimals });
+  expect(() => load()).toThrow('decimals must be a whole number from 0 to 6');
+});
+
+test.each([0, 2, 6])('accepts topic decimals value %s and surfaces it on the scoreboard definition', (decimals) => {
+  save('flood-risk.json', { ...topic(), decimals });
+  expect(load('flood-risk').decimals).toBe(decimals);
+});
+
+test('leaves topic decimals undefined when unset', () => {
+  save('flood-risk.json', topic());
+  expect(load('flood-risk')).not.toHaveProperty('decimals');
 });
 
 test.each(['true', 1, null])('rejects hideInEuropeView value %s', (hideInEuropeView) => {
   const value = topic();
   save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView })) });
   expect(() => load()).toThrow('hideInEuropeView must be a boolean');
+});
+
+test.each(['true', 1, null])('rejects showOnlyInEuropeView value %s', (showOnlyInEuropeView) => {
+  const value = topic();
+  save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, showOnlyInEuropeView })) });
+  expect(() => load()).toThrow('showOnlyInEuropeView must be a boolean');
+});
+
+test.each([
+  [true, undefined],
+  [undefined, true],
+  [true, false],
+  [false, true],
+  [false, false],
+])('accepts non-contradictory Europe visibility flags hideInEuropeView=%s showOnlyInEuropeView=%s', (hideInEuropeView, showOnlyInEuropeView) => {
+  const value = topic();
+  save('flood-risk.json', {
+    ...value,
+    charts: value.charts.map((chart) => ({
+      ...chart,
+      ...(hideInEuropeView !== undefined ? { hideInEuropeView } : {}),
+      ...(showOnlyInEuropeView !== undefined ? { showOnlyInEuropeView } : {}),
+    })),
+  });
+  expect(() => load()).not.toThrow();
+});
+
+test('rejects setting both hideInEuropeView and showOnlyInEuropeView to true', () => {
+  const value = topic();
+  save('flood-risk.json', { ...value, charts: value.charts.map((chart) => ({ ...chart, hideInEuropeView: true, showOnlyInEuropeView: true })) });
+  expect(() => load()).toThrow(/flood-risk\.json.*hideInEuropeView and showOnlyInEuropeView cannot both be true/);
+});
+
+test('accepts valid map.ranking config with optional unit and model', () => {
+  const value = topic();
+  save('flood-risk.json', {
+    ...value,
+    map: { ...value.map, ranking: { variable: 'Flood|Days', unit: 'days/yr', model: 'FloodModel', bins: [2, 6, 23] } },
+  });
+  expect(load('flood-risk').map.ranking).toEqual({
+    variable: 'Flood|Days',
+    unit: 'days/yr',
+    model: 'FloodModel',
+    bins: [2, 6, 23],
+  });
+});
+
+test.each([
+  ['null ranking', null, /map\.ranking must be an object/],
+  ['array ranking', [], /map\.ranking must be an object/],
+  ['blank variable', { variable: '  ', bins: [1, 2, 3] }, /map\.ranking\.variable is required/],
+  ['blank unit', { variable: 'Flood|Days', unit: '', bins: [1, 2, 3] }, /map\.ranking\.unit must be a nonempty string/],
+  ['blank model', { variable: 'Flood|Days', model: '', bins: [1, 2, 3] }, /map\.ranking\.model must be a nonempty string/],
+  ['too few bins', { variable: 'Flood|Days', bins: [1, 2] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['too many bins', { variable: 'Flood|Days', bins: [1, 2, 3, 4] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['non-increasing bins', { variable: 'Flood|Days', bins: [2, 2, 5] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['descending bins', { variable: 'Flood|Days', bins: [5, 2, 10] }, /map\.ranking\.bins must contain three increasing numbers/],
+  ['non-numeric bin', { variable: 'Flood|Days', bins: [1, '2', 3] }, /map\.ranking\.bins must contain three increasing numbers/],
+])('rejects invalid map.ranking (%s)', (_label, ranking, pattern) => {
+  const value = topic();
+  save('flood-risk.json', { ...value, map: { ...value.map, ranking } });
+  expect(() => load()).toThrow(pattern);
 });

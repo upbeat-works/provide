@@ -1,0 +1,44 @@
+{
+  "collectionName": "components_landing_project_scenarios",
+  "info": {
+    "displayName": "ProjectScenarios",
+    "icon": "chartBubble",
+    "description": "Scenarios explained section with optional pathway chart image."
+  },
+  "options": {},
+  "attributes": {
+    "Eyebrow": {
+      "type": "string",
+      "default": "PATHWAYS"
+    },
+    "Heading": {
+      "type": "string",
+      "default": "Scenarios explained"
+    },
+    "Description": {
+      "type": "text"
+    },
+    "LinkLabel": {
+      "type": "string"
+    },
+    "LinkUrl": {
+      "type": "string"
+    },
+    "Image": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": ["images"]
+    },
+    "ImageUrl": {
+      "type": "string"
+    },
+    "ImageAlt": {
+      "type": "string"
+    },
+    "ShowPlaceholder": {
+      "type": "boolean",
+      "default": false
+    }
+  }
+}

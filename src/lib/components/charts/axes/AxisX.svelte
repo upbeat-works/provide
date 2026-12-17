@@ -6,6 +6,7 @@
 
   export let showTickLines = true;
   export let formatTick = (d) => formatValue(d, 'year');
+  export let filterTicks = undefined;
   export let baseline = false;
   export let snapTicks = false;
   export let ticks = 4;
@@ -27,9 +28,10 @@
   $: xDomain = $xScale.domain();
   $: endTicks = forceShow ? uniq([first(xDomain), forceShow, last(xDomain)]) : [first(xDomain), last(xDomain)];
 
-  $: fullTicks = Array.isArray(ticks) ? ticks : isBandwidth ? $xScale.domain() : typeof ticks === 'function' ? ticks($xScale.ticks()) : $xScale.ticks(ticks);
+  $: rawTicks = Array.isArray(ticks) ? ticks : isBandwidth ? $xScale.domain() : typeof ticks === 'function' ? ticks($xScale.ticks()) : $xScale.ticks(ticks);
+  $: fullTicks = !isBandwidth && filterTicks ? filterTicks(rawTicks) : rawTicks;
 
-  $: visibleTicks = $width / fullTicks.length < minTickSpace ? endTicks : fullTicks;
+  $: visibleTicks = $width / fullTicks.length < minTickSpace ? (!isBandwidth && filterTicks ? filterTicks(endTicks) : endTicks) : fullTicks;
 
   // Snapping keeps the end labels inside the plot. It is for a tick on (or
   // close to) the edge: one further in, centred, already fits, and anchoring it

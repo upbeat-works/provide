@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'bun:test';
-import { chartEyebrow, combinedValues, comparisonViews, mapValues, seedComparison } from './comparison.js';
+import { chartEyebrow, combinedBinBounds, combinedValues, comparisonViews, mapValues, seedComparison } from './comparison.js';
 
 const options = [{ uid: 'a' }, { uid: 'b' }, { uid: 'c' }];
 
@@ -70,5 +70,40 @@ describe('chartEyebrow', () => {
   test('says so when nothing is selected', () => {
     expect(chartEyebrow({})).toBe('No region');
     expect(chartEyebrow({}, true)).toBe('No region');
+  });
+});
+
+describe('combinedBinBounds', () => {
+  test('returns undefined when no ready map carries finite bounds', () => {
+    expect(combinedBinBounds([])).toBeUndefined();
+    expect(combinedBinBounds([{ status: 'loading', binBounds: { min: 0, max: 10 } }])).toBeUndefined();
+    expect(combinedBinBounds([{ status: 'ready', binBounds: { min: null, max: null } }])).toBeUndefined();
+  });
+
+  test('preserves shared bounds and widens to the envelope across regions', () => {
+    expect(combinedBinBounds([
+      { status: 'ready', binBounds: { min: 0, max: 100 } },
+      { status: 'ready', binBounds: { min: 0, max: 100 } },
+    ])).toEqual({ min: 0, max: 100 });
+
+    expect(combinedBinBounds([
+      { status: 'ready', binBounds: { min: 2, max: 80 } },
+      { status: 'ready', binBounds: { min: 0, max: 120 } },
+      { status: 'loading', binBounds: { min: -999, max: 999 } },
+    ])).toEqual({ min: 0, max: 120 });
+  });
+
+  test('keeps partial bounds when only min or max is finite and falls back per-map when a sibling lacks bounds', () => {
+    expect(combinedBinBounds([{ status: 'ready', binBounds: { min: 1.5, max: null } }])).toEqual({ min: 1.5, max: null });
+
+    expect(combinedBinBounds([
+      { status: 'ready', values: [{ value: 5 }, { value: 15 }], binBounds: { min: 0, max: 30 } },
+      { status: 'ready', values: [{ value: 50 }, { value: 250 }], binBounds: { min: 10, max: null } },
+    ])).toEqual({ min: 0, max: 250 });
+
+    expect(combinedBinBounds([
+      { status: 'ready', values: [{ value: 10 }, { value: 20 }], binBounds: { min: 5, max: 40 } },
+      { status: 'ready', values: [{ value: 1 }, { value: 90 }] },
+    ])).toEqual({ min: 1, max: 90 });
   });
 });

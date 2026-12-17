@@ -2,7 +2,7 @@
   import { LayerCake, Svg } from 'layercake';
   import { scaleBand } from 'd3-scale';
   import { ticks as tickValuesFor } from 'd3-array';
-  import { findDecimalsForDistinctValues, formatValue } from '$lib/utils/formatting';
+  import { filterTicksForDecimals, findDecimalsForDistinctValues, formatValue } from '$lib/utils/formatting';
   import AxisX from '$lib/components/charts/axes/AxisX.svelte';
   import AxisY from '$lib/components/charts/axes/AxisY.svelte';
   import StackedBarLayer from '$lib/components/charts/layers/StackedBarLayer.svelte';
@@ -53,11 +53,12 @@
     return 2;
   }
 
-  $: tickDecimals = decimalsForStep(tickStep);
+  $: tickDecimals = decimals ?? decimalsForStep(tickStep);
 
   // Bare numbers on the axis: the caption under it already names the unit, and
   // a natural-language unit would otherwise be suffixed onto every tick.
   $: formatTick = (d) => formatValue(d, unit, { addSuffix: false, decimals: tickDecimals });
+  $: filterTickX = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit, formatTick }) : undefined;
 
   $: valueDecimals = decimals ?? findDecimalsForDistinctValues(
     rows.flatMap(({ values = [] }) => values.map(({ end }) => end)),
@@ -85,7 +86,7 @@
   <div class="h-full w-full animate-defer-visibility">
     <LayerCake {padding} x="total" y="label" data={tooltipRows} {xDomain} {yDomain} yScale={scaleBand().paddingInner(0.32).paddingOuter(0.1)}>
       <Svg>
-        <AxisX ticks={xTicks} {formatTick} snapTicks={true} />
+        <AxisX ticks={xTicks} {formatTick} filterTicks={filterTickX} snapTicks={true} />
         <!-- Row names are the chart's reading order, so they are set in the
              theme's darkest blue and bolder than the value ticks beside them. -->
         <AxisY showTickLines={false} labelX={LABEL_GAP} tickClass="fill-theme-stronger text-xs font-bold" />

@@ -1,6 +1,7 @@
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { scoreboard } from './scoreboard';
 import * as platform from '../platform';
+import { __resetBinAnchorCache } from '../scoreboard/bins';
 
 const topic = {
   label: 'Draft heat',
@@ -8,7 +9,11 @@ const topic = {
   charts: [{ chartId: 'draft', title: 'Draft chart', description: '', chartType: 'line', data: { variables: ['Draft variable'] } }],
 };
 const post = (path, draft = topic) => scoreboard.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft) }, { DB: {}, IXMP4_USERNAME: 'test', IXMP4_PASSWORD: 'test' } as never);
-afterEach(() => vi.restoreAllMocks());
+beforeEach(() => __resetBinAnchorCache());
+afterEach(() => {
+  __resetBinAnchorCache();
+  vi.restoreAllMocks();
+});
 
 test('previews an unsaved topic without changing the published definition', async () => {
   const before = await (await scoreboard.request('/definition')).json();
@@ -112,4 +117,60 @@ test.each([undefined, 'NUTS1', 'NUTS4', 'countries'])('rejects unsupported Europ
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({ error: expect.stringContaining('europeLevel') });
   expect(source).not.toHaveBeenCalled();
+});
+
+test('rejects invalid topic-level decimals before querying data', async () => {
+  const source = vi.spyOn(platform, 'createPlatform');
+  const response = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', { ...topic, decimals: 7 });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ error: expect.stringContaining('decimals must be a whole number from 0 to 6') });
+  expect(source).not.toHaveBeenCalled();
+});
+
+test('inherits topic decimals when chart omits decimals, lets chart 0 override, and keeps unset undefined', async () => {
+  const tabulate = vi.fn(async () => ({
+    columns: ['variable', 'scenario', 'region', 'model', 'unit', '2050'],
+    values: [['Draft variable', 'Draft scenario', 'Austria', 'Model', 'days/yr', 12]],
+  }));
+  vi.spyOn(platform, 'createPlatform').mockResolvedValue({ iamc: { tabulate } } as never);
+
+  const inherited = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', { ...topic, decimals: 0 });
+  expect(inherited.status).toBe(200);
+  expect((await inherited.json()).definition.decimals).toBe(0);
+
+  const overridden = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', {
+    ...topic,
+    decimals: 3,
+    charts: [{ ...topic.charts[0], decimals: 0 }],
+  });
+  expect(overridden.status).toBe(200);
+  expect((await overridden.json()).definition.decimals).toBe(0);
+
+  const unset = await post('/charts/draft?scenario=Draft%20scenario&region=Austria&year=2050', topic);
+  expect(unset.status).toBe(200);
+  expect((await unset.json()).definition).not.toHaveProperty('decimals');
+});
+
+test('queries draft ranking variable and bins over POST /ranking', async () => {
+  const tabulate = vi.fn(async () => ({
+    columns: ['variable', 'scenario', 'region', 'model', 'unit', '2050'],
+    values: [
+      ['Draft ranking', 'Draft scenario', 'Austria', 'Model', 'days/yr', 4],
+      ['Draft ranking', 'Draft scenario', 'Spain', 'Model', 'days/yr', 30],
+    ],
+  }));
+  vi.spyOn(platform, 'createPlatform').mockResolvedValue({ iamc: { tabulate } } as never);
+  const draft = { ...topic, map: { ...topic.map, ranking: { variable: 'Draft ranking', unit: 'days/yr', bins: [2, 6, 23] } } };
+  const response = await post('/ranking?sector=preview&scenario=Draft%20scenario&year=2050', draft);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({
+    definition: { variable: 'Draft ranking', unit: 'days/yr', bins: [2, 6, 23] },
+    status: 'ready',
+    values: [
+      { region: 'Spain', value: 30 },
+      { region: 'Austria', value: 4 },
+    ],
+    metadata: { variable: 'Draft ranking', model: 'Model', unit: 'days/yr' },
+  });
+  expect(tabulate).toHaveBeenCalledWith(expect.objectContaining({ variable: { name: 'Draft ranking' }, unit: { name: 'days/yr' } }));
 });

@@ -12,6 +12,7 @@ afterEach(() => vi.restoreAllMocks());
 test.each([
   ['heat-stress', 'charts/high-heat-risk-range'],
   ['heat-stress', 'map', 'High Heat Risk'],
+  ['heat-stress', 'ranking'],
   ['testing', 'charts/high-heat-risk-by-country'],
   ['testing', 'charts/temperature-and-heat-risk'],
 ])('loads %s %s with a configured unit when the source has two units', async (sector, resource, indicator) => {
@@ -30,7 +31,7 @@ test.each([
   expect(result.status).toBe('ready');
   if (resource.includes('temperature-and-heat-risk')) {
     expect(result.series[0]).toMatchObject({ x: { unit: '°C' }, y: { unit: '°C' }, size: { unit: 'days/yr' } });
-  } else if (resource === 'map') {
+  } else if (resource === 'map' || resource === 'ranking') {
     expect(result.metadata.unit).toBe('days/yr');
   } else {
     expect(Object.values(result.series[0]).every((reference: any) => reference.unit === 'days/yr')).toBe(true);

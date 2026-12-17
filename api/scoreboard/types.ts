@@ -18,6 +18,12 @@ export type RasterMapIndicator = {
 export type MapIndicator =
   | { name: string; variable: string; unit?: string; type: 'choropleth'; level: 'NUTS1' | 'NUTS2' | 'NUTS3'; europeLevel: 'NUTS0' | 'NUTS2' | 'NUTS3'; colorRamp?: ColorRamp; aggregate?: 'sum' }
   | RasterMapIndicator;
+export type RankingConfig = {
+  variable: string;
+  bins: [number, number, number];
+  unit?: string;
+  model?: string;
+};
 export type ChartSeries = Array<Record<string, ScoreboardVariableReference>>;
 export type ChartData = {
   variables: string[];
@@ -56,10 +62,16 @@ export type Definition = {
   chartId: string;
   chartType: string;
   hideInEuropeView?: boolean;
+  showOnlyInEuropeView?: boolean;
   decimals?: number;
   data: ChartData;
   [key: string]: unknown;
 };
+export const MAX_DECIMALS = 6;
+export const DECIMALS_ERROR = `decimals must be a whole number from 0 to ${MAX_DECIMALS}`;
+export const isValidDecimals = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= MAX_DECIMALS;
+
 export type Selection = { scenario: string; region: string; year: number };
 export const option = (uid: string): Option => ({ uid, label: uid });
 export const referenceKey = ({ variable, unit }: ScoreboardVariableReference) => JSON.stringify([variable, unit]);

@@ -2,7 +2,11 @@ import { HEAVY_TIMEOUT_MS, requestResources } from '$lib/requests/index.js';
 
 export function resourceUrl(resource, sector, selection) {
   const params = new URLSearchParams({ sector });
-  const dimensions = ['map', 'definition'].includes(resource) ? ['indicator', 'region', 'scenario', 'year'] : ['region', 'scenario', 'year'];
+  const dimensions = resource === 'ranking'
+    ? ['scenario', 'year']
+    : ['map', 'definition'].includes(resource)
+      ? ['indicator', 'region', 'scenario', 'year']
+      : ['region', 'scenario', 'year'];
   for (const key of dimensions) {
     const value = selection[key];
     if (value?.uid) params.set(key, value.uid);
@@ -21,7 +25,9 @@ export function startResource(resource, sector, selection, fetcher = fetch, { pr
     options.body = JSON.stringify(preview);
   } else {
     options.persist = true;
-    options.cacheWhen = resource === 'map' ? (data) => data.status === 'ready' : (data) => data.status !== 'error';
+    options.cacheWhen = resource === 'map'
+      ? (data) => data?.status === 'ready'
+      : (data) => data?.status !== 'error' && data?.status !== 'unavailable';
   }
   const lease = requestResources.acquire(url, options);
   const result = onError ? lease.promise.catch(onError) : lease.promise;
@@ -39,4 +45,8 @@ export async function loadResource(...args) {
 
 export function mapResourceKey(sector, selection = {}) {
   return resourceUrl('map', sector, selection);
+}
+
+export function rankingResourceKey(sector, selection = {}) {
+  return resourceUrl('ranking', sector, selection);
 }

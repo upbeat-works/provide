@@ -10,9 +10,9 @@ const option = (uid, label = uid) => ({ uid, label });
 async function loadMapEmbed({ fetch, request, url }) {
   const embed = parseMapEmbed(url);
   if (!embed) return { map: undefined };
-  const { definition, scenario, rasterScenario, region, year } = embed;
+  const { definition, scenario, rasterScenario, region, year, sector } = embed;
   const signal = request?.signal;
-  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, region, year });
+  const topic = mapEmbedTopicOrFail(definition, { scenario, rasterScenario, region, year, sector });
   const [result, labels] = await Promise.all([
     loadMapFromTopic({ topic, scenario, region, year, fetch, signal }),
     loadScenarioLabels(fetch, { ids: [scenario], signal }),
@@ -38,8 +38,10 @@ export const load = async ({ fetch, params, request, url }) => {
   const selection = Object.fromEntries(Object.entries(selections).map(([key, uid]) => [key, uid ? { uid, label: uid } : null]));
   const { chart } = parse(url.search, { ignoreQueryPrefix: true, comma: true });
   if (!instance || chart === undefined || Object.values(selection).some((value) => !value) || !/^\d{4}$/.test(year)) return { chart: undefined, instance, selection };
-  if (typeof chart?.decimals === 'string' && chart.decimals.trim()) chart.decimals = Number(chart.decimals);
+  if (typeof chart?.decimals === 'string' && /^\d+$/.test(chart.decimals)) chart.decimals = Number(chart.decimals);
   if (chart?.hideInEuropeView === 'true') chart.hideInEuropeView = true;
   if (chart?.hideInEuropeView === 'false') chart.hideInEuropeView = false;
+  if (chart?.showOnlyInEuropeView === 'true') chart.showOnlyInEuropeView = true;
+  if (chart?.showOnlyInEuropeView === 'false') chart.showOnlyInEuropeView = false;
   return { chart: await loadChartFromDefinition({ definition: chart, instance, fetch, selections, signal: request?.signal }), instance, selection };
 };

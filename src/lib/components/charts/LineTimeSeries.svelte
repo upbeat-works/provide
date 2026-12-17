@@ -1,6 +1,7 @@
 <script>
   import { LayerCake, Svg } from 'layercake';
   import { getMarginLeft } from '$lib/utils/utils.js';
+  import { filterTicksForDecimals, formatValue } from '$lib/utils/formatting';
   import { DEFAULT_FORMAT_UID } from '$src/config.js';
   import MultipleLineLayer from './layers/MultipleLineLayer.svelte';
   import MultipleAreaLayer from './layers/MultipleAreaLayer.svelte';
@@ -34,6 +35,9 @@
   export let selectedYear = undefined;
   // Share of the value range left clear above and below the series.
   export let yPadding = 0.06;
+  // Fixed decimal places for Y-axis ticks, from the chart definition's `decimals`.
+  // Unset, AxisY keeps its automatic distinct-value range formatting.
+  export let decimals = undefined;
 
   $: unitUID = unit?.uid ?? unit ?? DEFAULT_FORMAT_UID;
 
@@ -58,16 +62,28 @@
   $: domain =
     yDomain ?? (valueExtent.every(Number.isFinite) ? [valueExtent[0] - (valueExtent[1] - valueExtent[0]) * yPadding, valueExtent[1] + (valueExtent[1] - valueExtent[0]) * yPadding] : undefined);
 
+  $: formatTickY = decimals !== undefined ? (d) => formatValue(d, unitUID, { decimals }) : undefined;
+  $: filterTickY = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit: unitUID, formatTick: formatTickY }) : undefined;
+  $: yEndpoints = (domain?.every(Number.isFinite) ? domain : valueExtent).filter(Number.isFinite);
+
   // Left padding has to fit the widest tick label, the way ImpactTimeChart
   // sizes it — a fixed margin either clips "4.5" or wastes half an inch.
-  $: padding = { top: 10, right: 10, bottom: 30, left: getMarginLeft(domain?.[1] ?? valueExtent[1], unitUID) };
+  $: padding = {
+    top: 10,
+    right: 10,
+    bottom: 30,
+    left:
+      decimals !== undefined && yEndpoints.length
+        ? Math.max(40, ...yEndpoints.map((value) => getMarginLeft(value, unitUID, 40, { decimals })))
+        : getMarginLeft(domain?.[1] ?? valueExtent[1], unitUID),
+  };
 </script>
 
 <div class="chart-container">
   <LayerCake {padding} x={xKey} y={yKey} yDomain={domain} data={chartData} {flatData}>
     <Svg>
       <AxisX ticks={xTicks} snapTicks={true} />
-      <AxisY {padding} ticks={yTicks} unit={unitUID} ticksHighlighted={ticksYHighlighted} />
+      <AxisY {padding} ticks={yTicks} unit={unitUID} formatTick={formatTickY} filterTicks={filterTickY} ticksHighlighted={ticksYHighlighted} />
       <MultipleAreaLayer />
       {#if Number.isFinite(selectedYear)}
         <SelectedYearMarker year={selectedYear} />

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/svelte';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import Page from './page.test.fixture.svelte';
 import { getTestScoreboard as getScoreboard } from '../../../../../test/fixtures/scoreboard.js';
@@ -8,6 +8,32 @@ import { load } from './+layout.js';
 const { goto, invalidate } = vi.hoisted(() => ({ goto: vi.fn(), invalidate: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto, invalidate }));
 vi.mock('./components/ScoreboardMap.svelte', () => import('./page-map.test.fixture.svelte'));
+
+const sampleValues = [
+  { region: 'Cyprus', value: 83.21 },
+  { region: 'France', value: 57.38 },
+  { region: 'Spain', value: 40.38 },
+  { region: 'Greece', value: 36.44 },
+  { region: 'Portugal', value: 35.04 },
+  { region: 'Austria', value: 4.43 },
+  { region: 'Estonia', value: 1.39 },
+  { region: 'Albania', value: 99 },
+  { region: 'Turkey', value: 98 },
+  { region: 'Ukraine', value: 97 },
+  { region: 'Moldova', value: 96 },
+];
+
+const rankingResult = (overrides = {}) => ({
+  definition: getScoreboard('heat-stress').map.ranking,
+  status: 'ready',
+  values: sampleValues,
+  metadata: {
+    variable: getScoreboard('heat-stress').map.ranking.variable,
+    model: 'RIME-X v1.0.0',
+    unit: 'days/yr',
+  },
+  ...overrides,
+});
 
 beforeEach(() => {
   goto.mockClear();
@@ -26,7 +52,7 @@ afterEach(() => {
 });
 
 const option = (uid, label = uid) => ({ uid, label });
-const dataFor = (status = 'empty') => {
+const dataFor = (status = 'empty', ranking = rankingResult()) => {
   const data = {
     scoreboard: getScoreboard(status === 'empty' ? 'heat-stress' : 'testing'),
     indicators: [option('Maximum Air Temperature'), option('Mean Air Temperature')],
@@ -34,6 +60,7 @@ const dataFor = (status = 'empty') => {
     regions: [option('Austria')],
     years: [option('2050')],
     selection: { indicator: option('Maximum Air Temperature'), scenario: option('CurrentPolicies'), region: option('Austria'), year: option('2050') },
+    ranking,
     charts: [],
   };
   if (status === 'empty') return data;
@@ -62,18 +89,24 @@ const chooseOption = (label) => fireEvent.click(screen.getByRole('button', { nam
 
 const rankingRows = () => [...screen.getByRole('heading', { name: 'EU Scoreboard' }).closest('div').parentElement.querySelectorAll('ol li')];
 
-test('shows a five-country mock ranking from the same values as the map', () => {
+test('shows a five-country ranking from API values and passes configured bin classes to the map', () => {
   render(Page, { data: dataFor('empty') });
   const map = screen.getByRole('img', { name: 'Mock country map' });
   const values = JSON.parse(map.dataset.values);
-  expect(Number(map.dataset.classCount)).toBeGreaterThan(0);
+  const classes = JSON.parse(map.dataset.classes);
+  expect(Number(map.dataset.classCount)).toBe(4);
+  expect(classes.map(({ range }) => range)).toEqual(['≤2', '2–6', '6–23', '>23']);
+  expect(screen.getByText('Heat stress (days/yr)')).toBeTruthy();
+  expect(screen.getByText('≤2')).toBeTruthy();
+  expect(screen.getByText('>23')).toBeTruthy();
   const rows = rankingRows();
   expect(rows).toHaveLength(5);
+  expect(rows.map((row) => row.querySelector('a').textContent)).toEqual(['Cyprus', 'France', 'Spain', 'Greece', 'Portugal']);
+  expect(rows[0].textContent).toContain('83.2');
   for (const row of rows) {
     const link = row.querySelector('a');
     const value = values.find(({ label }) => label === link.textContent);
     expect(value).toBeTruthy();
-    expect(row.textContent).toContain(String(value.value));
     const url = new URL(link.href);
     expect(url.searchParams.get('region')).toBe(value.label);
     expect(url.searchParams.get('indicator')).toBe('High Heat Risk');
@@ -81,6 +114,149 @@ test('shows a five-country mock ranking from the same values as the map', () => 
     expect(url.searchParams.get('scenario')).toBe('CurrentPolicies');
     expect(url.searchParams.get('year')).toBe('2050');
   }
+});
+
+test('loads real ranking data from the same-origin endpoint and retries on failure', async () => {
+  const fetcher = vi.fn()
+    .mockRejectedValueOnce(new Error('network'))
+    .mockResolvedValueOnce(Response.json(rankingResult()));
+  vi.stubGlobal('fetch', fetcher);
+
+  const data = { ...dataFor('empty'), ranking: undefined };
+  data.selection.year = option('2075');
+  render(Page, { data });
+
+  expect(screen.getByRole('status').textContent).toContain('Loading ranking data');
+  await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Ranking data could not be loaded.'));
+  expect(fetcher).toHaveBeenCalledWith(
+    '/app/scoreboard/ranking?sector=heat-stress&scenario=CurrentPolicies&year=2075',
+    { signal: expect.any(AbortSignal) }
+  );
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Retry ranking' }));
+  await waitFor(() => expect(rankingRows()).toHaveLength(5));
+  expect(rankingRows()[0].querySelector('a').textContent).toBe('Cyprus');
+});
+
+test('shows an empty message when the selection has no ranking rows', () => {
+  render(Page, { data: dataFor('empty', rankingResult({ status: 'empty', values: [], metadata: null })) });
+  expect(screen.getByRole('status').textContent).toContain('No ranking data for this selection.');
+  expect(JSON.parse(screen.getByRole('img', { name: 'Mock country map' }).dataset.values)).toEqual([]);
+});
+
+test('shows unavailable without fetching when the sector omits map.ranking', () => {
+  const fetcher = vi.fn();
+  vi.stubGlobal('fetch', fetcher);
+  const data = { ...dataFor('empty'), ranking: undefined };
+  const { ranking: _omitted, ...mapWithoutRanking } = data.scoreboard.map;
+  data.scoreboard = { ...data.scoreboard, map: mapWithoutRanking };
+
+  render(Page, { data });
+  expect(screen.getByRole('status').textContent).toContain('Ranking data is not available for this sector.');
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+test('prefers fresh topic definition bins over stale bins carried on a cached ranking payload', () => {
+  const data = dataFor('empty', rankingResult({ definition: { ...getScoreboard('heat-stress').map.ranking, bins: [1, 5, 10] } }));
+  data.scoreboard = {
+    ...data.scoreboard,
+    map: { ...data.scoreboard.map, ranking: { ...data.scoreboard.map.ranking, bins: [2, 6, 23] } },
+  };
+
+  render(Page, { data });
+  const classes = JSON.parse(screen.getByRole('img', { name: 'Mock country map' }).dataset.classes);
+  expect(classes.map(({ range }) => range)).toEqual(['≤2', '2–6', '6–23', '>23']);
+});
+
+test('ignores a stale ranking response when filters change while a request is in flight', async () => {
+  let resolveFirst;
+  let resolveSecond;
+  const fetcher = vi.fn((url) => {
+    if (url.includes('year=2030')) return new Promise((resolve) => { resolveFirst = resolve; });
+    if (url.includes('year=2100')) return new Promise((resolve) => { resolveSecond = resolve; });
+    return Promise.reject(new Error(`Unexpected url ${url}`));
+  });
+  vi.stubGlobal('fetch', fetcher);
+
+  const initial = { ...dataFor('empty'), ranking: undefined };
+  initial.selection = { ...initial.selection, year: option('2030') };
+  const { rerender } = render(Page, { data: initial });
+
+  await waitFor(() => expect(resolveFirst).toBeTypeOf('function'));
+
+  const updated = { ...dataFor('empty'), ranking: undefined };
+  updated.selection = { ...updated.selection, year: option('2100') };
+  await rerender({ data: updated });
+  await waitFor(() => expect(resolveSecond).toBeTypeOf('function'));
+
+  resolveSecond(Response.json(rankingResult({ values: [{ region: 'Spain', value: 75 }] })));
+  await waitFor(() => expect(rankingRows().map((row) => row.querySelector('a').textContent)).toEqual(['Spain']));
+
+  resolveFirst(Response.json(rankingResult({ values: [{ region: 'Finland', value: 1 }] })));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(rankingRows().map((row) => row.querySelector('a').textContent)).toEqual(['Spain']);
+});
+
+test('refetches once without rendering stale data when a cached ranking payload came from a different variable or unit', async () => {
+  const freshDefinition = {
+    variable: 'Updated Ranking Variable',
+    unit: 'days/yr',
+    bins: [2, 6, 23],
+  };
+  let resolveRetry;
+  const fetcher = vi.fn()
+    .mockResolvedValueOnce(
+      Response.json(
+        rankingResult({
+          definition: { variable: 'Stale Ranking Variable', unit: '°C', bins: [10, 20, 30] },
+          values: [{ region: 'Finland', value: 12 }],
+          metadata: { variable: 'Stale Ranking Variable', model: 'RIME-X', unit: '°C' },
+        })
+      )
+    )
+    .mockImplementationOnce(() => new Promise((resolve) => { resolveRetry = resolve; }));
+  vi.stubGlobal('fetch', fetcher);
+
+  const data = { ...dataFor('empty'), ranking: undefined };
+  data.selection = { ...data.selection, year: option('2040') };
+  data.scoreboard = {
+    ...data.scoreboard,
+    map: { ...data.scoreboard.map, ranking: freshDefinition },
+  };
+  const { rerender } = render(Page, { data });
+
+  await waitFor(() => expect(resolveRetry).toBeTypeOf('function'));
+  expect(screen.getByRole('status').textContent).toContain('Loading ranking data');
+  expect(screen.queryByRole('link', { name: 'Finland' })).toBeNull();
+  expect(screen.queryByText('Heat stress (°C)')).toBeNull();
+
+  resolveRetry(
+    Response.json(
+      rankingResult({
+        definition: freshDefinition,
+        values: [{ region: 'Spain', value: 45 }],
+        metadata: { variable: freshDefinition.variable, model: 'RIME-X', unit: 'days/yr' },
+      })
+    )
+  );
+  await waitFor(() => expect(rankingRows().map((row) => row.querySelector('a').textContent)).toEqual(['Spain']));
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(screen.getByText('Heat stress (days/yr)')).toBeTruthy();
+
+  // A new rankingDefinition object with identical variable/unit/model (e.g. bins-only update)
+  // updates the legend classes reactively without re-fetching.
+  const cloned = {
+    ...data,
+    scoreboard: {
+      ...data.scoreboard,
+      map: { ...data.scoreboard.map, ranking: { ...freshDefinition, bins: [5, 15, 30] } },
+    },
+  };
+  await rerender({ data: cloned });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(JSON.parse(screen.getByRole('img', { name: 'Mock country map' }).dataset.classes).map(({ range }) => range)).toEqual([
+    '≤5', '5–15', '15–30', '>30',
+  ]);
 });
 
 test('pages through the whole ranking from the arrows at its foot', async () => {
@@ -96,10 +272,9 @@ test('pages through the whole ranking from the arrows at its foot', async () => 
   await fireEvent.click(next);
   const second = rankingRows().map((row) => row.querySelector('a').textContent);
   expect(second).not.toEqual(first);
-  expect(second.some((label) => first.includes(label))).toBe(false);
   expect(previous.disabled).toBe(false);
-  // Ranks keep counting from where the first page left off.
-  expect(rankingRows()[0].textContent).toContain('6');
+  // Seven valid countries with pageSize 5 clamps the second page offset to 2 (ranks 3..7).
+  expect(rankingRows()[0].textContent).toContain('3');
 
   await fireEvent.click(previous);
   expect(rankingRows().map((row) => row.querySelector('a').textContent)).toEqual(first);
@@ -255,10 +430,13 @@ test('opens an unscored country polygon using the shared country list', async ()
 
 test('country navigation from ranking resets a previously selected indicator', async () => {
   const scoreboard = getScoreboard('testing', 'Mean Air Temperature');
-  const data = load({
-    data: { scoreboard },
-    url: new URL('http://localhost/impacts/eu-scoreboard?sector=testing&indicator=Mean%20Air%20Temperature&scenario=1.5C&region=Austria&year=2100'),
-  });
+  const data = {
+    ...load({
+      data: { scoreboard },
+      url: new URL('http://localhost/impacts/eu-scoreboard?sector=testing&indicator=Mean%20Air%20Temperature&scenario=1.5C&region=Austria&year=2100'),
+    }),
+    ranking: rankingResult({ definition: scoreboard.map.ranking }),
+  };
   render(Page, { data });
 
   await fireEvent.click(screen.getByRole('button', { name: 'Select Malta' }));
@@ -312,4 +490,29 @@ test.each(['', '#preview=draft'])('ranking navigation resets geography and keeps
   expect(url.searchParams.get('scenario')).toBe('CurrentPolicies');
   expect(url.searchParams.get('year')).toBe('2050');
   expect(url.hash).toBe('');
+});
+
+test.each([
+  ['all', ['Normal chart', 'Europe-only chart'], ['Country-only chart']],
+  ['Austria', ['Normal chart', 'Country-only chart'], ['Europe-only chart']],
+])('filters overview chart anchor links for region %s so no dead anchors are listed', (region, visibleTitles, hiddenTitles) => {
+  const base = getScoreboard('testing').charts[0];
+  const charts = [
+    { ...base, chartId: 'normal-chart', title: 'Normal chart' },
+    { ...base, chartId: 'country-only-chart', title: 'Country-only chart', hideInEuropeView: true },
+    { ...base, chartId: 'europe-only-chart', title: 'Europe-only chart', showOnlyInEuropeView: true },
+  ];
+  const data = dataFor('empty');
+  data.scoreboard = { ...data.scoreboard, charts };
+  data.selection.region = option(region, region === 'all' ? 'Europe' : region);
+  render(Page, {
+    data,
+    url: new URL(`http://localhost/impacts/eu-scoreboard?sector=heat-stress&region=${region}`),
+  });
+  for (const title of visibleTitles) {
+    expect(screen.getByRole('link', { name: title })).toBeTruthy();
+  }
+  for (const title of hiddenTitles) {
+    expect(screen.queryByRole('link', { name: title })).toBeNull();
+  }
 });

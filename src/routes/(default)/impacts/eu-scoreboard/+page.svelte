@@ -1,4 +1,6 @@
 <script>
+  import { onDestroy } from 'svelte';
+  import { browser } from '$app/environment';
   import ScoreboardLayout from '$lib/components/layouts/ScoreboardLayout.svelte';
   import ScoreboardSection from '$lib/components/layouts/ScoreboardSection.svelte';
   import ScoreboardMap from './components/ScoreboardMap.svelte';
@@ -11,7 +13,9 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/stores';
   import { PATH_DOCUMENTATION, PATH_EU_SCOREBOARD, PATH_IMPACT } from '$config';
-  import { RISK_CLASSES, riskRankingFor, riskValuesFor } from './components/scores.js';
+  import { rankCountryValues, rankingClasses } from './components/choropleth.js';
+  import { rankingResourceKey, startResource } from './components/resource.js';
+  import { chartsForRegion } from '../../../../../api/scoreboard/choices.js';
   import { resolveScoreboardChoices, SCOREBOARD_COUNTRIES } from './controller.js';
 
   export let data;
@@ -50,24 +54,113 @@
     },
   ];
   const countriesByIso3 = new Map(SCOREBOARD_COUNTRIES.map((country) => [country.iso3, country]));
+  const loading = () => ({ status: 'loading', values: [], metadata: null });
+  const failed = () => ({ status: 'error', values: [], metadata: null, error: 'Ranking data could not be loaded.' });
+  const unavailable = () => ({ status: 'unavailable', values: [], metadata: null });
+
   let contentRef;
-  $: hazard = data.scoreboard.sector.label;
-  $: chartDefinitions = data.scoreboard.charts;
-  $: indicators = data.scoreboard.map.indicators.map(({ name }) => name);
-  $: indicatorsHref = `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}/indicators${$page.url.search}`;
-  $: rankingView = { scenario: data.selection?.scenario, year: data.selection?.year };
-  $: mapValues = riskValuesFor(rankingView);
-  $: rankingEntries = riskRankingFor(rankingView).flatMap((entry) => {
-    const country = countriesByIso3.get(entry.uid);
-    if (!country) return [];
-    return [{ ...entry, label: country.name, href: countryHref(country.name) }];
+  let own = { key: undefined, input: undefined, request: undefined, ranking: loading() };
+
+  onDestroy(() => {
+    own.request?.lease?.release();
+    own = { ...own, request: undefined };
   });
 
-  function selectionParams(data, region) {
-    const params = new URLSearchParams({ sector: data.scoreboard.sector.uid });
-    const defaultIndicator = resolveScoreboardChoices(data.scoreboard).indicator;
+  $: hazard = data.scoreboard.sector.label;
+  $: sector = data.scoreboard.sector.uid;
+  $: rankingDefinition = data.scoreboard.map?.ranking;
+  $: rankingKey = rankingDefinition ? rankingResourceKey(sector, data.selection) : undefined;
+  $: syncRanking(rankingKey, data.ranking, rankingDefinition, sector, data.selection);
+
+  $: ranking = own.ranking;
+  $: classes = rankingClasses(rankingDefinition?.bins ?? ranking.definition?.bins);
+  $: unit = ranking.metadata?.unit || ranking.definition?.unit || rankingDefinition?.unit || undefined;
+  $: rankedCountries = ranking.status === 'ready' ? rankCountryValues(ranking.values, SCOREBOARD_COUNTRIES) : [];
+  $: mapValues = rankedCountries;
+  $: rankingEntries = rankedCountries.map((entry) => ({ ...entry, href: countryHref(data, entry.label) }));
+
+  $: chartDefinitions = chartsForRegion(data.scoreboard.charts, data.selection?.region?.uid);
+  $: indicators = data.scoreboard.map.indicators.map(({ name }) => name);
+  $: indicatorsHref = `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}/indicators${$page.url.search}`;
+
+  function sameRankingQuery(a, b) {
+    if (!a || !b) return a === b;
+    return a.variable === b.variable && (a.unit ?? '') === (b.unit ?? '') && (a.model ?? '') === (b.model ?? '');
+  }
+
+  function matchesRankingDefinition(result, definition) {
+    if (!result || !definition || result.status === 'error') return true;
+    if (result.status === 'unavailable') return false;
+    if (!result.definition) return true;
+    return sameRankingQuery(result.definition, definition);
+  }
+
+  function syncRanking(key, input, definition, nextSector, selected) {
+    if (!definition) {
+      own.request?.lease?.release();
+      own = { key: undefined, input, definition: undefined, request: undefined, ranking: unavailable() };
+      return;
+    }
+    if (own.key === key && own.input === input && sameRankingQuery(own.definition, definition)) return;
+    if (input && input.status !== 'loading') {
+      observeRanking(key, input, input, { definition });
+      return;
+    }
+    if (browser) {
+      observeRanking(key, input, startResource('ranking', nextSector, selected, fetch, { onError: failed }), {
+        definition,
+        sector: nextSector,
+        selected,
+      });
+      return;
+    }
+    own.request?.lease?.release();
+    own = { key, input, definition, request: undefined, ranking: loading() };
+  }
+
+  function observeRanking(key, input, request, context = {}) {
+    const previous = own.request;
+    const lease = request?.lease;
+    const entry = { key, input, definition: context.definition, request, ranking: loading() };
+    own = entry;
+    if (previous !== request) previous?.lease?.release();
+    if (typeof request?.then !== 'function') {
+      own = { ...entry, ranking: request ?? loading() };
+      return;
+    }
+    let retried = Boolean(context.retried);
+    function publish(result) {
+      if (own.request !== request || own.key !== key) return;
+      if (!retried && context.definition && !matchesRankingDefinition(result, context.definition)) {
+        retried = true;
+        observeRanking(key, input, startResource('ranking', context.sector, context.selected, fetch, { retry: true, onError: failed }), {
+          ...context,
+          retried: true,
+        });
+        return;
+      }
+      own = { ...own, ranking: result };
+    }
+    if (!context.retried && lease?.success !== undefined) publish(lease.success);
+    lease?.subscribe(publish);
+    request.then(publish, () => publish(failed()));
+  }
+
+  function retryRanking() {
+    if (!rankingDefinition || !browser) return;
+    observeRanking(rankingKey, own.input, startResource('ranking', sector, data.selection, fetch, { retry: true, onError: failed }), {
+      definition: rankingDefinition,
+      sector,
+      selected: data.selection,
+      retried: true,
+    });
+  }
+
+  function selectionParams(currentData, region) {
+    const params = new URLSearchParams({ sector: currentData.scoreboard.sector.uid });
+    const defaultIndicator = resolveScoreboardChoices(currentData.scoreboard).indicator;
     for (const key of ['indicator', 'scenario', 'region', 'year']) {
-      let value = data.selection?.[key]?.uid;
+      let value = currentData.selection?.[key]?.uid;
       if (key === 'indicator') value = defaultIndicator;
       if (key === 'region' && region) value = region;
       if (value !== undefined && value !== null) params.set(key, value);
@@ -75,11 +168,11 @@
     return params;
   }
 
-  const countryHref = (label) => `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}/indicators?${selectionParams(data, label)}`;
+  const countryHref = (currentData, label) => `/${PATH_IMPACT}/${PATH_EU_SCOREBOARD}/indicators?${selectionParams(currentData, label)}`;
 
   function selectCountry(uid) {
     const country = countriesByIso3.get(uid);
-    if (country) void goto(countryHref(country.name));
+    if (country) void goto(countryHref(data, country.name));
   }
 </script>
 
@@ -89,10 +182,18 @@
   </svelte:fragment>
 
   <svelte:fragment slot="visual">
-    <ScoreboardMap bounds={europeBounds} height="h-[560px]" values={mapValues} classes={RISK_CLASSES} selectable={true} on:select={({ detail }) => selectCountry(detail.uid)} />
+    <ScoreboardMap bounds={europeBounds} height="h-[560px]" values={mapValues} {classes} selectable={true} on:select={({ detail }) => selectCountry(detail.uid)} />
     <div class="pointer-events-none absolute inset-0 mx-auto max-w-7xl px-6">
       <div class="pointer-events-auto absolute bottom-6 left-6">
-        <RankingPanel {hazard} entries={rankingEntries} />
+        <RankingPanel
+          {hazard}
+          {unit}
+          {classes}
+          entries={rankingEntries}
+          status={ranking.status}
+          error={ranking.error}
+          on:retry={retryRanking}
+        />
       </div>
     </div>
     <!-- A full-width strip laid over the map to centre one button. Without
