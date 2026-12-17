@@ -68,7 +68,7 @@ test('settles the comparison and releases its workers after one scenario fails',
   const { createWorker, open, worker, finish } = setup();
   const { set } = open();
   await vi.waitFor(() => expect(createWorker).toHaveBeenCalledTimes(2));
-  const failure = { status: 'failed', message: 'GeoServer unavailable', isExpected: false };
+  const failure = { status: 'failed', message: 'Map service unavailable', isExpected: false };
   finish(0, failure);
   await vi.waitFor(() => expect(set.mock.lastCall[0]).toEqual([failure, failure]));
   expect(worker(0).terminate).toHaveBeenCalledTimes(1);

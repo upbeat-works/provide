@@ -59,7 +59,10 @@ export function validateTopic(topic) {
     } else {
       requireField(indicator.europeLevel === undefined, `${indicator.name}: europeLevel is only supported for choropleth maps`);
       requireField(indicator.type === 'raster', `${indicator.name}: unsupported map type`);
-      requireField(['indicator', 'reference', 'time', 'spatial'].every((key) => text(indicator[key])), `${indicator.name}: raster fields are required`);
+      requireField(text(indicator.indicator), `${indicator.name}: indicator is required`);
+      for (const key of ['reference', 'time', 'spatial']) {
+        requireField(indicator[key] === undefined || text(indicator[key]), `${indicator.name}: ${key} must be a nonempty string`);
+      }
     }
   }
   uniqueNames(topic.charts, 'chartId', 'charts');

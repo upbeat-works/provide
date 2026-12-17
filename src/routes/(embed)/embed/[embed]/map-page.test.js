@@ -39,7 +39,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (input) => {
     const url = new URL(String(input));
     if (url.pathname === '/api/impact-geo/') {
-      if (failMapRequests) return Response.json({ error: 'GeoServer unavailable' }, { status: 502 });
+      if (failMapRequests) return Response.json({ error: 'Map service unavailable' }, { status: 502 });
       const tiff = writeArrayBuffer(new Float32Array([1, 2, 3, 4]), {
         width: 2, height: 2, ModelPixelScale: [1, 1, 0], ModelTiepoint: [0, 0, 0, -0.5, 1.5, 0],
         GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1,
@@ -78,7 +78,7 @@ test('retries the selected map year after a raster request fails', async () => {
   state.page.set({ url, params: { embed: 'impact-geo' }, data: {} });
   const { default: Fixture } = await import('./map-page.test.fixture.svelte');
   render(Fixture);
-  await screen.findByText('GeoServer unavailable');
+  await screen.findByText('Map service unavailable');
   failMapRequests = false;
   await fireEvent.click(screen.getByRole('button', { name: 'Retry', exact: true }));
   await screen.findByRole('heading', { name: 'Mean Temperature map 2300' });

@@ -8,10 +8,10 @@ export type Env = {
     DB: Db;
     IXMP4_USERNAME: string;
     IXMP4_PASSWORD: string;
-    GEOSERVER_URL?: string;
-    GEOSERVER_WORKSPACE?: string;
-    GEOSERVER_USERNAME?: string;
-    GEOSERVER_PASSWORD?: string;
+    SCSE_SPATIAL_URL?: string;
+    SCSE_SPATIAL_PLATFORM?: string;
+    SCSE_SPATIAL_HIERARCHY_ID?: string;
+    SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID?: string;
   };
 };
 

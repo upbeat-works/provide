@@ -73,7 +73,7 @@ beforeEach(() => {
     const url = new URL(String(input));
     requests.push(url);
     if (url.pathname === '/api/impact-geo/') {
-      if (failMapRequests) return Response.json({ error: 'GeoServer unavailable' }, { status: 502 });
+      if (failMapRequests) return Response.json({ error: 'Map service unavailable' }, { status: 502 });
       const year = Number(url.searchParams.get('year'));
       if (year === 2030 && unavailableMapStatus) {
         return Response.json({ message: 'Map could not be loaded', isExpected: unavailableMapStatus === 404 }, { status: unavailableMapStatus });
@@ -173,12 +173,11 @@ test.each([404, 502])('allows another year to be selected after the map returns 
   expect(requests.filter((url) => url.pathname === '/api/impact-geo/').map((url) => url.searchParams.get('year'))).toEqual(['2030', '2050']);
 });
 
-test('downloads the selected map in NetCDF or GeoTIFF at its native resolution', async () => {
+test('downloads the selected map in GeoTIFF at its native resolution', async () => {
   const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
   render(Fixture, { year: 2050, staticMode: false });
   await screen.findByRole('heading', { name: 'Mean Temperature map 2050' });
   await waitFor(() => expect(screen.getByRole('figure').getAttribute('aria-busy')).toBe('false'));
-  await fireEvent.click(screen.getByRole('button', { name: 'Download data' }));
   const dataLink = await screen.findByRole('link', { name: 'Download data' });
   const dataUrl = new URL(dataLink.href);
   expect(dataUrl.origin + dataUrl.pathname).toBe(`${import.meta.env.VITE_API_URL}/impact-geo/`);
@@ -186,11 +185,22 @@ test('downloads the selected map in NetCDF or GeoTIFF at its native resolution',
   expect(dataUrl.searchParams.get('year')).toBe('2050');
   expect(dataUrl.searchParams.get('instance')).toBe('provide-internal');
   expect(dataUrl.searchParams.get('resolution')).toBe('native');
-  expect(dataUrl.searchParams.get('format')).toBe('netcdf');
-  await fireEvent.click(screen.getByRole('radio', { name: 'geotiff' }));
-  expect(new URL(dataLink.href).searchParams.get('format')).toBe('geotiff');
+  expect(dataUrl.searchParams.get('format')).toBe('geotiff');
+  expect(screen.queryByRole('radio', { name: 'netcdf' })).toBeNull();
   const imageButton = screen.getByRole('button', { name: /download graph/i });
   expect(imageButton).toBeTruthy();
+});
+
+test('offers scenario selection with GeoTIFF only in multi-scenario download menu', async () => {
+  const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
+  render(Fixture, { year: 2050, compare: true, staticMode: false });
+  await screen.findByText('Low Demand');
+  await waitFor(() => expect(screen.getByRole('figure').getAttribute('aria-busy')).toBe('false'));
+  await fireEvent.click(screen.getByRole('button', { name: 'Download data' }));
+  const dataLink = await screen.findByRole('link', { name: 'Download data' });
+  const dataUrl = new URL(dataLink.href);
+  expect(dataUrl.searchParams.get('format')).toBe('geotiff');
+  expect(screen.queryByRole('radio', { name: 'netcdf' })).toBeNull();
 });
 
 test('loads both canonical scenarios in their selected order', async () => {
@@ -227,7 +237,7 @@ test('retries a failed raster request and displays the selected map', async () =
   failMapRequests = true;
   const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
   render(Fixture, { year: 2050 });
-  await screen.findByText('GeoServer unavailable');
+  await screen.findByText('Map service unavailable');
   failMapRequests = false;
   await fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   await screen.findByRole('heading', { name: 'Mean Temperature map 2050' });

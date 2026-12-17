@@ -43,7 +43,7 @@ are sorted by filename. The first topic is the default. No `uid` field is needed
 Replace the copied map indicators, charts, scenarios and years with exact
 source names. The source must provide these values for your chosen regions
 and units. Charts and regional maps read `sparccle-internal` in ixmp4; raster
-maps read GeoServer. JSON settings do not create source data.
+maps read `scse-spatial`. JSON settings do not create source data.
 
 ### 3. Define the map and chart
 
@@ -248,14 +248,16 @@ Topics that use a different scenario family or fixed limits (such as
 `TOPIC_BIN_OVERRIDES` in that same file; any `null` limit falls back to the
 displayed map's own min or max.
 
-A **raster map** uses `type: "raster"` plus `name`, `indicator`, `reference`,
-`time` and `spatial`. Copy the raster entry in `testing.json` and use names that
-match GeoServer. For raster maps, optional `unit` supplies only the display
-label; it does not select a layer or filter source values.
+A **raster map** uses `type: "raster"` plus `name` and `indicator`. Copy the raster
+entry in `testing.json` and use an `indicator` name that matches the `scoreboard`
+dataset in `scse-spatial`, for example `"Annual Maximum Temperature"`. Optional
+`unit`, `reference`, `time` and `spatial` supply only display labels; they do not
+select a layer or filter source values.
 
-If GeoServer uses a different scenario name, add `rasterName` to that scenario,
-for example `{ "id": "CurrentPolicies", "rasterName": "Current Policies" }`.
-The API needs `GEOSERVER_URL` and any required GeoServer credentials. Raster maps
+If `scse-spatial` uses a different scenario name, add `rasterName` to that scenario,
+for example `{ "id": "1.5C", "rasterName": "1.5 °C" }`. Without it, `1.5C` is looked
+up as `1-5c`, and the dataset uses `1-5-c`.
+The API needs `SCSE_SPATIAL_URL`, `SCSE_SPATIAL_PLATFORM`, and `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID`. Raster maps
 require a selected country; they do not support the all-countries view. A layer
 must be published for the exact country, scenario and year. Adding a choice to
 JSON does not publish a raster layer.
@@ -307,7 +309,7 @@ explains its fields and provides examples for each type.
 | Topic settings fail to load | Check the API log for a filename and validation message. One invalid file, or an empty directory, blocks topic loading. |
 | Empty map or missing chart | Check that the exact variables exist for the selected regions, scenario and year. |
 | Conflicting units or duplicate heat-risk rows | Set `unit` on the regional-map indicator and `data.unit` on each chart. For heat-risk days, use `"days/yr"`. `unitFallback` cannot select rows. |
-| Empty raster map | Check that GeoServer has a layer for the selected country, scenario and year, including any `rasterName`. |
+| Empty raster map | Check that `scse-spatial` has a layer for the selected country, scenario and year, including any `rasterName`. |
 | Map or chart data error | Check API logs for source access failures, duplicate rows or conflicting units. Correct the source or query settings. |
 | Country totals look too small | Sums include only regions with data. Check which regions reported values for that year. |
 

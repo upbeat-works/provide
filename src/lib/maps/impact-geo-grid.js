@@ -1,7 +1,7 @@
 import { fromArrayBuffer } from 'geotiff';
 
 function isNoData(value, noData) {
-  return Number.isNaN(value) || (noData != null && value === noData);
+  return !Number.isFinite(value) || (noData != null && value === noData);
 }
 
 export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
@@ -16,7 +16,7 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
     }
     throw Object.assign(new Error(message), { isExpected });
   }
-  const contentType = response.headers.get('content-type') ?? '';
+  const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
   if (!contentType.includes('image/tiff') && !contentType.includes('application/octet-stream')) {
     throw new Error('Map request returned an invalid raster response');
   }
@@ -28,14 +28,17 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
   const resolutionX = (boundingBox[2] - boundingBox[0]) / width;
   const resolutionY = (boundingBox[3] - boundingBox[1]) / height;
   if (Math.abs(resolutionX - resolutionY) > 1e-9) {
-    throw new Error('GeoServer returned non-square impact-geo cells');
+    throw new Error('Map service returned non-square impact-geo cells');
   }
   const values = await image.readRasters({ interleave: true, samples: [0] });
   if (values.length !== width * height) {
-    throw new Error('GeoServer returned an unexpected raster size');
+    throw new Error('Map service returned an unexpected raster size');
   }
   const rawNoData = image.getGDALNoData();
-  const noData = rawNoData == null ? undefined : Number(rawNoData);
+  const parsedNoData = rawNoData == null ? undefined : Number(rawNoData);
+  const noData = parsedNoData !== undefined && values instanceof Float32Array
+    ? Math.fround(parsedNoData)
+    : parsedNoData;
   const data = Array.from({ length: width }, () => Array(height).fill(null));
   for (let row = 0; row < height; row += 1) {
     const latitude = height - row - 1;
@@ -49,7 +52,7 @@ export async function loadImpactGeoGrid(url, params, fetcher = fetch) {
     resolution: resolutionX, resolutions: [resolutionX], data,
     parameters: { indicator: params.indicator, geography: params.geography, reference: params.reference,
       time: params.time, spatial: params.spatial, scenario: params.scenario, frequency: 0.5 },
-    formats: ['netcdf', 'geotiff'], year: params.year, showDifference: false,
+    formats: ['geotiff'], year: params.year, showDifference: false,
   };
 }
 

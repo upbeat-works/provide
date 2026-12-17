@@ -9,9 +9,10 @@ export type RasterMapIndicator = {
   name: string;
   type: 'raster';
   indicator: string;
-  reference: string;
-  time: string;
-  spatial: string;
+  // Shown in the layer information only; they do not select a layer.
+  reference?: string;
+  time?: string;
+  spatial?: string;
   unit?: string;
   colorRamp?: ColorRamp;
 };

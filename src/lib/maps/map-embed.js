@@ -14,7 +14,7 @@ export const MAP_EMBED_SECTOR = 'preview';
 
 /**
  * The query an embed link carries for a map indicator and selection. A raster
- * map names its scenario's GeoServer layer, which the topic keeps beside the
+ * map names its scenario's raster layer, which the topic keeps beside the
  * scenario rather than on the indicator, so it travels as its own parameter.
  */
 export function mapEmbedParams(definition, selection = {}, scenarios = [], sector = undefined) {
