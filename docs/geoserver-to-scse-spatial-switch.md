@@ -55,7 +55,7 @@
 | `GEOSERVER_USERNAME` | `SCSE_SPATIAL_HIERARCHY_ID` | Positive integer hierarchy ID (e.g. `3` for `explorer`) |
 | `GEOSERVER_PASSWORD` | *(auth var only if IIASA requires it)* | Anonymous = none; Manager JWT = reuse `IXMP4_USERNAME`/`IXMP4_PASSWORD` via `api/platform.ts`; static token = `SCSE_SPATIAL_TOKEN` |
 
-*(Only add `SCSE_SPATIAL_SCOREBOARD_PLATFORM` / `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID` if IIASA puts Scoreboard rasters on a different platform/hierarchy than Explorer.)*
+Scoreboard rasters are on the same platform in a separate hierarchy (`scoreboard`, ID `2`, keyed by `scenario`, `country`, `indicator` and `year`), so ops also adds `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID=2`.
 
 ---
 

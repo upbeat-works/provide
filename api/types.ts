@@ -11,6 +11,7 @@ export type Env = {
     SCSE_SPATIAL_URL?: string;
     SCSE_SPATIAL_PLATFORM?: string;
     SCSE_SPATIAL_HIERARCHY_ID?: string;
+    SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID?: string;
   };
 };
 

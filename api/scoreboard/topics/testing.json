@@ -23,12 +23,9 @@
         "level": "NUTS2"
       },
       {
-        "name": "Mean Temperature",
+        "name": "Annual Maximum Temperature",
         "type": "raster",
-        "indicator": "Mean Temperature",
-        "reference": "1850-1900 (Pre-industrial)",
-        "time": "Annual",
-        "spatial": "Area",
+        "indicator": "Annual Maximum Temperature",
         "unit": "°C"
       }
     ],
@@ -38,7 +35,8 @@
         "rasterName": "Current Policies"
       },
       {
-        "id": "1.5C"
+        "id": "1.5C",
+        "rasterName": "1.5 °C"
       }
     ],
     "years": [2020, 2030, 2040, 2050, 2075, 2100]

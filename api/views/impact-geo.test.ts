@@ -3,12 +3,15 @@ import { writeArrayBuffer } from 'geotiff';
 import {
   buildRasterParameters,
   buildRastersLookupUrl,
+  buildScoreboardRasterParameters,
   coverageIdSegment,
   fetchImpactGeoRaster,
+  fetchScoreboardRaster,
   ImpactGeoConfigurationError,
   ImpactGeoCoverageNotFoundError,
   ImpactGeoUpstreamError,
   resolveGeoTiffUrl,
+  scoreboardSpatialConfig,
   scseSpatialConfig,
   type ImpactGeoParams,
   type ScseSpatialConfig,
@@ -83,6 +86,34 @@ test('validates scse-spatial configuration and rejects unsafe URLs', () => {
   ]) {
     expect(() => scseSpatialConfig(invalid)).toThrow(ImpactGeoConfigurationError);
   }
+});
+
+test('reads the Scoreboard hierarchy from its own variable', () => {
+  const env = { SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'sparccle', SCSE_SPATIAL_HIERARCHY_ID: '3' };
+  expect(scoreboardSpatialConfig({ ...env, SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: '2' })).toEqual({
+    url: 'https://spatial.test',
+    platform: 'sparccle',
+    hierarchyId: 2,
+  });
+  for (const invalid of [undefined, '', '0', 'abc']) {
+    expect(() => scoreboardSpatialConfig({ ...env, SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: invalid }))
+      .toThrow('SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID must be a positive integer');
+  }
+});
+
+test('looks Scoreboard rasters up by scenario, country, indicator and year only', async () => {
+  const selection = { indicator: 'Annual Maximum Temperature', country: 'Bosnia and Herzegovina', scenario: '1.5 °C', year: 2050 };
+  const parameters = { indicator: 'annual-maximum-temperature', country: 'bosnia-and-herzegovina', scenario: '1-5-c', year: 2050 };
+  expect(buildScoreboardRasterParameters(selection)).toEqual(parameters);
+
+  const bodies: unknown[] = [];
+  const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    if (init?.method !== 'PATCH') return new Response(new Uint8Array([1]), { headers: { 'content-type': 'image/tiff' } });
+    bodies.push(JSON.parse(String(init.body)));
+    return Response.json({ results: [{ geotiff_path: 'sparccle/rasters/scoreboard/a.tif' }], total: 1 });
+  }) as typeof fetch;
+  expect((await fetchScoreboardRaster({ ...spatial, hierarchyId: 2 }, selection, fetcher)).status).toBe(200);
+  expect(bodies).toEqual([{ hierarchy_id: 2, parameters }]);
 });
 
 test('builds exact normalized scse-spatial lookup parameters and URL', () => {

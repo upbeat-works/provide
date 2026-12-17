@@ -15,6 +15,7 @@ let createPlatform;
 const env = {
   IXMP4_USERNAME: 'user', IXMP4_PASSWORD: 'secret', DB: {} as never,
   SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'sparccle', SCSE_SPATIAL_HIERARCHY_ID: '3',
+  SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: '2',
 };
 const variable = 'Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
 const meanVariable = 'Mean Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
@@ -263,15 +264,11 @@ describe('scoreboard requests', () => {
       });
       expect(String(fetcher.mock.calls[0][0])).toBe('https://spatial.test/v1/sparccle/rasters?limit=2');
       expect(JSON.parse(String((fetcher.mock.calls[0][1] as RequestInit).body))).toEqual({
-        hierarchy_id: 3,
+        hierarchy_id: 2,
         parameters: {
           indicator: 'mean-temperature',
           scenario: 'current-policies',
-          geography: 'germany',
-          reference_period: '1850-1900-pre-industrial',
-          temporal: 'annual',
-          spatial: 'area',
-          percentile: '50th-percentile',
+          country: 'germany',
           year: 2030,
         },
       });
@@ -299,9 +296,12 @@ describe('scoreboard requests', () => {
   test('returns 503 with cache-control: no-store when scse-spatial config is missing for a raster map', async () => {
     configureRaster();
     const { api } = await import('../index');
-    const response = await api.request(rasterMapPath(), {}, { ...env, SCSE_SPATIAL_URL: undefined });
-    expect(response.status).toBe(503);
-    expect(response.headers.get('cache-control')).toBe('no-store');
+    for (const missing of ['SCSE_SPATIAL_URL', 'SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID']) {
+      const response = await api.request(rasterMapPath(), {}, { ...env, [missing]: undefined });
+      expect(response.status).toBe(503);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect((await response.json()).error).toContain(missing);
+    }
   });
 
   test('normalizes Float32 GDAL_NODATA fill values such as 1e20 to null in scoreboard rasters', async () => {
@@ -329,7 +329,7 @@ describe('scoreboard requests', () => {
     configureRaster();
     const impactGeo = await import('../views/impact-geo');
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const fetchSpy = vi.spyOn(impactGeo, 'fetchImpactGeoRaster');
+    const fetchSpy = vi.spyOn(impactGeo, 'fetchScoreboardRaster');
 
     try {
       fetchSpy.mockRejectedValueOnce(new impactGeo.ImpactGeoUpstreamError('Timed out', {

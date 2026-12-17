@@ -21,6 +21,14 @@ export interface ImpactGeoParams extends ImpactGeoSelection {
   year: number;
 }
 
+/** The Scoreboard dataset is keyed by these four fields only. */
+export interface ScoreboardRasterParams {
+  indicator: string;
+  country: string;
+  scenario: string;
+  year: number;
+}
+
 export type MapOperation = 'LookupRaster' | 'FetchGeoTiff';
 
 export class ImpactGeoCoverageNotFoundError extends Error {
@@ -82,9 +90,10 @@ function parseSpatialBaseUrl(rawUrl: string): URL {
   return parsed;
 }
 
-export function scseSpatialConfig(
-  env: Pick<Env['Bindings'], 'SCSE_SPATIAL_URL' | 'SCSE_SPATIAL_PLATFORM' | 'SCSE_SPATIAL_HIERARCHY_ID'>,
-): ScseSpatialConfig {
+type SpatialServiceEnv = Pick<Env['Bindings'], 'SCSE_SPATIAL_URL' | 'SCSE_SPATIAL_PLATFORM'>;
+type HierarchyVariable = 'SCSE_SPATIAL_HIERARCHY_ID' | 'SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID';
+
+function spatialConfig(env: SpatialServiceEnv, hierarchyVariable: HierarchyVariable, hierarchyValue?: string): ScseSpatialConfig {
   const url = env.SCSE_SPATIAL_URL?.trim();
   if (!url) throw new ImpactGeoConfigurationError('SCSE_SPATIAL_URL is not configured');
   const parsed = parseSpatialBaseUrl(url);
@@ -94,19 +103,35 @@ export function scseSpatialConfig(
     throw new ImpactGeoConfigurationError('SCSE_SPATIAL_PLATFORM is missing or invalid');
   }
 
-  const rawHierarchyId = env.SCSE_SPATIAL_HIERARCHY_ID?.trim();
-  if (!rawHierarchyId || !/^[1-9]\d*$/.test(rawHierarchyId)) {
-    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_HIERARCHY_ID must be a positive integer');
-  }
+  const rawHierarchyId = hierarchyValue?.trim();
   const hierarchyId = Number(rawHierarchyId);
-  if (!Number.isSafeInteger(hierarchyId)) {
-    throw new ImpactGeoConfigurationError('SCSE_SPATIAL_HIERARCHY_ID must be a positive integer');
+  if (!rawHierarchyId || !/^[1-9]\d*$/.test(rawHierarchyId) || !Number.isSafeInteger(hierarchyId)) {
+    throw new ImpactGeoConfigurationError(`${hierarchyVariable} must be a positive integer`);
   }
 
   return {
     url: parsed.href.replace(/\/+$/, ''),
     platform,
     hierarchyId,
+  };
+}
+
+/** The Explorer dataset, keyed by the eight Explorer parameters. */
+export function scseSpatialConfig(env: SpatialServiceEnv & Pick<Env['Bindings'], 'SCSE_SPATIAL_HIERARCHY_ID'>): ScseSpatialConfig {
+  return spatialConfig(env, 'SCSE_SPATIAL_HIERARCHY_ID', env.SCSE_SPATIAL_HIERARCHY_ID);
+}
+
+/** The EU Scoreboard dataset: same service and platform, its own hierarchy. */
+export function scoreboardSpatialConfig(env: SpatialServiceEnv & Pick<Env['Bindings'], 'SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID'>): ScseSpatialConfig {
+  return spatialConfig(env, 'SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID', env.SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID);
+}
+
+export function buildScoreboardRasterParameters(params: ScoreboardRasterParams) {
+  return {
+    indicator: coverageIdSegment(params.indicator),
+    scenario: coverageIdSegment(params.scenario),
+    country: coverageIdSegment(params.country),
+    year: params.year,
   };
 }
 
@@ -245,15 +270,33 @@ async function boundedRequest<T>(
   }
 }
 
-export async function fetchImpactGeoRaster(
+export function fetchImpactGeoRaster(
   config: ScseSpatialConfig,
   params: ImpactGeoParams,
   fetcher: typeof fetch = fetch,
   signal?: AbortSignal,
 ): Promise<Response> {
+  return fetchRaster(config, params, buildRasterParameters(params), fetcher, signal);
+}
+
+export function fetchScoreboardRaster(
+  config: ScseSpatialConfig,
+  params: ScoreboardRasterParams,
+  fetcher: typeof fetch = fetch,
+  signal?: AbortSignal,
+): Promise<Response> {
+  return fetchRaster(config, params, buildScoreboardRasterParameters(params), fetcher, signal);
+}
+
+async function fetchRaster(
+  config: ScseSpatialConfig,
+  params: Pick<ImpactGeoParams, 'indicator' | 'scenario' | 'year'>,
+  parameters: Record<string, string | number>,
+  fetcher: typeof fetch,
+  signal?: AbortSignal,
+): Promise<Response> {
   const timeoutMs = config.timeoutMs ?? MAP_TIMEOUT_MS;
   const deadlineAt = performance.now() + timeoutMs;
-  const parameters = buildRasterParameters(params);
 
   const geotiffPath = await boundedRequest(
     buildRastersLookupUrl(config),

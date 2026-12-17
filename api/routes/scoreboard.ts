@@ -20,11 +20,11 @@ import { emptyRasterMapResult, rasterMapResult } from '../scoreboard/rasters';
 import { definitionGroupingError, loadScoreboardChart } from '../scoreboard/charts';
 import type { Definition, RasterMapIndicator, Selection } from '../scoreboard/types';
 import {
-  fetchImpactGeoRaster,
+  fetchScoreboardRaster,
   ImpactGeoConfigurationError,
   ImpactGeoCoverageNotFoundError,
   ImpactGeoUpstreamError,
-  scseSpatialConfig,
+  scoreboardSpatialConfig,
 } from '../views/impact-geo';
 
 const scoreboard = new Hono<Env>();
@@ -60,8 +60,7 @@ function failure(c: Context<Env>, message: string, reason: unknown) {
 }
 
 function validRasterIndicator(indicator: RasterMapIndicator) {
-  return [indicator.indicator, indicator.reference, indicator.time, indicator.spatial]
-    .every((value) => typeof value === 'string' && value.trim().length > 0);
+  return typeof indicator.indicator === 'string' && indicator.indicator.trim().length > 0;
 }
 
 scoreboard.on(['GET', 'POST'], '/definition', async (c) => {
@@ -119,7 +118,7 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
     c.header('cache-control', 'no-store');
     let config;
     try {
-      config = scseSpatialConfig(c.env);
+      config = scoreboardSpatialConfig(c.env);
     } catch (reason) {
       if (reason instanceof ImpactGeoConfigurationError) return c.json({ error: reason.message }, 503);
       return failure(c, 'Map data unavailable', reason);
@@ -127,12 +126,9 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
     const resolveRasterScenario = (targetScenario: string, fallbackRasterName?: string) =>
       map.scenarios.find(({ id }) => id === targetScenario)?.rasterName ?? fallbackRasterName ?? targetScenario;
     const loadRaster = async (targetScenario: string, targetYear: number, requestSignal: AbortSignal, fallbackRasterName?: string) => {
-      const raster = await fetchImpactGeoRaster(config, {
+      const raster = await fetchScoreboardRaster(config, {
         indicator: indicator.indicator,
-        geography: country.name,
-        reference: indicator.reference,
-        time: indicator.time,
-        spatial: indicator.spatial,
+        country: country.name,
         scenario: resolveRasterScenario(targetScenario, fallbackRasterName),
         year: targetYear,
       }, fetch, requestSignal);
@@ -163,9 +159,6 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
             config.platform,
             config.hierarchyId,
             indicator.indicator,
-            indicator.reference,
-            indicator.time,
-            indicator.spatial,
             country.name,
             resolveRasterScenario(anchor.scenario, anchor.rasterName),
             kind,

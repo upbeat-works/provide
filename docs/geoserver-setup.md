@@ -4,21 +4,23 @@ The map API fetches GeoTIFF layers from IIASA's `scse-spatial` service behind th
 
 ## Configuration
 
-Configure the API through three environment variables:
+Configure the API through four environment variables:
 
 ```sh
 SCSE_SPATIAL_URL=https://spatial.ece.iiasa.ac.at
 SCSE_SPATIAL_PLATFORM=sparccle
 SCSE_SPATIAL_HIERARCHY_ID=3
+SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID=2
 ```
 
 - `SCSE_SPATIAL_URL` must use `https:` or `http:` (supporting internal cluster addresses such as `http://scse-spatial:8000`) and must not contain embedded credentials.
 - `SCSE_SPATIAL_PLATFORM` selects the platform under `/v1/{platform}/rasters`.
-- `SCSE_SPATIAL_HIERARCHY_ID` must be a positive integer raster hierarchy ID.
+- `SCSE_SPATIAL_HIERARCHY_ID` is the `explorer` raster hierarchy, used by Explorer maps, embeds and downloads. It must be a positive integer.
+- `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID` is the `scoreboard` raster hierarchy, used by EU Scoreboard raster maps. It must be a positive integer. If it is missing, only Scoreboard raster maps return `503`.
 
 For each map request, the API performs two anonymous hops within one shared 30-second header deadline:
 
-1. `PATCH {SCSE_SPATIAL_URL}/v1/{platform}/rasters?limit=2` with `{ hierarchy_id, parameters }` using normalized slug segments (`scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `50th-percentile`, and integer `year`). Duplicate matches (`total > 1`) log a `map_duplicate_rasters` warning and proceed with the first result.
+1. `PATCH {SCSE_SPATIAL_URL}/v1/{platform}/rasters?limit=2` with `{ hierarchy_id, parameters }` using normalized slug segments (`scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `50th-percentile`, and integer `year`). EU Scoreboard lookups send only `scenario`, `country`, `indicator` and `year`, the four fields of that dataset. Duplicate matches (`total > 1`) log a `map_duplicate_rasters` warning and proceed with the first result.
 2. `GET {SCSE_SPATIAL_URL}/data/{geotiff_path}` (same-origin relative path under `/data/`, `redirect: 'manual'`, without stripping path segments), streaming the GeoTIFF back to the caller.
 
 ## API contract

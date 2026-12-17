@@ -248,14 +248,16 @@ Topics that use a different scenario family or fixed limits (such as
 `TOPIC_BIN_OVERRIDES` in that same file; any `null` limit falls back to the
 displayed map's own min or max.
 
-A **raster map** uses `type: "raster"` plus `name`, `indicator`, `reference`,
-`time` and `spatial`. Copy the raster entry in `testing.json` and use names that
-match `scse-spatial`. For raster maps, optional `unit` supplies only the display
-label; it does not select a layer or filter source values.
+A **raster map** uses `type: "raster"` plus `name` and `indicator`. Copy the raster
+entry in `testing.json` and use an `indicator` name that matches the `scoreboard`
+dataset in `scse-spatial`, for example `"Annual Maximum Temperature"`. Optional
+`unit`, `reference`, `time` and `spatial` supply only display labels; they do not
+select a layer or filter source values.
 
 If `scse-spatial` uses a different scenario name, add `rasterName` to that scenario,
-for example `{ "id": "CurrentPolicies", "rasterName": "Current Policies" }`.
-The API needs `SCSE_SPATIAL_URL`, `SCSE_SPATIAL_PLATFORM`, and `SCSE_SPATIAL_HIERARCHY_ID`. Raster maps
+for example `{ "id": "1.5C", "rasterName": "1.5 °C" }`. Without it, `1.5C` is looked
+up as `1-5c`, and the dataset uses `1-5-c`.
+The API needs `SCSE_SPATIAL_URL`, `SCSE_SPATIAL_PLATFORM`, and `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID`. Raster maps
 require a selected country; they do not support the all-countries view. A layer
 must be published for the exact country, scenario and year. Adding a choice to
 JSON does not publish a raster layer.

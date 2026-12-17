@@ -54,6 +54,7 @@ services:
       SCSE_SPATIAL_URL: ${SCSE_SPATIAL_URL:-}
       SCSE_SPATIAL_PLATFORM: ${SCSE_SPATIAL_PLATFORM:-sparccle}
       SCSE_SPATIAL_HIERARCHY_ID: ${SCSE_SPATIAL_HIERARCHY_ID:-3}
+      SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: ${SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID:-2}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
     volumes:
