@@ -50,12 +50,15 @@ geography.
 | Request | Work |
 | --- | --- |
 | `/api/scoreboard/definition` | Read and validate topic files, then return the selected topic and menu choices without querying ixmp4. The response uses `Cache-Control: no-store`. |
+| `/api/scoreboard/ranking` | Load country values for the topic's configured `map.ranking` variable, optional `unit`/`model`, scenario, and year. |
 | `/api/scoreboard/map` | Load one configured regional map for the selected indicator, country, scenario, and year. |
 | `/api/scoreboard/charts/:chartId` | Load one configured chart for the selected country, scenario, and year. |
 | `POST /api/charts` | Load a chart from its schema, using the separate `instance`, `scenario`, `region`, and `year` parameters. Used by `/embed/chart`. |
-| `/app/scoreboard/map` and `/app/scoreboard/charts/:chartId` | Same-origin SvelteKit routes that call the matching API request and return its result. |
+| `/app/scoreboard/ranking`, `/app/scoreboard/map` and `/app/scoreboard/charts/:chartId` | Same-origin SvelteKit routes that call the matching API request and return its result. |
 
-The overview loads no map values or chart values. Its country shape comes from
+The overview loads country values from `/app/scoreboard/ranking` in the browser
+and classifies them using the topic's configured `map.ranking.bins` thresholds;
+it loads no indicator map or chart values. Its country shape comes from
 the local NUTS0 file. The indicators page starts the map and each chart request
 independently in the browser. Ready results remain visible while another request
 loads or fails. Retry repeats only the failed resource.
@@ -110,7 +113,7 @@ Pass another origin as the first argument to check a different local address.
 
 ## Limits
 
-The overview scores are still mock data. The API assumes one ixmp4 model for
+The API assumes one ixmp4 model for
 each choropleth variable and returns that model and unit as metadata. Raster
 units come from sector config. It adds no model choice, unit conversion, shared
 value cache, or stored catalog.

@@ -231,3 +231,52 @@ test('describes the displayed Europe level in the map details', async () => {
   await fireEvent.click(screen.getByRole('button', { name: 'About this layer' }));
   expect(screen.getByText('NUTS-3 regions')).toBeTruthy();
 });
+
+test('uses API binBounds for legend ticks and classes, falling back when absent', async () => {
+  const anchored = { ...result('ready', [{ region: 'AT11', value: 10 }, { region: 'AT12', value: 20 }], { unit: 'days/yr' }), binBounds: { min: 0, max: 40 } };
+  const { rerender } = render(MapPanel, { ...props, result: anchored });
+  expect(screen.getByText('0')).toBeTruthy();
+  expect(screen.getByText('40')).toBeTruthy();
+  expect(JSON.parse(screen.getByRole('img', { name: 'Regional scoreboard map' }).dataset.classes).map(({ min }) => min)).toEqual([0, 10, 20, 30]);
+
+  await rerender({ ...props, result: result('ready', [{ region: 'AT11', value: 10 }, { region: 'AT12', value: 20 }], { unit: 'days/yr' }) });
+  expect(JSON.parse(screen.getByRole('img', { name: 'Regional scoreboard map' }).dataset.classes).map(({ min }) => min)).toEqual([10, 12.5, 15, 17.5]);
+});
+
+test('combines binBounds across comparison maps', async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({
+    ...result('ready', [{ region: 'AT11', value: 15 }], { unit: 'days/yr' }),
+    binBounds: { min: 0, max: 80 },
+  }));
+  vi.stubGlobal('fetch', fetcher);
+
+  render(MapPanel, {
+    ...props,
+    result: { ...result('ready', [{ region: 'AT11', value: 10 }], { unit: 'days/yr' }), binBounds: { min: 2, max: 40 } },
+    compareBy: option('scenario'),
+    sides: [selection.scenario, option('STS3')],
+    optionsFor: () => [selection.scenario, option('STS3')],
+  });
+
+  await waitFor(() => expect(screen.getAllByText('80')).toHaveLength(2));
+  expect(screen.getAllByText('0')).toHaveLength(2);
+});
+
+test('does not clip a comparison sibling whose binBounds max is null', async () => {
+  const fetcher = vi.fn().mockResolvedValue(Response.json({
+    ...result('ready', [{ region: 'ES11', value: 50 }, { region: 'ES12', value: 250 }], { unit: 'days/yr' }),
+    binBounds: { min: 10, max: null },
+  }));
+  vi.stubGlobal('fetch', fetcher);
+
+  render(MapPanel, {
+    ...props,
+    result: { ...result('ready', [{ region: 'AT11', value: 5 }, { region: 'AT12', value: 15 }], { unit: 'days/yr' }), binBounds: { min: 0, max: 30 } },
+    compareBy: option('region'),
+    sides: [selection.region, option('Spain')],
+    optionsFor: () => [selection.region, option('Spain')],
+  });
+
+  await waitFor(() => expect(screen.getAllByText('250')).toHaveLength(2));
+  expect(screen.getAllByText('0')).toHaveLength(2);
+});
