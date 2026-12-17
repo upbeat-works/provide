@@ -8,7 +8,7 @@ Configure the API through three environment variables:
 
 ```sh
 SCSE_SPATIAL_URL=https://spatial.ece.iiasa.ac.at
-SCSE_SPATIAL_PLATFORM=provide
+SCSE_SPATIAL_PLATFORM=sparccle
 SCSE_SPATIAL_HIERARCHY_ID=3
 ```
 

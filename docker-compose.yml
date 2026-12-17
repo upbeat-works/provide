@@ -52,7 +52,7 @@ services:
       DATABASE_SCHEMA: catalog
       PORT: 8080
       SCSE_SPATIAL_URL: ${SCSE_SPATIAL_URL:-}
-      SCSE_SPATIAL_PLATFORM: ${SCSE_SPATIAL_PLATFORM:-provide}
+      SCSE_SPATIAL_PLATFORM: ${SCSE_SPATIAL_PLATFORM:-sparccle}
       SCSE_SPATIAL_HIERARCHY_ID: ${SCSE_SPATIAL_HIERARCHY_ID:-3}
     extra_hosts:
       - 'host.docker.internal:host-gateway'
