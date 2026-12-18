@@ -1,6 +1,7 @@
 'use strict';
 
 const { CMS_LOCALE } = require('../../../lib/english-locale');
+const { grantPublicRead } = require('../../../lib/public-read');
 
 const UID = 'api::landing-project-page.landing-project-page';
 const SEED_STORE = { type: 'core', name: 'landing-project-pages', key: 'initial-content' };
@@ -358,27 +359,13 @@ const LANDING_PROJECT_PAGES = [
   },
 ];
 
-async function grantPublicRead(strapi, log = () => {}) {
-  const action = `${UID}.find`;
-  const role = await strapi.db.query('plugin::users-permissions.role').findOne({ where: { type: 'public' } });
-  if (!role) return;
-
-  const existing = await strapi.db.query('plugin::users-permissions.permission').findOne({
-    where: { role: role.id, action },
-  });
-  if (existing) return;
-
-  await strapi.db.query('plugin::users-permissions.permission').create({ data: { action, role: role.id } });
-  log(`granted public read for ${UID}`);
-}
-
 /**
  * Seed the three project landing pages (`provide`, `sparccle`, `rescue`) once
  * and ensure Public read access on every boot.
  * Never overwrites existing entries or re-creates deleted entries after seeding completes.
  */
 async function seedLandingProjectPages(strapi, locales = [CMS_LOCALE], log = () => {}) {
-  await grantPublicRead(strapi, log);
+  await grantPublicRead(strapi, UID, log);
 
   const store = strapi.store(SEED_STORE);
   if (await store.get()) return;
@@ -421,6 +408,5 @@ module.exports = {
   UID,
   SEED_STORE,
   LANDING_PROJECT_PAGES,
-  grantPublicRead,
   seedLandingProjectPages,
 };

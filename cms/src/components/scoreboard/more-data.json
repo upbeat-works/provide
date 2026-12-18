@@ -1,0 +1,29 @@
+{
+  "collectionName": "components_scoreboard_more_data",
+  "info": {
+    "displayName": "ScoreboardMoreData",
+    "icon": "bulletList",
+    "description": "Use {hazard} in Heading and LinkLabel for the selected topic. IndexLabel appears in the sidebar."
+  },
+  "options": {},
+  "attributes": {
+    "Eyebrow": {
+      "type": "string"
+    },
+    "IndexLabel": {
+      "type": "string"
+    },
+    "Heading": {
+      "type": "string"
+    },
+    "Description": {
+      "type": "text"
+    },
+    "LinkLabel": {
+      "type": "string"
+    },
+    "Hint": {
+      "type": "text"
+    }
+  }
+}
