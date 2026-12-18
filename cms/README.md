@@ -31,6 +31,20 @@ The CMS uses one English locale, `en-EU`. On startup, the
 [locale migration](../docs/cms-english-locale-migration.md) moves content from `en`
 where needed and removes that old option.
 
+Open **Content Manager → Single Types → EU Scoreboard** to edit the four
+sections below the ranking map. Save and publish to make changes public.
+In **MoreData**, `IndexLabel` is the sidebar link. Use `{hazard}` in `Heading`
+and `LinkLabel` to show the selected topic.
+
+On an existing site, a Super Admin should check the editor's role under
+**Settings → Administration Panel → Roles**. For **EU Scoreboard**, allow
+**Read** and **Update** for all fields in English, plus **Publish** if the
+editor publishes changes. Startup leaves these role settings alone.
+
+On first startup Strapi publishes the [default text](src/api/eu-scoreboard-page/lib/defaults.json)
+in `en-EU` if the page is missing. Restarts preserve edits, drafts and deletions.
+The website uses the same defaults for blank fields or an unavailable page.
+
 The landing page analysis cards live in the localized `landing-analysis-card`
 collection. On first startup, Strapi creates the two cards in `en-EU`
 and grants public read access. A saved completion flag
@@ -66,3 +80,6 @@ docker compose start cms
 - `yarn develop` — Strapi with autoReload.
 - `yarn start` — Strapi without autoReload (production).
 - `yarn build` — build the admin panel.
+- `yarn test` — run the CMS tests. Set `CMS_TEST_DATABASE` to a test database
+  name to also run the concurrent scoreboard seed test on PostgreSQL. It uses
+  the `DATABASE_*` connection settings and creates and drops its own schema.

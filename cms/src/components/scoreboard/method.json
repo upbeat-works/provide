@@ -1,0 +1,26 @@
+{
+  "collectionName": "components_scoreboard_methods",
+  "info": {
+    "displayName": "ScoreboardMethod",
+    "icon": "information",
+    "description": "How the score is built and how its scale differs from indicator values."
+  },
+  "options": {},
+  "attributes": {
+    "Eyebrow": {
+      "type": "string"
+    },
+    "Heading": {
+      "type": "string"
+    },
+    "Description": {
+      "type": "text"
+    },
+    "NoteTitle": {
+      "type": "string"
+    },
+    "NoteText": {
+      "type": "text"
+    }
+  }
+}

@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/svelte';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import Page from './page.test.fixture.svelte';
 import { getTestScoreboard as getScoreboard } from '../../../../../test/fixtures/scoreboard.js';
+import defaults from '../../../../../cms/src/api/eu-scoreboard-page/lib/defaults.json';
+import { toEuScoreboardPage } from '$lib/content/eu-scoreboard-page.js';
 import { load } from './+layout.js';
 
 const { goto, invalidate } = vi.hoisted(() => ({ goto: vi.fn(), invalidate: vi.fn() }));
@@ -55,6 +57,7 @@ const option = (uid, label = uid) => ({ uid, label });
 const dataFor = (status = 'empty', ranking = rankingResult()) => {
   const data = {
     scoreboard: getScoreboard(status === 'empty' ? 'heat-stress' : 'testing'),
+    scoreboardPage: toEuScoreboardPage(),
     indicators: [option('Maximum Air Temperature'), option('Mean Air Temperature')],
     scenarios: [option('CurrentPolicies')],
     regions: [option('Austria')],
@@ -375,6 +378,111 @@ test('the overview index links to each explanatory section', () => {
   }
 });
 
+describe('scoreboard explanations', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_CMS_URL', 'https://cms.example.test');
+    vi.stubEnv('VITE_CMS_URL_INTERNAL', 'http://cms.internal.test');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function loadPage(fetch) {
+    const { load } = await import('./+page.server.js');
+    const { scoreboardPage } = await load({ fetch });
+    return { ...dataFor(), scoreboardPage };
+  }
+
+  test('links edited headings to stable anchors and keeps the selected topic in the indicator link', async () => {
+    const entry = {
+      Overview: { Eyebrow: 'Overview', Heading: 'Compare countries', Description: 'Choose a country.' },
+      Method: { Heading: 'Scoring', NoteTitle: 'Units', NoteText: 'Compare like with like.' },
+      Scenarios: {
+        Heading: 'Emissions',
+        Description: 'Choose a pathway.',
+        Reference: { Tag: 'Baseline', Title: 'Policies' },
+        Low: { Title: 'Lower emissions' },
+        Mid: { Title: 'Medium emissions' },
+        High: { Title: 'Higher emissions', Description: 'Upper range.' },
+      },
+      MoreData: { IndexLabel: 'Details', Heading: 'More on {hazard}', LinkLabel: 'See {hazard}', Hint: 'Choose a row.' },
+    };
+    const data = await loadPage(async () => Response.json({ data: entry }));
+    const { rerender } = render(Page, { data });
+    for (const [label, slug, heading = label] of [
+      ['Compare countries', 'what-the-scoreboard-shows'],
+      ['Scoring', 'how-the-score-is-built'],
+      ['Emissions', 'scenarios-explained'],
+      ['Details', 'indicators', 'More on Heat stress'],
+    ]) {
+      expect(screen.getByRole('link', { name: label }).hash).toBe(`#${slug}`);
+      expect(screen.getByRole('heading', { name: heading }).closest('section').id).toBe(slug);
+    }
+    for (const text of ['Overview', 'Choose a country.', 'Units', 'Compare like with like.', 'Choose a pathway.', 'Baseline', 'Upper range.', 'Choose a row.']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual([
+      'Policies', 'Lower emissions', 'Medium emissions', 'Higher emissions',
+    ]);
+    const link = screen.getByRole('link', { name: 'See Heat stress' });
+    expect(new URL(link.href).searchParams.get('sector')).toBe('heat-stress');
+    await rerender({ data: { ...data, scoreboard: { ...data.scoreboard, sector: { uid: 'flood', label: 'Flood risk' } } } });
+    expect(screen.getByRole('heading', { name: 'More on Flood risk' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'See Flood risk' })).toBeTruthy();
+  });
+
+  test('fills in missing fields and cards independently and displays editor input as plain text', async () => {
+    const text = '<img src=x onerror=alert(1)> & [more](javascript:alert(1))';
+    const entry = {
+      Overview: { Heading: '   ', Description: text },
+      Method: { Description: 'A different scale', NoteTitle: null },
+      Scenarios: { Low: { Tag: 'Lower', Description: [] }, High: { Title: 'Upper estimate' } },
+      MoreData: { Heading: {}, LinkLabel: '' },
+    };
+    const data = await loadPage(async () => Response.json({ data: entry }));
+    render(Page, { data });
+    expect(screen.getByText(text).children).toHaveLength(0);
+    for (const value of ['A different scale', defaults.Method.NoteTitle, defaults.Method.NoteText, 'Lower', defaults.Scenarios.Low.Description]) {
+      expect(screen.getByText(value)).toBeTruthy();
+    }
+    for (const name of [
+      defaults.Overview.Heading,
+      defaults.Scenarios.Reference.Title,
+      defaults.Scenarios.Low.Title,
+      defaults.Scenarios.Mid.Title,
+      'Upper estimate',
+      'Heat stress indicators for Europe and individual countries',
+    ]) {
+      expect(screen.getByRole('heading', { name })).toBeTruthy();
+    }
+    expect(screen.getByRole('link', { name: 'Explore Heat stress indicators' })).toBeTruthy();
+  });
+
+  test.each([
+    ['is offline', () => Promise.reject(new TypeError('offline'))],
+    ['times out', () => Promise.reject(new DOMException('Timed out', 'TimeoutError'))],
+    ['returns an error', async () => new Response(null, { status: 503 })],
+    ['returns no page', async () => Response.json({ data: null })],
+    ['returns an empty page', async () => Response.json({ data: {} })],
+  ])('keeps the explanations and indicator link when Strapi %s', async (_label, respond) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const fetch = vi.fn(respond);
+    render(Page, { data: await loadPage(fetch) });
+    expect(fetch).toHaveBeenCalledOnce();
+    for (const section of Object.values(defaults)) {
+      expect(screen.getByText(section.Description)).toBeTruthy();
+    }
+    expect(screen.getByText(defaults.Method.NoteText)).toBeTruthy();
+    for (const key of ['Reference', 'Low', 'Mid', 'High']) {
+      expect(screen.getByRole('heading', { name: defaults.Scenarios[key].Title })).toBeTruthy();
+    }
+    expect(screen.getByRole('link', { name: defaults.MoreData.IndexLabel }).hash).toBe('#indicators');
+    expect(screen.getByRole('link', { name: 'Explore Heat stress indicators' })).toBeTruthy();
+  });
+});
+
 test('view tabs add the resolved default country and keep the indicator', () => {
   render(Page, { data: dataFor('error'), url: new URL('http://localhost/impacts/eu-scoreboard?sector=testing') });
   const indicators = screen.getByRole('link', { name: 'Indicators' });
@@ -435,6 +543,7 @@ test('country navigation from ranking resets a previously selected indicator', a
       data: { scoreboard },
       url: new URL('http://localhost/impacts/eu-scoreboard?sector=testing&indicator=Mean%20Air%20Temperature&scenario=1.5C&region=Austria&year=2100'),
     }),
+    scoreboardPage: toEuScoreboardPage(),
     ranking: rankingResult({ definition: scoreboard.map.ranking }),
   };
   render(Page, { data });

@@ -2,10 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
-const os = require('node:os');
-const path = require('node:path');
-const { createStrapi } = require('@strapi/strapi');
+const { createTestApp } = require('./helpers/strapi');
 const { UID } = require('../src/api/landing-project-page/lib/seed');
 
 const POPULATE = {
@@ -38,23 +35,10 @@ const POPULATE = {
   },
 };
 
-test('landing-project-page seeds provide, sparccle, and rescue with public read and preserves edits across restarts', async () => {
-  const appDir = await fs.mkdtemp(path.join(os.tmpdir(), 'landing-project-page-'));
-  let strapi;
+test('landing-project-page seeds provide, sparccle, and rescue with public read and preserves edits across restarts', async (t) => {
+  const boot = await createTestApp(t, 'landing-project-page');
+  let strapi = await boot();
   try {
-    await fs.mkdir(path.join(appDir, 'config'));
-    await fs.mkdir(path.join(appDir, 'public/uploads'), { recursive: true });
-    await fs.copyFile(path.join(__dirname, '../package.json'), path.join(appDir, 'package.json'));
-    await fs.symlink(path.join(__dirname, '../node_modules'), path.join(appDir, 'node_modules'));
-    await fs.cp(path.join(__dirname, '../src'), path.join(appDir, 'src'), { recursive: true });
-    await fs.writeFile(path.join(appDir, 'config/database.js'), "module.exports = { connection: { client: 'sqlite', connection: { filename: __dirname + '/../test.db' }, useNullAsDefault: true } };");
-    await fs.writeFile(path.join(appDir, 'config/server.js'), "module.exports = { app: { keys: ['test-key'] } };");
-    await fs.writeFile(path.join(appDir, 'config/admin.js'), "module.exports = { auth: { secret: 'test-secret' }, apiToken: { salt: 'test-salt' }, transfer: { token: { salt: 'test-transfer' } } };");
-    await fs.writeFile(path.join(appDir, 'config/plugins.js'), "module.exports = { 'users-permissions': { config: { jwtSecret: 'test-jwt' } } };");
-
-    strapi = createStrapi({ appDir, distDir: appDir });
-    await strapi.load();
-
     const entries = await strapi.documents(UID).findMany({ locale: 'en-EU', status: 'published', populate: POPULATE });
     assert.equal(entries.length, 3);
     assert.deepEqual(entries.map((entry) => entry.Slug).sort(), ['provide', 'rescue', 'sparccle']);
@@ -233,8 +217,7 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
     });
 
     await strapi.destroy();
-    strapi = createStrapi({ appDir, distDir: appDir });
-    await strapi.load();
+    strapi = await boot();
 
     const afterRestart = await strapi.documents(UID).findFirst({
       locale: 'en-EU',
@@ -252,7 +235,6 @@ test('landing-project-page seeds provide, sparccle, and rescue with public read 
     });
     assert.equal(permissionsCount, 1);
   } finally {
-    if (strapi) await strapi.destroy();
-    await fs.rm(appDir, { recursive: true, force: true });
+    await strapi.destroy();
   }
 });

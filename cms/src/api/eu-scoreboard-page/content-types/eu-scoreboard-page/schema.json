@@ -1,0 +1,60 @@
+{
+  "kind": "singleType",
+  "collectionName": "eu_scoreboard_pages",
+  "info": {
+    "singularName": "eu-scoreboard-page",
+    "pluralName": "eu-scoreboard-pages",
+    "displayName": "EU Scoreboard",
+    "description": "Explanatory sections below the EU Scoreboard ranking map."
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": true
+    }
+  },
+  "attributes": {
+    "Overview": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.overview",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Method": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.method",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "Scenarios": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.scenarios",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "MoreData": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.more-data",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    }
+  }
+}

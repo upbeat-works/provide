@@ -351,6 +351,85 @@ export interface ScenarioScenario extends Struct.ComponentSchema {
   };
 }
 
+export interface ScoreboardMethod extends Struct.ComponentSchema {
+  collectionName: 'components_scoreboard_methods';
+  info: {
+    description: 'How the score is built and how its scale differs from indicator values.';
+    displayName: 'ScoreboardMethod';
+    icon: 'information';
+  };
+  attributes: {
+    Description: Schema.Attribute.Text;
+    Eyebrow: Schema.Attribute.String;
+    Heading: Schema.Attribute.String;
+    NoteText: Schema.Attribute.Text;
+    NoteTitle: Schema.Attribute.String;
+  };
+}
+
+export interface ScoreboardMoreData extends Struct.ComponentSchema {
+  collectionName: 'components_scoreboard_more_data';
+  info: {
+    description: 'Use {hazard} in Heading and LinkLabel for the selected topic. IndexLabel appears in the sidebar.';
+    displayName: 'ScoreboardMoreData';
+    icon: 'bulletList';
+  };
+  attributes: {
+    Description: Schema.Attribute.Text;
+    Eyebrow: Schema.Attribute.String;
+    Heading: Schema.Attribute.String;
+    Hint: Schema.Attribute.Text;
+    IndexLabel: Schema.Attribute.String;
+    LinkLabel: Schema.Attribute.String;
+  };
+}
+
+export interface ScoreboardOverview extends Struct.ComponentSchema {
+  collectionName: 'components_scoreboard_overviews';
+  info: {
+    description: 'What the scoreboard shows.';
+    displayName: 'ScoreboardOverview';
+    icon: 'dashboard';
+  };
+  attributes: {
+    Description: Schema.Attribute.Text;
+    Eyebrow: Schema.Attribute.String;
+    Heading: Schema.Attribute.String;
+  };
+}
+
+export interface ScoreboardScenarioCard extends Struct.ComponentSchema {
+  collectionName: 'components_scoreboard_scenario_cards';
+  info: {
+    description: 'Label, title and explanation of one scenario.';
+    displayName: 'ScenarioCard';
+    icon: 'layer';
+  };
+  attributes: {
+    Description: Schema.Attribute.Text;
+    Tag: Schema.Attribute.String;
+    Title: Schema.Attribute.String;
+  };
+}
+
+export interface ScoreboardScenarios extends Struct.ComponentSchema {
+  collectionName: 'components_scoreboard_scenarios';
+  info: {
+    description: 'Introduction and four scenario cards in ranking page order.';
+    displayName: 'ScoreboardScenarios';
+    icon: 'chartBubble';
+  };
+  attributes: {
+    Description: Schema.Attribute.Text;
+    Eyebrow: Schema.Attribute.String;
+    Heading: Schema.Attribute.String;
+    High: Schema.Attribute.Component<'scoreboard.scenario-card', false>;
+    Low: Schema.Attribute.Component<'scoreboard.scenario-card', false>;
+    Mid: Schema.Attribute.Component<'scoreboard.scenario-card', false>;
+    Reference: Schema.Attribute.Component<'scoreboard.scenario-card', false>;
+  };
+}
+
 export interface SectionSection extends Struct.ComponentSchema {
   collectionName: 'components_section_sections';
   info: {
@@ -392,6 +471,11 @@ declare module '@strapi/strapi' {
       'scenario-characteristic.scenario-characteristic': ScenarioCharacteristicScenarioCharacteristic;
       'scenario-uid.scenario': ScenarioUidScenario;
       'scenario.scenario': ScenarioScenario;
+      'scoreboard.method': ScoreboardMethod;
+      'scoreboard.more-data': ScoreboardMoreData;
+      'scoreboard.overview': ScoreboardOverview;
+      'scoreboard.scenario-card': ScoreboardScenarioCard;
+      'scoreboard.scenarios': ScoreboardScenarios;
       'section.section': SectionSection;
     }
   }

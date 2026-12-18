@@ -111,6 +111,9 @@ function createLoaderFetch({
     if (url.origin === CMS_ORIGIN && path === '/api/indicators') {
       return Response.json({ data: [] });
     }
+    if (url.origin === CMS_ORIGIN && path === '/api/eu-scoreboard-page') {
+      return Response.json({ data: { Overview: { Heading: 'Compare risks' } } });
+    }
     if (url.origin === CMS_ORIGIN && path === '/api/case-study-outro') return Response.json({ data: null });
     if (url.origin === CMS_ORIGIN && path === '/api/case-study-dynamics') {
       return Response.json({
@@ -251,7 +254,8 @@ describe('focused catalog consumers', () => {
     const url = new URL(`${APP_ORIGIN}/impacts/eu-scoreboard?sector=${sector}&instance=provide-internal`);
     const serverLayout = await loadServerLayout({ url, fetch: loaderFetch });
     const layout = loadClientLayout({ data: serverLayout, url });
-    await loadRanking({ fetch: loaderFetch, url, parent: async () => layout });
+    const ranking = await loadRanking({ fetch: loaderFetch, url, parent: async () => layout });
+    expect(ranking.scoreboardPage.overview.title).toBe('Compare risks');
     expect(apiPaths(requests)).toEqual(['/api/scoreboard/definition']);
     expect(layout.selection.region.uid).toBe('all');
     expect(layout.selection.year.uid).toBe('2050');
@@ -260,9 +264,16 @@ describe('focused catalog consumers', () => {
     expect(apiPaths(requests)).toEqual(['/api/scoreboard/definition']);
     expect(requests.every((request) => !request.searchParams.has('instance'))).toBe(true);
     const contentRequests = requests.filter((request) => request.origin === CMS_ORIGIN);
-    expect(contentRequests).toHaveLength(1);
-    expect(contentRequests[0].searchParams.get('filters[UID][$in][0]')).toBe('CurrentPolicies');
-    expect(contentRequests[0].searchParams.get('filters[UID][$in][1]')).toBe('1.5C');
+    expect(contentRequests.map(({ pathname }) => pathname).sort()).toEqual(['/api/eu-scoreboard-page', '/api/scenarios']);
+    const page = contentRequests.find(({ pathname }) => pathname === '/api/eu-scoreboard-page');
+    expect(page.searchParams.get('locale')).toBe('en-EU');
+    for (const section of ['Overview', 'Method', 'MoreData']) {
+      expect(page.searchParams.get(`populate[${section}]`)).toBe('true');
+    }
+    expect(page.searchParams.get('populate[Scenarios][populate]')).toBe('*');
+    const labels = contentRequests.find(({ pathname }) => pathname === '/api/scenarios');
+    expect(labels.searchParams.get('filters[UID][$in][0]')).toBe('CurrentPolicies');
+    expect(labels.searchParams.get('filters[UID][$in][1]')).toBe('1.5C');
   });
 
   test('case-study list and detail request separate focused data', async () => {
