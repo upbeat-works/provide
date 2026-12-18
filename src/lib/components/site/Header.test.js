@@ -3,6 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import { afterEach, expect, test, vi } from 'vitest';
 import Fixture from './Header.test.fixture.svelte';
 
+const dashboardName = 'CLIMATE RISK DASHBOARD Beta';
+
 vi.mock('$stores/state.js', async () => {
   const { writable } = await import('svelte/store');
   return { HEADER_CLASS: writable('') };
@@ -85,12 +87,13 @@ test('mobile menu toggles aria state, renders outside primary nav, locks body an
   layoutScroll.style.overflow = 'auto';
   document.body.appendChild(layoutScroll);
 
-  const { container } = render(Fixture, {
+  render(Fixture, {
     url: new URL('http://localhost/projects/provide'),
     data: { featureFlags: { euScoreboard: false } },
   });
 
-  const primaryNav = container.querySelector('nav[aria-label="Primary"]');
+  const primaryNav = screen.getByRole('navigation', { name: 'Primary' });
+  expect(within(primaryNav).getByRole('link', { name: dashboardName }).getAttribute('href')).toBe('/');
   const trigger = screen.getByRole('button', { name: 'Open navigation menu' });
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
   expect(trigger.getAttribute('aria-controls')).toBe('mobile-site-menu');
@@ -110,8 +113,8 @@ test('mobile menu toggles aria state, renders outside primary nav, locks body an
   expect(document.body.style.overflow).toBe('hidden');
   expect(layoutScroll.style.overflow).toBe('hidden');
 
-  // Home link inside drawer does NOT set aria-current="page" on non-root routes
-  const homeLink = within(dialog).getByRole('link', { name: 'CLIMATE RISK DASHBOARD' });
+  const homeLink = within(dialog).getByRole('link', { name: dashboardName });
+  expect(homeLink.getAttribute('href')).toBe('/');
   expect(homeLink.getAttribute('aria-current')).toBeNull();
 
   const closeBtn = within(dialog).getByRole('button', { name: 'Close navigation menu' });
@@ -191,14 +194,13 @@ test('mobile menu handles link clicks, current-route focus restore, modified cli
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
   expect(document.body.style.overflow).toBe('');
 
-  // Re-open on root route `/` -> Home link has aria-current="page", and route change closes drawer
   await rerender({
     url: new URL('http://localhost/'),
     data: { featureFlags: { euScoreboard: true } },
   });
   await fireEvent.click(trigger);
   const homeDialog = screen.getByRole('dialog', { name: 'Site navigation' });
-  expect(within(homeDialog).getByRole('link', { name: 'CLIMATE RISK DASHBOARD' }).getAttribute('aria-current')).toBe('page');
+  expect(within(homeDialog).getByRole('link', { name: dashboardName }).getAttribute('aria-current')).toBe('page');
 
   await rerender({
     url: new URL('http://localhost/contact'),
