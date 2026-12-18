@@ -215,11 +215,10 @@
 
 <nav aria-label="Primary" class={`relative z-50 border-b border-dashed py-3 lg:py-4 ${headerClass}`}>
   <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6">
-    <NavLink href="/" class="shrink-0 rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+    <NavLink href="/" class="rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
       <Logo />
     </NavLink>
 
-    <!-- Desktop navigation (unchanged wherever all links fit cleanly on one row: lg >= 1024px) -->
     <ul class="hidden items-center gap-x-8 lg:flex">
       {#each items as { label, href, submenu }}
         {#if submenu}
@@ -277,12 +276,12 @@
       aria-label="Site navigation"
       class={`relative z-10 flex h-full w-full flex-col overflow-y-auto overscroll-contain shadow-xl sm:max-w-[360px] sm:border-l sm:border-dashed ${headerClass}`}
     >
-      <div class={`flex items-center justify-between border-b border-dashed px-6 py-3 ${theme.border}`}>
+      <div class={`flex items-center justify-between gap-4 border-b border-dashed px-6 py-3 ${theme.border}`}>
         <a
           href="/"
           on:click={(event) => handleMobileLinkClick(event, '/')}
           aria-current={isHomeRoute ? 'page' : undefined}
-          class="shrink-0 rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          class="rounded-sm transition-colors hover:text-sky-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <Logo />
         </a>
