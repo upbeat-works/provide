@@ -32,7 +32,7 @@ Each sector JSON file has a `map` object with `indicators`, `scenarios`, and
 ```
 
 Heat stress and Testing offer Maximum Air Temperature and Mean Air Temperature at
-NUTS2. They offer CurrentPolicies and 1.5C, and the years 2020, 2030, 2050, and
+NUTS2. Both include CurrentPolicies and 1.5C for 2020, 2030, 2040, 2050, 2075 and
 2100. The default year is 2050. Scenario config stores the ixmp4 ID. Strapi may
 supply an optional localized `Label`; a missing label falls back to the ID.
 
@@ -40,25 +40,26 @@ supply an optional localized `Label`; a missing label falls back to the ID.
 ixmp4 variable name. The API queries it directly without adding or changing
 facets. A plain variable name is also valid when it has matching regional data.
 
-Raster indicators name the GeoServer selection fields and display unit:
+Testing uses this raster indicator for country maps.
 
 ```json
 {
-  "name": "Mean Temperature",
+  "name": "Annual Maximum Temperature",
   "type": "raster",
-  "indicator": "Mean Temperature",
-  "reference": "1850-1900 (Pre-industrial)",
-  "time": "Annual",
-  "spatial": "Area",
+  "indicator": "Annual Maximum Temperature",
   "unit": "°C"
 }
 ```
 
-The API builds the coverage ID from the selected scenario, country and year.
-An optional `rasterName` on a configured scenario gives its GeoServer name when
-the ixmp4 ID differs. Raster fields follow the convention in
-[GeoServer setup](geoserver-setup.md). The API decodes the GeoTIFF and returns
-the cell grid; the browser colours finite cells and leaves missing cells empty.
+The [scse-spatial lookup](geoserver-setup.md) uses platform `sparccle` and
+Scoreboard hierarchy `2`. It sends only `scenario`, `country`, `indicator` and
+`year`. The API normalizes the three names, using the country name and the
+scenario's `rasterName` when set. For example, `{ "id": "1.5C", "rasterName": "1.5 °C" }`
+selects `1-5-c`. The year is an integer. The optional `reference`, `time` and
+`spatial` fields are display labels.
+
+The API decodes the GeoTIFF and returns the grid. The browser colours finite
+cells and leaves missing cells empty.
 
 For choropleths, the API reads the model and unit from ixmp4. Raster units come
 from map config. There is no model selector, unit conversion, or mixed model

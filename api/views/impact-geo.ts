@@ -149,9 +149,8 @@ export function buildRasterParameters(params: ImpactGeoParams) {
 }
 
 export function buildRastersLookupUrl(config: ScseSpatialConfig): URL {
-  const base = parseSpatialBaseUrl(config.url);
-  const basePath = base.pathname.replace(/\/+$/, '');
-  const url = new URL(`${basePath}/v1/${encodeURIComponent(config.platform)}/rasters`, base.origin);
+  const url = parseSpatialBaseUrl(config.url);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/v1/${encodeURIComponent(config.platform)}/rasters`;
   url.search = 'limit=2';
   return url;
 }
@@ -183,8 +182,8 @@ export function resolveGeoTiffUrl(baseUrl: string, geotiffPath: string): URL {
     return encodeURIComponent(decoded);
   });
 
-  const basePath = base.pathname.replace(/\/+$/, '');
-  const dataRoot = new URL(`${basePath}/data/`, base.origin);
+  const dataRoot = new URL(base);
+  dataRoot.pathname = `${base.pathname.replace(/\/+$/, '')}/data/`;
   const resolved = new URL(encodedSegments.join('/'), dataRoot);
   if (
     resolved.origin !== base.origin ||

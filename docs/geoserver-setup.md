@@ -20,7 +20,9 @@ SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID=2
 
 For each map request, the API performs two anonymous hops within one shared 30-second header deadline:
 
-1. `PATCH {SCSE_SPATIAL_URL}/v1/{platform}/rasters?limit=2` with `{ hierarchy_id, parameters }` using normalized slug segments (`scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `50th-percentile`, and integer `year`). EU Scoreboard lookups send only `scenario`, `country`, `indicator` and `year`, the four fields of that dataset. Duplicate matches (`total > 1`) log a `map_duplicate_rasters` warning and proceed with the first result.
+1. `PATCH {SCSE_SPATIAL_URL}/v1/sparccle/rasters?limit=2` with `{ hierarchy_id, parameters }`. Both datasets use normalized names and an integer `year`. For duplicate matches, the API logs `map_duplicate_rasters` and uses the first result.
+   - Explorer (hierarchy `3`) sends `scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `percentile` (`50th-percentile`) and `year`.
+   - EU Scoreboard (hierarchy `2`) sends only `scenario`, `country`, `indicator` and `year`. Use the country name and the scenario's `rasterName` if set.
 2. `GET {SCSE_SPATIAL_URL}/data/{geotiff_path}` (same-origin relative path under `/data/`, `redirect: 'manual'`, without stripping path segments), streaming the GeoTIFF back to the caller.
 
 ## API contract
@@ -29,9 +31,11 @@ For each map request, the API performs two anonymous hops within one shared 30-s
 
 Map requests share a 30-second deadline to complete the metadata lookup and receive valid GeoTIFF headers. Accepted downloads continue streaming afterward while client disconnects abort the upstream stream.
 
-The API server returns a JSON timeout after 45 seconds if a handler has not returned a response. Its connection idle timeout is 60 seconds. Production proxy timeouts must allow more than 45 seconds for this JSON response to reach the client.
+**Shared server timeout.** If either Explorer or Scoreboard takes more than 45 seconds to respond, the API server returns HTTP 504 with `error`, `code: "REQUEST_TIMEOUT"`, `requestId` and `timeoutMs: 45000`. The same ID appears in `X-Request-ID` and the `api_request_timeout` log. The connection idle timeout is 60 seconds. Production proxies must allow more than 45 seconds for the JSON response to reach the client.
 
-Map failures include `error`, `code`, and `requestId`. The same ID is sent in `X-Request-ID` and a JSON server log (`event: "map_request_failed"`). Logs include the operation (`LookupRaster` or `FetchGeoTiff`), selection, `spatialHost`, `platform`, `hierarchyId`, elapsed time, and incoming `CF-Ray` when present. Credentials, upstream response bodies, and unexpected exception messages are excluded.
+**The Scoreboard route** returns only `error` for raster failures it handles. A missing layer returns HTTP 200 with `status: "empty"`. Missing configuration returns 503, a 30-second map timeout returns 504 and other upstream failures return 502.
+
+**Explorer** returns `error`, `code` and `requestId` for configuration and upstream failures on `/api/impact-geo`. The same ID appears in `X-Request-ID` and the `map_request_failed` log. Logs include the operation (`LookupRaster` or `FetchGeoTiff`), selection, `spatialHost`, `platform`, `hierarchyId`, elapsed time and incoming `CF-Ray` when present. Logs exclude credentials, upstream response bodies and unexpected exception messages.
 
 | Code | HTTP status | Meaning |
 | --- | --- | --- |
@@ -42,11 +46,10 @@ Map failures include `error`, `code`, and `requestId`. The same ID is sent in `X
 | `MAP_INVALID_RESPONSE` | 502 | `scse-spatial` returned invalid JSON, an unsafe `geotiff_path`, or a non-TIFF response. |
 | `MAP_CONFIGURATION_ERROR` | 503 | The API's `SCSE_SPATIAL_*` configuration is missing or invalid. |
 | `MAP_UPSTREAM_ERROR` | 502 | An unexpected map request failure occurred. |
-| `REQUEST_TIMEOUT` | 504 | The API exceeded its 45s response deadline; `timeoutMs` gives the limit. |
 
 ### Map requests and GeoTIFF downloads
 
-Explorer and embedded maps offer the fixed years 2030, 2050, 2070, 2090, 2100, 2200, and 2300 (default 2030). They request the selected year directly without reading a layer list. Missing layers (`results: []` or null `geotiff_path`) return HTTP 404 with `isExpected: true`; service failures show a Retry button.
+Explorer maps and their embeds offer the fixed years 2030, 2050, 2070, 2090, 2100, 2200 and 2300 (default 2030). They request the selected year directly. Missing layers (`results: []` or null `geotiff_path`) return HTTP 404 with `isExpected: true`. Service failures show a Retry button.
 
 Grid responses and Scoreboard raster/empty responses emit `Cache-Control: no-store` so stale or empty maps are not pinned across updates.
 

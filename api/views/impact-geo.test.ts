@@ -123,6 +123,14 @@ test('builds exact normalized scse-spatial lookup parameters and URL', () => {
   expect(url.href).toBe('https://spatial.test/v1/provide/rasters?limit=2');
 });
 
+test('keeps both raster requests on the configured host when the path starts with two slashes', () => {
+  const url = 'https://spatial.test//maps';
+  expect(buildRastersLookupUrl({ ...spatial, url, platform: 'sparccle' }).href)
+    .toBe('https://spatial.test//maps/v1/sparccle/rasters?limit=2');
+  expect(resolveGeoTiffUrl(url, 'sparccle/a.tif').href)
+    .toBe('https://spatial.test//maps/data/sparccle/a.tif');
+});
+
 test('locks down resolveGeoTiffUrl to relative same-origin /data/ paths without stripping data/', () => {
   expect(resolveGeoTiffUrl('https://spatial.test', 'provide/cameroon_2030.tif').href)
     .toBe('https://spatial.test/data/provide/cameroon_2030.tif');

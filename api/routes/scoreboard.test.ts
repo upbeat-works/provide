@@ -332,7 +332,7 @@ describe('scoreboard requests', () => {
     const fetchSpy = vi.spyOn(impactGeo, 'fetchScoreboardRaster');
 
     try {
-      fetchSpy.mockRejectedValueOnce(new impactGeo.ImpactGeoUpstreamError('Timed out', {
+      fetchSpy.mockRejectedValue(new impactGeo.ImpactGeoUpstreamError('Timed out', {
         code: 'MAP_TIMEOUT',
         timeoutMs: 30000,
         operation: 'LookupRaster',
@@ -348,7 +348,7 @@ describe('scoreboard requests', () => {
       }));
 
       errorLog.mockClear();
-      fetchSpy.mockRejectedValueOnce(new impactGeo.ImpactGeoUpstreamError('Asset missing', {
+      fetchSpy.mockRejectedValue(new impactGeo.ImpactGeoUpstreamError('Asset missing', {
         code: 'MAP_ASSET_NOT_FOUND',
         upstreamStatus: 404,
         operation: 'FetchGeoTiff',

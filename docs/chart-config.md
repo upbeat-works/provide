@@ -103,7 +103,8 @@ not need to be saved in a topic and topic edits do not change it.
 | `scenario` | Exact source scenario ID, such as `CurrentPolicies`. |
 | `region` | Country name, such as `Austria`, or `all` for Europe. |
 | `year` | Four-digit year, such as `2050`. |
-| `rasterScenario` | Raster maps only: the scenario's `scse-spatial` layer name, the topic's `rasterName` for that scenario. Omit it when the layer is named by the scenario ID. |
+| `rasterScenario` | The selected scenario's `rasterName` in `scse-spatial`. Omit this if the layer uses the scenario ID. |
+| `rasterAliases[...]` | Names of other scenarios used for the raster colour bounds. For example, a Current Policies map uses `rasterAliases[1.5C]=1.5 °C` for the 2020 minimum. |
 
 The EU Scoreboard's map legend has a **Copy embed link** button that builds this
 link for the map on screen. To build one yourself:
@@ -119,9 +120,9 @@ const params = stringify({
 }, { arrayFormat: 'comma', commaRoundTrip: true, encodeValuesOnly: true });
 ```
 
-The definition is checked against the topic schema when the map opens; an
-invalid one returns a 400 error. Maps always read the scoreboard's data source
-(`sparccle-internal`), so there is no `instance` parameter. On a Europe map
+The map checks the definition against the topic schema and returns 400 for an
+invalid definition. Regional maps use `sparccle-internal` and raster maps use
+`scse-spatial` on `sparccle` (hierarchy 2). Neither needs an `instance` parameter. On a Europe map
 drawn by country, clicking a country opens that country's regional map in the
 same frame.
 

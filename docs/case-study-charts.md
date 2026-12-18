@@ -91,7 +91,7 @@ Every embed link points at a stand-alone chart page, `/embed/<chart>`. The Live 
 | `/embed/impact-geo` | Impact map | the above plus `year` |
 | `/embed/unavoidable-risk` | Unavoidable risk by warming level | the above plus `threshold` |
 | `/embed/chart` | Chart defined by a schema | `chart[...]` (definition fields encoded with `qs.stringify`), `instance`, `scenario`, `region`, `year` |
-| `/embed/map` | EU Scoreboard map defined by a schema | `map[...]` (one map indicator, encoded with `qs.stringify`), `scenario`, `region`, `year`; `rasterScenario` for raster maps |
+| `/embed/map` | EU Scoreboard map defined by a schema | `map[...]` (one map indicator, encoded with `qs.stringify`), `scenario`, `region`, `year` and optional [raster names](chart-config.md#embed-a-map) for the selection and colour bounds |
 
 Add `static=true` to hide the controls. Schema embeds are documented in the chart reference: [charts](chart-config.md#embed-a-chart) and [maps](chart-config.md#embed-a-map).
 
