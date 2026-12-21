@@ -66,6 +66,10 @@ test('loads a map embed directly and defaults an unsupported year to 2030', asyn
   const { default: Fixture } = await import('./map-page.test.fixture.svelte');
   render(Fixture);
   await screen.findByRole('heading', { name: 'Mean Temperature map 2030' });
+  expect(screen.getByText(
+    'Projected change in Mean Temperature for Cameroon in 2030 under Low Demand, relative to Present — 50th percentile, Annual, Area.'
+  )).toBeTruthy();
+  expect(screen.getByText('Relative to Present')).toBeTruthy();
   const request = globalThis.fetch.mock.calls.map(([input]) => new URL(String(input))).find((url) => url.pathname === '/api/impact-geo/');
   expect(request.searchParams.get('year')).toBe('2030');
   expect([...screen.getByRole('combobox', { name: 'Year' }).options].map((option) => option.value)).toEqual(['2030', '2050', '2070', '2090', '2100', '2200', '2300']);

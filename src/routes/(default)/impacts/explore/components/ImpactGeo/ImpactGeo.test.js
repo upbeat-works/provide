@@ -247,3 +247,45 @@ test('retries a failed raster request and displays the selected map', async () =
   await waitFor(() => expect(screen.getByRole('figure').getAttribute('aria-busy')).toBe('false'));
   expect(requests.filter((url) => url.pathname === '/api/impact-geo/')).toHaveLength(2);
 });
+
+test('explains the reference baseline, legend caption, and layer metadata for maps', async () => {
+  const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
+  render(Fixture, { year: 2050, staticMode: false });
+
+  await screen.findByText(
+    'Projected change in Mean Temperature for Cameroon in 2050 under Low Demand, relative to 2011-2020 (Present Day) — 50th percentile, Annual, Area.'
+  );
+  expect(screen.getByText('Relative to 2011-2020 (Present Day)')).toBeTruthy();
+
+  await fireEvent.click(screen.getByRole('button', { name: 'About the data' }));
+  expect(screen.getByText('Reference period')).toBeTruthy();
+  expect(screen.getByText('2011-2020 (Present Day)')).toBeTruthy();
+  expect(screen.getByText('50th Percentile')).toBeTruthy();
+  expect(screen.getByText('MESMER')).toBeTruthy();
+  expect(screen.getByText('PROVIDE')).toBeTruthy();
+});
+
+test('explains absolute values and difference subtraction direction on the map and legend', async () => {
+  const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
+  const view = render(Fixture, { year: 2050, reference: 'Absolute Values (No Change)' });
+
+  await screen.findByText(
+    'Projected Mean Temperature for Cameroon in 2050 under Low Demand — absolute values, 50th percentile, Annual, Area.'
+  );
+  expect(screen.getByText('Absolute values')).toBeTruthy();
+
+  await view.rerender({ year: 2050, compare: true, displayOption: 'difference', reference: '2011-2020 (Present Day)' });
+  await screen.findByText(
+    'Projected difference in Mean Temperature for Cameroon in 2050: 2020 Climate Policies minus Low Demand — 50th percentile, Annual, Area.'
+  );
+  expect(screen.getByText('2020 Climate Policies − Low Demand')).toBeTruthy();
+});
+
+test('renders template-like characters in reference parameters as literal text', async () => {
+  const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
+  render(Fixture, { year: 2050, reference: '{{1+1}}' });
+
+  await screen.findByText(
+    'Projected change in Mean Temperature for Cameroon in 2050 under Low Demand, relative to {{1+1}} — 50th percentile, Annual, Area.'
+  );
+});

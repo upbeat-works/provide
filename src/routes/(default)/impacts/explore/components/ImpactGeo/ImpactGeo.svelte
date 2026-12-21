@@ -28,6 +28,7 @@
   import { getColorScale, coordinatesToRectGrid, calculateDifference, coordinatesToContours } from '$utils/geo.js';
   import LoadingPlaceholder from '$lib/components/ui/LoadingPlaceholder.svelte';
   import { formatValue } from '$lib/utils/formatting';
+  import { formatMetadataList, mapDescription, mapLegendCaption } from '$lib/charts/explorer-context.js';
   import { isObject, isString, has } from 'lodash-es';
   import Button from '$lib/components/ui/Button.svelte';
 
@@ -152,13 +153,20 @@
       };
     });
 
-    const { model, source, resolution } = data[0].data;
+    const { model, source, resolution, parameters: rasterParams } = data[0].data;
+    const reference = mapView.selection?.reference ?? rasterParams?.reference;
+    const time = mapView.selection?.time ?? rasterParams?.time;
+    const spatial = mapView.selection?.spatial ?? rasterParams?.spatial;
     const formattedResolution = formatValue(resolution, 'degree', {
       addSuffix: false,
     });
     const chartInfo = [
-      { label: 'Model', value: model },
-      { label: 'Source', value: source },
+      { label: 'Model', value: formatMetadataList(model) ?? formatMetadataList(indicator.models) },
+      { label: 'Source', value: formatMetadataList(source) ?? formatMetadataList(indicator.sources) },
+      { label: 'Reference period', value: reference },
+      { label: 'Time', value: time },
+      { label: 'Spatial basis', value: spatial },
+      { label: 'Estimate', value: '50th Percentile' },
       {
         label: 'Spatial resolution',
         value: `${formattedResolution} × ${formattedResolution}°`,
@@ -216,12 +224,30 @@
       description = rawDesciption;
     }
 
+    const generatedTitle = `${indicator.label} map ${year}`;
+    const generatedDescription = description
+      ? undefined
+      : mapDescription({
+          indicator: indicator.label,
+          geography: geography.label,
+          year,
+          reference,
+          time,
+          spatial,
+          scenarios,
+          showDifference,
+        });
+    const legendCaption = mapLegendCaption({ reference, scenarios, showDifference });
+
     return {
       showDifference,
       geoData,
       geoShape,
-      title: data[0].data.title ?? `${indicator.label} map ${year}`,
-      description,
+      title: data[0].data.title ?? '{{generatedTitle}}',
+      description: description ?? (generatedDescription ? '{{generatedDescription}}' : undefined),
+      generatedTitle,
+      generatedDescription,
+      legendCaption,
       colorScale,
       chartInfo,
       dataDownloadParams,
@@ -264,7 +290,12 @@
         processingIntensity: asyncProps.geoData.length * 4,
       }}
       chartUid={END_IMPACT_GEO}
-      templateProps={{ ...props, showDifference: asyncProps.showDifference }}
+      templateProps={{
+        ...props,
+        showDifference: asyncProps.showDifference,
+        generatedTitle: asyncProps.generatedTitle,
+        generatedDescription: asyncProps.generatedDescription,
+      }}
       chartInfo={asyncProps.chartInfo}
       staticMode={chartContext.static}
       {isLoading}
@@ -281,7 +312,7 @@
           {/if}
         </Message>
       {:else}
-        <Maps bind:isProcessing unit={props.indicator.unit} geographyType={props.geography.geographyType} geoData={asyncProps.geoData} geoShape={asyncProps.geoShape} colorScale={asyncProps.colorScale} {showSatellite} staticMode={chartContext.static} />
+        <Maps bind:isProcessing unit={props.indicator.unit} geographyType={props.geography.geographyType} geoData={asyncProps.geoData} geoShape={asyncProps.geoShape} colorScale={asyncProps.colorScale} legendCaption={asyncProps.legendCaption} {showSatellite} staticMode={chartContext.static} />
       {/if}
     </ChartFrame>
     <LoadingPlaceholder slot="placeholder" />
