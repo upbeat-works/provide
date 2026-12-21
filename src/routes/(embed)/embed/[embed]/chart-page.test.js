@@ -66,8 +66,8 @@ test('renders a URL-defined chart and downloads that chart as an image', async (
   expect(screen.getByRole('heading', { name: definition.title })).toBeTruthy();
   await waitFor(() => expect(document.querySelector('.path-line')?.getAttribute('d')).toBeTruthy());
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Download graph' }));
-  const download = await screen.findByRole('button', { name: 'Download graph as png file' });
+  await fireEvent.click(screen.getByRole('button', { name: 'Download chart' }));
+  const download = await screen.findByRole('button', { name: 'Download chart as png file' });
   const url = new URL(download.getAttribute('data-graph'));
   expect(url.searchParams.get('static')).toBe('true');
   const exported = await load({ fetch: fetchChart, params: { embed: 'chart' }, url });
@@ -91,13 +91,13 @@ test('renders the chart without download controls in static mode', async () => {
   await renderEmbed({ static: 'true' });
   expect(screen.getByRole('heading', { name: definition.title })).toBeTruthy();
   await waitFor(() => expect(document.querySelector('.path-line')?.getAttribute('d')).toBeTruthy());
-  expect(screen.queryByRole('button', { name: 'Download graph' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Download chart' })).toBeNull();
 });
 
 test('copies a live chart link that loads the same chart in a case study', async () => {
   const chartResult = groupedLines('line_with_range');
   const fetchChart = await renderEmbed({}, chartResult);
-  await fireEvent.click(screen.getByRole('button', { name: 'Download graph' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Download chart' }));
   await fireEvent.click(await screen.findByRole('button', { name: 'Click to copy the link to the clipboard' }));
   expect(copy).toHaveBeenCalledOnce();
   const url = new URL(safeCaseStudyEmbedUrl(copy.mock.calls[0][0]), 'https://provide.example');
@@ -165,7 +165,7 @@ test('renders grouped lines with a legend and no picker in static mode', async (
 test('copies a scoreboard chart with its data source', async () => {
   const selection = Object.fromEntries(Object.entries(selections).map(([key, uid]) => [key, { uid, label: uid }]));
   render(ChartPanel, { definition, result, selection, sector: 'testing' });
-  await fireEvent.click(screen.getByRole('button', { name: 'Download graph' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Download chart' }));
   await fireEvent.click(await screen.findByRole('button', { name: 'Click to copy the link to the clipboard' }));
   const url = new URL(copy.mock.calls[0][0]);
   const fetchChart = vi.fn(async (input) => {

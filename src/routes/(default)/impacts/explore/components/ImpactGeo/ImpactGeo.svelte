@@ -259,6 +259,7 @@
       dataDownloadArrayFormat="repeat"
       graphDownloadParams={asyncProps.graphDownloadParams}
       graphDownloadSettings={{
+        kind: 'map',
         formats: ['png'],
         processingIntensity: asyncProps.geoData.length * 4,
       }}

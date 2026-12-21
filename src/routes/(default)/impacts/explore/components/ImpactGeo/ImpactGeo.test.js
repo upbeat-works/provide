@@ -173,7 +173,7 @@ test.each([404, 502])('allows another year to be selected after the map returns 
   expect(requests.filter((url) => url.pathname === '/api/impact-geo/').map((url) => url.searchParams.get('year'))).toEqual(['2030', '2050']);
 });
 
-test('downloads the selected map in GeoTIFF at its native resolution', async () => {
+test('exports the selected year as a map image and native GeoTIFF', async () => {
   const { default: Fixture } = await import('./ImpactGeo.test.fixture.svelte');
   render(Fixture, { year: 2050, staticMode: false });
   await screen.findByRole('heading', { name: 'Mean Temperature map 2050' });
@@ -187,8 +187,11 @@ test('downloads the selected map in GeoTIFF at its native resolution', async () 
   expect(dataUrl.searchParams.get('resolution')).toBe('native');
   expect(dataUrl.searchParams.get('format')).toBe('geotiff');
   expect(screen.queryByRole('radio', { name: 'netcdf' })).toBeNull();
-  const imageButton = screen.getByRole('button', { name: /download graph/i });
-  expect(imageButton).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Download map' }));
+  const image = await screen.findByRole('button', { name: 'Download map as png file' });
+  const imageUrl = new URL(image.getAttribute('data-graph'));
+  expect(imageUrl.pathname).toBe('/embed/impact-geo');
+  expect(imageUrl.searchParams.get('year')).toBe('2050');
 });
 
 test('offers scenario selection with GeoTIFF only in multi-scenario download menu', async () => {
