@@ -1,0 +1,40 @@
+{
+  "collectionName": "components_scoreboard_scenarios",
+  "info": {
+    "displayName": "ScoreboardScenarios",
+    "icon": "chartBubble",
+    "description": "Introduction and four scenario cards in ranking page order."
+  },
+  "options": {},
+  "attributes": {
+    "Eyebrow": {
+      "type": "string"
+    },
+    "Heading": {
+      "type": "string"
+    },
+    "Description": {
+      "type": "text"
+    },
+    "Reference": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.scenario-card"
+    },
+    "Low": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.scenario-card"
+    },
+    "Mid": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.scenario-card"
+    },
+    "High": {
+      "type": "component",
+      "repeatable": false,
+      "component": "scoreboard.scenario-card"
+    }
+  }
+}

@@ -8,6 +8,28 @@ import { LABEL_ABOUT, LABEL_CONTACT } from '$config';
 import { toProjectSection } from '$lib/content/landing-project.js';
 import { toAnalysisCards } from '$lib/content/landing-analysis-cards.js';
 import { toProjectPage } from '$lib/content/landing-project-page.js';
+import { toEuScoreboardPage } from '$lib/content/eu-scoreboard-page.js';
+
+const EU_SCOREBOARD_PAGE_POPULATE = [
+  'populate[Overview]=true',
+  'populate[Method]=true',
+  'populate[Scenarios][populate]=*',
+  'populate[MoreData]=true',
+].join('&');
+
+export async function loadEuScoreboardPage({ fetch, request }) {
+  const entry = await loadContentValue(
+    'EU Scoreboard',
+    () =>
+      loadFromStrapi('eu-scoreboard-page', fetch, EU_SCOREBOARD_PAGE_POPULATE, undefined, {
+        signal: request?.signal,
+        timeoutMs: CMS_TIMEOUT_MS,
+        limit: 1,
+      }),
+    null
+  );
+  return toEuScoreboardPage(entry);
+}
 
 export const PROJECT_PAGE_POPULATE = [
   'populate[HeroLogo]=true',

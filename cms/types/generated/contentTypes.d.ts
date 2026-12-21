@@ -637,6 +637,57 @@ export interface ApiDisclaimerDisclaimer extends Struct.SingleTypeSchema {
   };
 }
 
+export interface ApiEuScoreboardPageEuScoreboardPage extends Struct.SingleTypeSchema {
+  collectionName: 'eu_scoreboard_pages';
+  info: {
+    description: 'Explanatory sections below the EU Scoreboard ranking map.';
+    displayName: 'EU Scoreboard';
+    pluralName: 'eu-scoreboard-pages';
+    singularName: 'eu-scoreboard-page';
+  };
+  options: {
+    draftAndPublish: true;
+  };
+  pluginOptions: {
+    i18n: {
+      localized: true;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> & Schema.Attribute.Private;
+    locale: Schema.Attribute.String;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::eu-scoreboard-page.eu-scoreboard-page'>;
+    Method: Schema.Attribute.Component<'scoreboard.method', false> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    MoreData: Schema.Attribute.Component<'scoreboard.more-data', false> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    Overview: Schema.Attribute.Component<'scoreboard.overview', false> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    Scenarios: Schema.Attribute.Component<'scoreboard.scenarios', false> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> & Schema.Attribute.Private;
+  };
+}
+
 export interface ApiFaqFaq extends Struct.CollectionTypeSchema {
   collectionName: 'faqs';
   info: {
@@ -1762,6 +1813,7 @@ declare module '@strapi/strapi' {
       'api::contact.contact': ApiContactContact;
       'api::data-processing.data-processing': ApiDataProcessingDataProcessing;
       'api::disclaimer.disclaimer': ApiDisclaimerDisclaimer;
+      'api::eu-scoreboard-page.eu-scoreboard-page': ApiEuScoreboardPageEuScoreboardPage;
       'api::faq.faq': ApiFaqFaq;
       'api::geography.geography': ApiGeographyGeography;
       'api::glossary.glossary': ApiGlossaryGlossary;

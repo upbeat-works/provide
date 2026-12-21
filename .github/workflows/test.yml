@@ -43,6 +43,8 @@ jobs:
       - run: npm install --global yarn@1.22.22
       - run: yarn --cwd cms install --frozen-lockfile
       - run: npm run test:cms
+        env:
+          CMS_TEST_DATABASE: ${{ env.DATABASE_NAME }}
       - run: yarn --cwd cms build
   cms-migration:
     runs-on: ubuntu-latest

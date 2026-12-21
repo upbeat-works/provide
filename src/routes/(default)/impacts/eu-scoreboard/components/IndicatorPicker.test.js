@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/sve
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import IndicatorPicker from './IndicatorPicker.svelte';
-import { getScoreboard } from '../../../../../../api/scoreboard/controller.js';
+import { getTestScoreboard } from '../../../../../../test/fixtures/scoreboard.js';
 import { createScoreboardOptions } from '../selection.js';
 
 beforeEach(() => {
@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 function propsFor(topic) {
-  const scoreboard = getScoreboard(topic);
+  const scoreboard = getTestScoreboard(topic);
   const { indicators } = createScoreboardOptions(scoreboard);
   return { selected: indicators[0], topics: scoreboard.sectors, topic: scoreboard.sector };
 }
@@ -28,9 +28,9 @@ test('nests each topic\'s indicators beneath it, opening only the current topic'
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
 
   expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' })).toBeTruthy();
-  expect(screen.queryByRole('radio', { name: 'Heat wave fatalities' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'High Heat Risk' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Collapse Testing' }).getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('button', { name: 'Expand Socioeconomic' }).getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByRole('button', { name: 'Expand Heat stress' }).getAttribute('aria-expanded')).toBe('false');
 });
 
 test('expands and collapses a topic without changing the choice', async () => {
@@ -39,8 +39,8 @@ test('expands and collapses a topic without changing the choice', async () => {
   component.$on('change', change);
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
 
-  await fireEvent.click(screen.getByRole('button', { name: 'Expand Socioeconomic' }));
-  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' })).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
+  expect(screen.getByRole('radio', { name: 'High Heat Risk' })).toBeTruthy();
   expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' }).getAttribute('aria-checked')).toBe('true');
   await fireEvent.click(screen.getByRole('button', { name: 'Collapse Testing' }));
   expect(screen.queryByRole('radio', { name: 'Maximum Air Temperature' })).toBeNull();
@@ -54,18 +54,37 @@ test('stages a topic and indicator together until Apply', async () => {
   component.$on('change', change);
 
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Expand Socioeconomic' }));
-  await fireEvent.click(screen.getByRole('radio', { name: 'Heat wave fatalities' }));
-  expect(screen.getByRole('heading', { name: 'Heat wave fatalities' })).toBeTruthy();
-  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' }).getAttribute('aria-checked')).toBe('true');
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
+  await fireEvent.click(screen.getByRole('radio', { name: 'High Heat Risk' }));
+  expect(screen.getByRole('heading', { name: 'High Heat Risk' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'High Heat Risk' }).getAttribute('aria-checked')).toBe('true');
   expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' }).getAttribute('aria-checked')).toBe('false');
   expect(change).not.toHaveBeenCalled();
   await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
 
   expect(change).toHaveBeenCalledOnce();
   expect(change.mock.calls[0][0].detail).toMatchObject({
-    topic: { uid: 'socioeconomic' },
-    indicator: { uid: 'Heat wave fatalities' },
+    topic: { uid: 'heat-stress' },
+    indicator: { uid: 'High Heat Risk' },
+  });
+});
+
+test('applies a different indicator when only one topic is published', async () => {
+  const props = propsFor('testing');
+  props.topics = props.topics.filter(({ uid }) => uid === props.topic.uid);
+  const { component } = render(IndicatorPicker, props);
+  const change = vi.fn();
+  component.$on('change', change);
+
+  await fireEvent.click(screen.getByRole('button', { name: 'Indicator: Maximum Air Temperature' }));
+  await fireEvent.click(screen.getByRole('radio', { name: 'Mean Air Temperature' }));
+  expect(change).not.toHaveBeenCalled();
+  await fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+  expect(change).toHaveBeenCalledOnce();
+  expect(change.mock.calls[0][0].detail).toMatchObject({
+    topic: { uid: 'testing' },
+    indicator: { uid: 'Mean Air Temperature' },
   });
 });
 
@@ -75,22 +94,24 @@ test('searches indicators across every topic, opening the topics that match', as
   component.$on('change', change);
 
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'fatalities' } });
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'risk' } });
 
-  expect(screen.getByRole('button', { name: 'Collapse Socioeconomic' })).toBeTruthy();
-  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Collapse Heat stress' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'High Heat Risk' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Testing$/ })).toBeNull();
   expect(screen.queryByRole('radio', { name: 'Maximum Air Temperature' })).toBeNull();
   expect(change).not.toHaveBeenCalled();
 });
 
 test('a search matching a topic name keeps all of its indicators', async () => {
-  render(IndicatorPicker, propsFor('testing'));
+  render(IndicatorPicker, propsFor('heat-stress'));
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Socioeconomic' } });
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'Testing' } });
 
-  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' })).toBeTruthy();
-  expect(screen.queryByRole('radio', { name: 'Maximum Air Temperature' })).toBeNull();
+  expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Mean Air Temperature' })).toBeTruthy();
+  expect(screen.getByRole('radio', { name: 'Mean Temperature' })).toBeTruthy();
+  expect(screen.queryByRole('radio', { name: 'High Heat Risk' })).toBeNull();
 });
 
 test('previews and applies the indicator chosen with the keyboard', async () => {
@@ -127,7 +148,7 @@ test('shows the current indicator details after the topic changes', async () => 
   expect(screen.getByRole('heading', { name: 'Mean Air Temperature' })).toBeTruthy();
   await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
 
-  const props = propsFor('socioeconomic');
+  const props = propsFor('heat-stress');
   await rerender(props);
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
 
@@ -142,14 +163,14 @@ test('discards the topic and indicator when the dialog closes without Apply', as
   component.$on('change', change);
 
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Expand Socioeconomic' }));
-  await fireEvent.click(screen.getByRole('radio', { name: 'Heat wave fatalities' }));
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
+  await fireEvent.click(screen.getByRole('radio', { name: 'High Heat Risk' }));
   expect(screen.getByRole('button', { name: 'Apply' })).toBeTruthy();
   await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
 
   expect(screen.getByRole('radio', { name: 'Maximum Air Temperature' }).getAttribute('aria-checked')).toBe('true');
-  expect(screen.queryByRole('radio', { name: 'Heat wave fatalities' })).toBeNull();
+  expect(screen.queryByRole('radio', { name: 'High Heat Risk' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull();
   expect(change).not.toHaveBeenCalled();
 });
@@ -177,17 +198,17 @@ test('toggles a topic heading with Space inside the radio group', async () => {
   render(IndicatorPicker, propsFor('testing'));
   await user.click(screen.getByRole('button', { name: /^Indicator:/ }));
 
-  const heading = screen.getByRole('button', { name: 'Expand Socioeconomic' });
+  const heading = screen.getByRole('button', { name: 'Expand Heat stress' });
   heading.focus();
   await user.keyboard(' ');
-  expect(screen.getByRole('button', { name: 'Collapse Socioeconomic' }).getAttribute('aria-expanded')).toBe('true');
-  expect(screen.getByRole('radio', { name: 'Heat wave fatalities' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Collapse Heat stress' }).getAttribute('aria-expanded')).toBe('true');
+  expect(screen.getByRole('radio', { name: 'High Heat Risk' })).toBeTruthy();
 });
 
 test('clears the search term when closing without Apply', async () => {
   render(IndicatorPicker, propsFor('testing'));
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'fatalities' } });
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'risk' } });
   expect(screen.queryByRole('radio', { name: 'Maximum Air Temperature' })).toBeNull();
 
   await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
@@ -200,18 +221,18 @@ test('clears the search term when closing without Apply', async () => {
 test('falls back to staged details when a previewed row blurs, collapses, or is filtered out', async () => {
   render(IndicatorPicker, propsFor('testing'));
   await fireEvent.click(screen.getByRole('button', { name: /^Indicator:/ }));
-  await fireEvent.click(screen.getByRole('button', { name: 'Expand Socioeconomic' }));
-  const fatalities = screen.getByRole('radio', { name: 'Heat wave fatalities' });
-  await fireEvent.focus(fatalities);
-  expect(screen.getByRole('heading', { name: 'Heat wave fatalities' })).toBeTruthy();
+  await fireEvent.click(screen.getByRole('button', { name: 'Expand Heat stress' }));
+  const heatRisk = screen.getByRole('radio', { name: 'High Heat Risk' });
+  await fireEvent.focus(heatRisk);
+  expect(screen.getByRole('heading', { name: 'High Heat Risk' })).toBeTruthy();
 
-  await fireEvent.blur(fatalities);
-  await fireEvent.click(screen.getByRole('button', { name: 'Collapse Socioeconomic' }));
+  await fireEvent.blur(heatRisk);
+  await fireEvent.click(screen.getByRole('button', { name: 'Collapse Heat stress' }));
   expect(screen.getByRole('heading', { name: 'Maximum Air Temperature' })).toBeTruthy();
 
   await fireEvent.mouseOver(within(screen.getByRole('radio', { name: 'Mean Air Temperature' })).getByText('Mean Air Temperature'));
   expect(screen.getByRole('heading', { name: 'Mean Air Temperature' })).toBeTruthy();
-  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'fatalities' } });
+  await fireEvent.input(screen.getByRole('searchbox'), { target: { value: 'risk' } });
   expect(screen.getByRole('heading', { name: 'Maximum Air Temperature' })).toBeTruthy();
 });
 

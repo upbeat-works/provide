@@ -1,19 +1,7 @@
 'use strict';
 
-/**
- * landing-project-page controller
- */
-
 const { createCoreController } = require('@strapi/strapi').factories;
-
-function forcePublishedUnlessApiToken(ctx) {
-  if (ctx.state?.auth?.strategy?.name === 'content-api-token') return;
-  const query = { ...(ctx.query ?? {}), status: 'published' };
-  delete query.publicationState;
-  delete query.publicationFilter;
-  delete query.hasPublishedVersion;
-  ctx.query = query;
-}
+const { forcePublishedUnlessApiToken } = require('../../../lib/public-read');
 
 module.exports = createCoreController('api::landing-project-page.landing-project-page', () => ({
   async find(ctx) {
