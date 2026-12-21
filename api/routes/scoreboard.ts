@@ -167,7 +167,16 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
           ]),
         onAnchorError: (anchor, reason) => {
           if (isIgnoredAnchorAbort(reason) || reason instanceof ImpactGeoCoverageNotFoundError) return;
-          console.warn('Scoreboard raster bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
+          const upstream = reason instanceof ImpactGeoUpstreamError
+            ? { code: reason.code, operation: reason.operation, upstreamStatus: reason.upstreamStatus }
+            : {};
+          console.warn('Scoreboard raster bin anchor unavailable', {
+            sector,
+            indicator: indicator.name,
+            anchor,
+            reasonName: reason instanceof Error ? reason.name : typeof reason,
+            ...upstream,
+          });
         },
       });
       return c.json(binBounds ? { ...result, binBounds } : result);

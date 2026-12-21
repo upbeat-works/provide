@@ -44,7 +44,7 @@
 
 ### Tests & Docs
 - Update `api/views/impact-geo.test.ts` (2-hop `scse-spatial` mocks, `total > 1` warning, Float32/safety tests, disconnect test at `L222–232` converted from `'netcdf'` to `'geotiff'`).
-- Update `api/routes/impact-geo.test.ts` (`?format=netcdf` → `400`, `MAP_*` / `map_request_failed`, GeoTIFF download + grid tests), `api/routes/scoreboard.test.ts` (including `MAP_TIMEOUT` → `504` and logged `code`/`operation`), `api/scoreboard/rasters.test.ts` / `src/lib/maps/impact-geo-grid.test.js` (`formats: ['geotiff']` + Float32 `GDAL_NODATA`), `src/routes/(default)/impacts/explore/components/ImpactGeo/ImpactGeo.test.js` (`L176–194`), `src/routes/(default)/impacts/eu-scoreboard/components/resource.test.js`, and `src/routes/app/scoreboard/routes.test.js`.
+- Update `api/routes/impact-geo.test.ts` (`?format=netcdf` → `400`, `MAP_*` / `map_request_failed`, GeoTIFF download + grid tests), `api/routes/scoreboard.test.ts` (including `MAP_TIMEOUT` → `504`, Float32 `GDAL_NODATA`, and logged `code`/`operation`), `src/lib/maps/impact-geo-grid.test.js` (`formats: ['geotiff']` + Float32 `GDAL_NODATA`), `src/routes/(default)/impacts/explore/components/ImpactGeo/ImpactGeo.test.js` (`L176–194`), `src/routes/(default)/impacts/eu-scoreboard/components/resource.test.js`, and `src/routes/app/scoreboard/routes.test.js`.
 - Update `docs/geoserver-setup.md` with the new `SCSE_SPATIAL_*` env vars, `MAP_*` codes, and GeoTIFF-only contract, and update stale `GEOSERVER_URL` / GeoServer layer references in `docs/eu-scoreboard-topics.md` (`L46, 243–248, 283`), `docs/eu-scoreboard-runtime-loading.md` (`L39–41`), and `docs/chart-config.md` (`L105`).
 
 ---
@@ -81,14 +81,3 @@ Keep the existing `GEOSERVER_*` settings for rollback. Add these four settings b
    - Verify `EPSG:4326`, longitudes in `[-180, 180]`, north-up alignment, `GTRasterTypeGeoKey = 1`, square cells and Float32/Float64 NoData handling. Compare the grid with `geo-shape` and confirm the display unit. Scoreboard takes its unit from the topic.
    - Check names containing `°C`, decimals and accents. Distinguish invalid requests (`422`) from an empty lookup (`200`). In Explorer, check a two-scenario difference and three simultaneous maps.
 4. Ops adds `SCSE_SPATIAL_*` to the external production manifest before merging to `main` and keeps `GEOSERVER_*` available for rollback.
-
----
-
-## 5. Estimate
-
-| Task | Estimate |
-| --- | --- |
-| `scse-spatial` client for both hierarchies, path checks and unit tests (`api/views/impact-geo.ts`) | **0.5 – 0.75 d** |
-| Route wiring (`impact-geo.ts`, `scoreboard.ts` `504`/logs, `server.ts` boot log), env vars, GeoTIFF-only + Float32 NoData hardening, Scoreboard IndexedDB empty-cache fix | **0.25 – 0.5 d** |
-| Route/frontend test updates, docs (`geoserver-setup.md` + Scoreboard/chart docs), and live smoke check against IIASA's loaded data (Explorer 3-scenario + difference, GeoTIFF download, Scoreboard raster) | **0.25 – 0.5 d** |
-| **Total** | **1.0 – 1.75 dev-days** *(midpoint ~1.25–1.5 d)* |

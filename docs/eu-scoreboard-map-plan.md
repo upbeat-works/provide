@@ -31,16 +31,16 @@ Each sector JSON file has a `map` object with `indicators`, `scenarios`, and
 }
 ```
 
-Heat stress and Testing offer Maximum Air Temperature and Mean Air Temperature at
-NUTS2. Both include CurrentPolicies and 1.5C for 2020, 2030, 2040, 2050, 2075 and
-2100. The default year is 2050. Scenario config stores the ixmp4 ID. Strapi may
+Topics define their own scenarios and years (for example `CurrentPolicies` and
+`1.5C` across `2020–2100`, or `SSP1–SSP5` in `socioeconomic.json`). The default
+year is 2050 when present. Scenario config stores the ixmp4 ID. Strapi may
 supply an optional localized `Label`; a missing label falls back to the ID.
 
 `name` supplies the filter label and URL choice. `variable` holds the exact
 ixmp4 variable name. The API queries it directly without adding or changing
 facets. A plain variable name is also valid when it has matching regional data.
 
-Testing uses this raster indicator for country maps.
+A raster indicator for country maps uses this shape:
 
 ```json
 {

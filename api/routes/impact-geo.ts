@@ -69,8 +69,9 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
   const requestId = crypto.randomUUID();
   let spatialHost: string | undefined;
   try {
-    spatialHost = new URL(c.env.SCSE_SPATIAL_URL ?? '').hostname;
+    spatialHost = new URL(c.env.SCSE_SPATIAL_URL ?? '').host;
   } catch {}
+  const platform = c.env.SCSE_SPATIAL_PLATFORM?.trim() || undefined;
   const rawHierarchyId = c.env.SCSE_SPATIAL_HIERARCHY_ID?.trim();
   const parsedHierarchyId = rawHierarchyId && /^[1-9]\d*$/.test(rawHierarchyId) ? Number(rawHierarchyId) : undefined;
   const hierarchyId = parsedHierarchyId !== undefined && Number.isSafeInteger(parsedHierarchyId) ? parsedHierarchyId : undefined;
@@ -88,7 +89,7 @@ function errorResponse(c: Context<Env>, error: unknown, started: number) {
     ...details,
     elapsedMs: Math.round(performance.now() - started),
     spatialHost,
-    platform: c.env.SCSE_SPATIAL_PLATFORM,
+    platform,
     hierarchyId,
     selection: { ...selection(c), scenario: c.req.query('scenario'), year: c.req.query('year'), format: c.req.query('format') },
   }));

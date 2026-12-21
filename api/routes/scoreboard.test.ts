@@ -799,6 +799,38 @@ describe('scoreboard map bin bounds', () => {
     }
   });
 
+  test('logs structured upstream details when a raster bin anchor fails', async () => {
+    configureRaster();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const originalFetch = globalThis.fetch;
+    const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
+      width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+      GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+    });
+    const load = rasterFetcher(() => tiff);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PATCH' && JSON.parse(String(init.body)).parameters.year === 2020) {
+        return new Response('Upstream error', { status: 503 });
+      }
+      return load(input, init);
+    }) as typeof fetch;
+
+    try {
+      const response = await request(rasterMapPath());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'ready', binBounds: { min: null, max: 3 } });
+      expect(warn).toHaveBeenCalledWith('Scoreboard raster bin anchor unavailable', expect.objectContaining({
+        reasonName: 'ImpactGeoUpstreamError',
+        code: 'MAP_HTTP_ERROR',
+        operation: 'LookupRaster',
+        upstreamStatus: 503,
+      }));
+    } finally {
+      globalThis.fetch = originalFetch;
+      warn.mockRestore();
+    }
+  });
+
   test('keeps coalesced raster anchor alive for Request B when Request A aborts', async () => {
     const indicator = {
       name: 'Mean Temperature', type: 'raster', indicator: 'mean-temperature',

@@ -248,9 +248,10 @@ Topics that use a different scenario family or fixed limits (such as
 `TOPIC_BIN_OVERRIDES` in that same file; any `null` limit falls back to the
 displayed map's own min or max.
 
-A **raster map** uses `type: "raster"` plus `name` and `indicator`. Copy the raster
-entry in `testing.json` and use an `indicator` name that matches the `scoreboard`
-dataset in `scse-spatial`, for example `"Annual Maximum Temperature"`. Optional
+A **raster map** uses `type: "raster"` plus `name` and `indicator`, using an
+`indicator` name that matches the `scoreboard` dataset in `scse-spatial` (for
+example `"Annual Maximum Temperature"` — see the raster example in
+[Scoreboard maps](eu-scoreboard-map-plan.md#regional-indicator-map)). Optional
 `unit`, `reference`, `time` and `spatial` supply only display labels; they do not
 select a layer or filter source values.
 

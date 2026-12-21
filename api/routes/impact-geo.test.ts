@@ -74,6 +74,25 @@ describe('GET /api/impact-geo errors', () => {
       log.mockRestore();
     }
   });
+
+  test('preserves non-default port in spatialHost and trims platform in failure logs', async () => {
+    const log = spyOn(console, 'error').mockImplementation(() => {});
+    rasterSpy.mockRejectedValueOnce(new view.ImpactGeoUpstreamError('broken', { code: 'MAP_HTTP_ERROR', upstreamStatus: 503, operation: 'LookupRaster' }));
+    try {
+      const response = await api.request(`/api/impact-geo?${gridQuery}`, {}, {
+        ...env,
+        SCSE_SPATIAL_URL: 'http://scse-spatial:8000',
+        SCSE_SPATIAL_PLATFORM: '  sparccle  ',
+      });
+      expect(response.status).toBe(502);
+      expect(JSON.parse(log.mock.calls[0][0])).toMatchObject({
+        spatialHost: 'scse-spatial:8000',
+        platform: 'sparccle',
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
 });
 
 describe('GET /api/impact-geo', () => {

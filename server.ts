@@ -41,19 +41,35 @@ console.log(`PROVIDE API listening on http://0.0.0.0:${port}`);
 if (!process.env.SCSE_SPATIAL_URL?.trim()) {
   console.log('Maps: disabled (SCSE_SPATIAL_URL not set)');
 } else {
-  try {
-    const spatialEnv = {
-      SCSE_SPATIAL_URL: process.env.SCSE_SPATIAL_URL,
-      SCSE_SPATIAL_PLATFORM: process.env.SCSE_SPATIAL_PLATFORM,
-      SCSE_SPATIAL_HIERARCHY_ID: process.env.SCSE_SPATIAL_HIERARCHY_ID,
-      SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: process.env.SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID,
-    };
-    const maps = scseSpatialConfig(spatialEnv);
-    const scoreboardMaps = scoreboardSpatialConfig(spatialEnv);
-    console.log(`Maps: scse-spatial (${new URL(maps.url).host}, platform=${maps.platform}, hierarchyId=${maps.hierarchyId}, scoreboardHierarchyId=${scoreboardMaps.hierarchyId})`);
-  } catch (error) {
-    const detail = error instanceof ImpactGeoConfigurationError ? error.message : 'invalid SCSE_SPATIAL_* configuration';
-    console.warn(`Maps: misconfigured (${detail})`);
+  const spatialEnv = {
+    SCSE_SPATIAL_URL: process.env.SCSE_SPATIAL_URL,
+    SCSE_SPATIAL_PLATFORM: process.env.SCSE_SPATIAL_PLATFORM,
+    SCSE_SPATIAL_HIERARCHY_ID: process.env.SCSE_SPATIAL_HIERARCHY_ID,
+    SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: process.env.SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID,
+  };
+  const readConfig = (label: string, read: () => ReturnType<typeof scseSpatialConfig>) => {
+    try {
+      return { label, config: read() };
+    } catch (error) {
+      const detail = error instanceof ImpactGeoConfigurationError ? error.message : 'invalid SCSE_SPATIAL_* configuration';
+      return { label, detail };
+    }
+  };
+  const explorer = readConfig('Explorer', () => scseSpatialConfig(spatialEnv));
+  const scoreboard = readConfig('Scoreboard', () => scoreboardSpatialConfig(spatialEnv));
+  const active = explorer.config ?? scoreboard.config;
+  if (active) {
+    const hierarchies = [
+      explorer.config && `hierarchyId=${explorer.config.hierarchyId}`,
+      scoreboard.config && `scoreboardHierarchyId=${scoreboard.config.hierarchyId}`,
+    ].filter(Boolean).join(', ');
+    console.log(`Maps: scse-spatial (${new URL(active.url).host}, platform=${active.platform}, ${hierarchies})`);
+  }
+  const failures = [explorer, scoreboard].filter((entry): entry is { label: string; detail: string } => Boolean(entry.detail));
+  if (failures.length === 2 && failures[0].detail === failures[1].detail) {
+    console.warn(`Maps: misconfigured (${failures[0].detail})`);
+  } else if (failures.length > 0) {
+    console.warn(`Maps: misconfigured (${failures.map(({ label, detail }) => `${label}: ${detail}`).join('; ')})`);
   }
 }
 
