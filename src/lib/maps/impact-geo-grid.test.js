@@ -20,8 +20,21 @@ test('decodes a north-up raster into the grid used by map rendering and download
   const grid = await loadImpactGeoGrid('https://app.test/api/impact-geo/', params, async () => response());
   expect(grid).toMatchObject({
     coordinatesOrigin: [11, 21], resolution: 2, resolutions: [2], data: [[1, 3], [2, null]],
-    year: 2050, formats: ['netcdf', 'geotiff'], parameters: { indicator: params.indicator, scenario: params.scenario, frequency: 0.5 },
+    year: 2050, formats: ['geotiff'], parameters: { indicator: params.indicator, scenario: params.scenario, frequency: 0.5 },
   });
+});
+
+test('treats Float32 GDAL_NODATA values like 1e20 and non-finite values as null', async () => {
+  const tiff = writeArrayBuffer(new Float32Array([3, 1e20, Infinity, 2]), {
+    width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+    GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '1e20',
+  });
+  const grid = await loadImpactGeoGrid(
+    'https://app.test/api/impact-geo/',
+    params,
+    async () => new Response(tiff, { headers: { 'content-type': 'image/tiff' } }),
+  );
+  expect(grid.data).toEqual([[null, 3], [2, null]]);
 });
 
 test('preserves cell values and missing cells when comparing decoded scenarios', async () => {
@@ -37,7 +50,7 @@ test('rejects a raster whose cells do not match the map grid geometry', async ()
 
 test.each([
   [Response.json({ message: 'No map for this year', isExpected: true }, { status: 404 }), 'No map for this year'],
-  [Response.json({ error: 'GeoServer unavailable' }, { status: 502 }), 'GeoServer unavailable'],
+  [Response.json({ error: 'Map service unavailable' }, { status: 502 }), 'Map service unavailable'],
   [new Response('broken TIFF', { headers: { 'content-type': 'image/tiff' } }), undefined],
 ])('reports map response failures', async (failedResponse, message) => {
   const request = loadImpactGeoGrid('https://app.test/map', params, async () => failedResponse);
@@ -50,7 +63,7 @@ test.each([
 
 test('stops comparison downloads when a scenario fails', async () => {
   const fetcher = vi.fn().mockResolvedValue(
-    Response.json({ error: 'GeoServer unavailable' }, { status: 502 }),
+    Response.json({ error: 'Map service unavailable' }, { status: 502 }),
   );
   vi.stubGlobal('fetch', fetcher);
   const results = [];
@@ -62,6 +75,6 @@ test('stops comparison downloads when a scenario fails', async () => {
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(results).toEqual([{
     index: 0,
-    result: { status: 'failed', message: 'GeoServer unavailable', isExpected: false },
+    result: { status: 'failed', message: 'Map service unavailable', isExpected: false },
   }]);
 });

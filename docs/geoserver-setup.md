@@ -1,166 +1,56 @@
-# GeoServer map setup
+# Raster map setup (`scse-spatial`)
 
-The map API uses GeoServer WCS behind the app server. GeoServer is optional: the
-site and its other API routes run without it. An empty `GEOSERVER_URL` makes map
-routes return `503` while other routes keep working.
+The map API fetches GeoTIFF layers from IIASA's `scse-spatial` service behind the app server. Maps are optional: the site and its other API routes run without it. An empty `SCSE_SPATIAL_URL` makes map routes return `503` while other routes keep working.
 
-## Local fixture
+## Configuration
 
-`geoserver/fixtures` contains four small synthetic NetCDF files: Cameroon mean
-temperature change for `2020 Climate Policies` and `Low Demand`, in 2030 and
-2050. Each file has a 3 by 2 grid, one missing cell, and values made only for
-local checks. Regenerate the files with:
+Configure the API through four environment variables:
 
 ```sh
-python3 -m venv /tmp/provide-geoserver-fixture-tools
-/tmp/provide-geoserver-fixture-tools/bin/pip install numpy scipy
-/tmp/provide-geoserver-fixture-tools/bin/python geoserver/generate-fixture.py
+SCSE_SPATIAL_URL=https://spatial.ece.iiasa.ac.at
+SCSE_SPATIAL_PLATFORM=sparccle
+SCSE_SPATIAL_HIERARCHY_ID=3
+SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID=2
 ```
 
-Choose another local temporary directory if needed. NumPy and SciPy are fixture
-tools, not app runtime dependencies.
+- `SCSE_SPATIAL_URL` must use `https:` or `http:` (supporting internal cluster addresses such as `http://scse-spatial:8000`) and must not contain embedded credentials.
+- `SCSE_SPATIAL_PLATFORM` selects the platform under `/v1/{platform}/rasters`.
+- `SCSE_SPATIAL_HIERARCHY_ID` is the `explorer` raster hierarchy, used by Explorer maps, embeds and downloads. It must be a positive integer.
+- `SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID` is the `scoreboard` raster hierarchy, used by EU Scoreboard raster maps. It must be a positive integer. If it is missing, only Scoreboard raster maps return `503`.
 
-Compose runs no local GeoServer. Configure the API to use an existing server
-through `GEOSERVER_URL` (including `/geoserver`) and `GEOSERVER_WORKSPACE`.
-The fixture tools remain available for checks against a separate test server.
+For each map request, the API performs two anonymous hops within one shared 30-second header deadline:
 
-The fixture publication script checks WCS 1.0 capabilities. Map requests use
-WCS 2.0.1 and a coverage ID prefixed with the workspace followed by `__`.
-
-For a remote read-only GeoServer, set `GEOSERVER_WORKSPACE` to its workspace and
-set both `GEOSERVER_USERNAME` and `GEOSERVER_PASSWORD`. The API sends them in a
-server-side Basic authentication header; browsers, download links, logs, and
-errors do not receive them. Leave both credentials empty for an anonymous
-server. Setting only one makes map routes return a configuration error. In a
-shell-style `.env` file, wrap a password containing a double quote in single
-quotes, for example `GEOSERVER_PASSWORD='a"b'`.
-
-## Real data
-
-This repository includes no production NetCDF files or deployment manifests.
-Only the synthetic fixture is ready to publish without further data checks.
-
-The supplied publication script is limited to Cameroon mean temperature. To
-publish another indicator or geography, update and test its explicit filename
-pattern, native variable, and metadata first. Prepare one NetCDF file for each
-supported selection and year. Its filename without `.nc` must be the coverage ID:
-
-```text
-scenario_geography_variable_time_spatial_50th-percentile_year
-```
-
-The fields follow IAMC order. `variable` combines the indicator and reference.
-Every text part must use the API normalisation: lower case, accents removed,
-and each run of other characters changed to one hyphen. Separate fields with
-one underscore. Check for duplicate
-names after normalisation before publication. The default native variable is
-`mean_temperature_change`; set `GEOSERVER_NATIVE_NAME` when a dataset uses a
-different variable.
-
-On a separate test server, mount the source directory read-write at
-`/opt/geoserver_import`. The files must exist on that server. Replace the test
-server address below before running:
-
-```sh
-GEOSERVER_IMPORT_DIR=/opt/geoserver_import GEOSERVER_NATIVE_NAME=your_variable \
-  GEOSERVER_URL=https://your-test-server/geoserver geoserver/bootstrap.sh
-```
-
-The bootstrap script publishes to the `provide` workspace on the chosen server. Do not
-run it against a remote read-only service; remote publication stays outside this
-repository.
-
-The current GeoServer NetCDF reader does not expose the source variable unit or
-global model/source attributes in WCS `DescribeCoverage` or the returned TIFF.
-Files must therefore already use the indicator's display unit. Check the source
-unit, extent, cell size, missing value, and values before publication. The browser
-grid omits `unit`, `model`, and `source` when WCS cannot supply them; the browser
-uses the selected ixmp4 indicator unit. No map registry or database metadata is
-used.
-
-For a deployment, set `GEOSERVER_URL` to an internal service address and
-`GEOSERVER_WORKSPACE` to the published workspace, persist
-the GeoServer data directory, keep its admin interface private, and mount the
-real NetCDF source read-write. Production manifests live outside this repository
-and must be updated before maps are enabled there.
+1. `PATCH {SCSE_SPATIAL_URL}/v1/sparccle/rasters?limit=2` with `{ hierarchy_id, parameters }`. Both datasets use normalized names and an integer `year`. For duplicate matches, the API logs `map_duplicate_rasters` and uses the first result.
+   - Explorer (hierarchy `3`) sends `scenario`, `geography`, `indicator`, `reference_period`, `temporal`, `spatial`, `percentile` (`50th-percentile`) and `year`.
+   - EU Scoreboard (hierarchy `2`) sends only `scenario`, `country`, `indicator` and `year`. Use the country name and the scenario's `rasterName` if set.
+2. `GET {SCSE_SPATIAL_URL}/data/{geotiff_path}` (same-origin relative path under `/data/`, `redirect: 'manual'`, without stripping path segments), streaming the GeoTIFF back to the caller.
 
 ## API contract
 
 ### Failures and timeouts
 
-GeoServer requests have a 15-second deadline to return a valid raster response
-or finish reading an error response. Accepted downloads continue streaming afterward.
+Map requests share a 30-second deadline to complete the metadata lookup and receive valid GeoTIFF headers. Accepted downloads continue streaming afterward while client disconnects abort the upstream stream.
 
-The API server returns a JSON timeout after 45 seconds if a handler has not
-returned a response. Its connection idle timeout is 60 seconds. Production proxy
-timeouts must allow more than 45 seconds for this JSON response to reach the
-client. Once a download has started, its response cannot be replaced with JSON.
+**Shared server timeout.** If either Explorer or Scoreboard takes more than 45 seconds to respond, the API server returns HTTP 504 with `error`, `code: "REQUEST_TIMEOUT"`, `requestId` and `timeoutMs: 45000`. The same ID appears in `X-Request-ID` and the `api_request_timeout` log. The connection idle timeout is 60 seconds. Production proxies must allow more than 45 seconds for the JSON response to reach the client.
 
-Map failures include `error`, `code`, and `requestId`. The same ID is sent in
-`X-Request-ID` and a JSON server log. Logs include the operation, selection,
-GeoServer host and workspace, elapsed time, and incoming `CF-Ray` when present.
-Credentials, upstream response bodies, and unexpected exception messages are
-excluded.
+**The Scoreboard route** returns only `error` for raster failures it handles. A missing layer returns HTTP 200 with `status: "empty"`. Missing configuration returns 503, a 30-second map timeout returns 504 and other upstream failures return 502.
+
+**Explorer** returns `error`, `code` and `requestId` for configuration and upstream failures on `/api/impact-geo`. The same ID appears in `X-Request-ID` and the `map_request_failed` log. Logs include the operation (`LookupRaster` or `FetchGeoTiff`), selection, `spatialHost`, `platform`, `hierarchyId`, elapsed time and incoming `CF-Ray` when present. Logs exclude credentials, upstream response bodies and unexpected exception messages.
 
 | Code | HTTP status | Meaning |
 | --- | --- | --- |
-| `GEOSERVER_TIMEOUT` | 504 | GeoServer exceeded its deadline; `timeoutMs` gives the limit. |
-| `GEOSERVER_NETWORK_ERROR` | 502 | Connecting to GeoServer or reading its response failed. |
-| `GEOSERVER_HTTP_ERROR` | 502 | GeoServer returned a failed status; `upstreamStatus` gives it. |
-| `GEOSERVER_WCS_ERROR` | 502 | GeoServer returned a WCS exception. |
-| `GEOSERVER_INVALID_RESPONSE` | 502 | GeoServer returned an unexpected response format. |
-| `GEOSERVER_CONFIGURATION_ERROR` | 503 | The API's GeoServer configuration is incomplete. |
-| `GEOSERVER_UPSTREAM_ERROR` | 502 | An unexpected map request failure occurred. |
-| `REQUEST_TIMEOUT` | 504 | The API exceeded its response deadline; `timeoutMs` gives the limit. |
+| `MAP_TIMEOUT` | 504 | `scse-spatial` exceeded its 30s deadline; `timeoutMs` gives the limit. |
+| `MAP_NETWORK_ERROR` | 502 | Connecting to `scse-spatial` or reading its response failed. |
+| `MAP_HTTP_ERROR` | 502 | `scse-spatial` returned a failed status or unexpected redirect; `upstreamStatus` gives it. |
+| `MAP_ASSET_NOT_FOUND` | 502 | Hop 1 advertised a `geotiff_path`, but Hop 2 `/data/` returned HTTP 404. |
+| `MAP_INVALID_RESPONSE` | 502 | `scse-spatial` returned invalid JSON, an unsafe `geotiff_path`, or a non-TIFF response. |
+| `MAP_CONFIGURATION_ERROR` | 503 | The API's `SCSE_SPATIAL_*` configuration is missing or invalid. |
+| `MAP_UPSTREAM_ERROR` | 502 | An unexpected map request failure occurred. |
 
-### Map requests
+### Map requests and GeoTIFF downloads
 
-Explorer and embedded maps offer the fixed years 2030, 2050, 2070, 2090, 2100,
-2200, and 2300. The default is 2030. They request the selected year directly
-without reading a GeoServer layer list. A missing coverage returns HTTP 404
-with `isExpected: true`; a service failure appears in the chart placeholder
-with one Retry button. The year selector stays available when a map is missing
-or fails to load.
+Explorer maps and their embeds offer the fixed years 2030, 2050, 2070, 2090, 2100, 2200 and 2300 (default 2030). They request the selected year directly. Missing layers (`results: []` or null `geotiff_path`) return HTTP 404 with `isExpected: true`. Service failures show a Retry button.
 
-The map route fetches its coverage directly and streams GeoTIFF (`image/tiff`).
-The API does not decode the raster or build a JSON grid. GeoServer credentials
-stay on the API server.
+Grid responses and Scoreboard raster/empty responses emit `Cache-Control: no-store` so stale or empty maps are not pinned across updates.
 
-A browser worker fetches and decodes the raster into longitude-major data for
-map rendering, colours, and scenario differences:
-
-```json
-{
-  "coordinatesOrigin": [9, 3],
-  "resolution": 2,
-  "resolutions": [2],
-  "data": [[0.8, 1.1], [0.9, 1.2], [null, 1.3]],
-  "parameters": {
-    "indicator": "Mean Temperature",
-    "geography": "Cameroon",
-    "reference": "2011-2020 (Present Day)",
-    "time": "Annual",
-    "spatial": "Area",
-    "scenario": "2020 Climate Policies",
-    "frequency": 0.5
-  },
-  "formats": ["netcdf", "geotiff"],
-  "year": 2030,
-  "showDifference": false
-}
-```
-
-Each map uses one decoding worker, loading selected scenarios in order. A change
-of selection or removal of the map stops its worker; completed workers are also
-released. Map grids stay with the current view instead of entering the shared
-response cache. The browser still holds full grids and builds map geometry, so
-large datasets still need browser memory.
-
-Add `format=netcdf` or `format=geotiff` to stream the same WCS coverage as an
-`.nc` or `.tif` attachment. Downloads accept an omitted resolution or
-`resolution=native`; other values return `400` because the API does not resample
-the source coverage. GeoServer needs its `netcdf-out` extension for NetCDF WCS
-output. Map and download requests
-require `instance`; only `provide-internal` has published maps. Other configured
-instances have a missing map response. Unknown instances
-return `404`; missing or invalid selection fields return `400`.
+Add `format=geotiff` (with omitted resolution or `resolution=native`) to download the GeoTIFF as a `.tif` attachment. NetCDF (`format=netcdf`) is no longer supported and returns HTTP `400`. Map and download requests on `/api/impact-geo` require `instance=provide-internal`.

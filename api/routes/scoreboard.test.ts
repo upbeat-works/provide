@@ -14,7 +14,8 @@ let createPlatform;
 
 const env = {
   IXMP4_USERNAME: 'user', IXMP4_PASSWORD: 'secret', DB: {} as never,
-  GEOSERVER_URL: 'http://geo.test/geoserver', GEOSERVER_WORKSPACE: 'provide',
+  SCSE_SPATIAL_URL: 'https://spatial.test', SCSE_SPATIAL_PLATFORM: 'sparccle', SCSE_SPATIAL_HIERARCHY_ID: '3',
+  SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID: '2',
 };
 const variable = 'Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
 const meanVariable = 'Mean Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile';
@@ -76,6 +77,19 @@ function configureRaster() {
   } as never);
   return indicator;
 }
+
+// Fakes both scse-spatial hops. The lookup names the file after the requested
+// scenario and year, so the download can answer for the same layer.
+const rasterFetcher = (tiffFor: (layer: string) => ArrayBuffer | null) => async (input: RequestInfo | URL, init?: RequestInit) => {
+  if (init?.method === 'PATCH') {
+    const { parameters } = JSON.parse(String(init.body));
+    const layer = `${parameters.scenario}_${parameters.year}`;
+    return Response.json({ results: tiffFor(layer) ? [{ geotiff_path: `sparccle/${layer}.tif` }] : [] });
+  }
+  const layer = new URL(String(input)).pathname.split('/').pop()!.replace('.tif', '');
+  return new Response(tiffFor(layer), { headers: { 'content-type': 'image/tiff' } });
+};
+const only2030 = (tiff: ArrayBuffer) => (layer: string) => (layer.endsWith('_2030') ? tiff : null);
 
 describe('scoreboard requests', () => {
   test('serves topic choices and definitions without querying ixmp4', async () => {
@@ -227,22 +241,13 @@ describe('scoreboard requests', () => {
     });
   });
 
-  test('loads a configured GeoServer raster for the selected country and IAMC scenario', async () => {
+  test('loads a configured scse-spatial raster for the selected country and IAMC scenario', async () => {
     const indicator = configureRaster();
     const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
       width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
       GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
     });
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
-      const url = new URL(String(input));
-      if (url.searchParams.get('coverageId')?.endsWith('_2030')) {
-        return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
-      }
-      return new Response('<ows:ExceptionReport><ows:Exception exceptionCode="NoSuchCoverage"/></ows:ExceptionReport>', {
-        status: 400,
-        headers: { 'content-type': 'application/xml' },
-      });
-    });
+    const fetcher = vi.fn(rasterFetcher(only2030(tiff)));
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetcher as typeof fetch;
 
@@ -250,35 +255,115 @@ describe('scoreboard requests', () => {
       const response = await request(rasterMapPath());
 
       expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.json()).toEqual({
         definition: indicator,
         status: 'ready',
         grid: { coordinatesOrigin: [11, 21], resolution: 2, data: [[1, 3], [2, null]] },
         metadata: { unit: '°C' },
       });
-      const url = new URL(String(fetcher.mock.calls[0][0]));
-      expect(url.searchParams.get('coverageId')).toBe(
-        'provide__current-policies_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2030'
-      );
+      expect(String(fetcher.mock.calls[0][0])).toBe('https://spatial.test/v1/sparccle/rasters?limit=2');
+      expect(JSON.parse(String((fetcher.mock.calls[0][1] as RequestInit).body))).toEqual({
+        hierarchy_id: 2,
+        parameters: {
+          indicator: 'mean-temperature',
+          scenario: 'current-policies',
+          country: 'germany',
+          year: 2030,
+        },
+      });
+      expect(fetcher.mock.calls.map(([input]) => String(input))).toContain('https://spatial.test/data/sparccle/current-policies_2030.tif');
     } finally {
       globalThis.fetch = originalFetch;
     }
   });
 
-  test('returns an empty raster map when GeoServer has no matching coverage', async () => {
+  test('returns an empty raster map with cache-control: no-store when scse-spatial has no matching layer', async () => {
     configureRaster();
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = (async () => new Response(
-      '<ows:ExceptionReport><ows:Exception exceptionCode="NoSuchCoverage"/></ows:ExceptionReport>',
-      { status: 400, headers: { 'content-type': 'application/xml' } },
-    )) as typeof fetch;
+    globalThis.fetch = (async () => Response.json({ results: [] })) as typeof fetch;
 
     try {
       const response = await request(rasterMapPath());
       expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('no-store');
       expect(await response.json()).toMatchObject({ status: 'empty', values: [], grid: null, metadata: { unit: '°C' } });
     } finally {
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('returns 503 with cache-control: no-store when scse-spatial config is missing for a raster map', async () => {
+    configureRaster();
+    const { api } = await import('../index');
+    for (const missing of ['SCSE_SPATIAL_URL', 'SCSE_SPATIAL_SCOREBOARD_HIERARCHY_ID']) {
+      const response = await api.request(rasterMapPath(), {}, { ...env, [missing]: undefined });
+      expect(response.status).toBe(503);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect((await response.json()).error).toContain(missing);
+    }
+  });
+
+  test('normalizes Float32 GDAL_NODATA fill values such as 1e20 to null in scoreboard rasters', async () => {
+    configureRaster();
+    const tiff = writeArrayBuffer(new Float32Array([3, 1e20, 1, 2]), {
+      width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+      GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '1e20',
+    });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = rasterFetcher(only2030(tiff)) as typeof fetch;
+
+    try {
+      const response = await request(rasterMapPath());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        status: 'ready',
+        grid: { data: [[1, 3], [2, null]] },
+      });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('returns 504 on scse-spatial timeout and logs structured upstream details for raster errors', async () => {
+    configureRaster();
+    const impactGeo = await import('../views/impact-geo');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const fetchSpy = vi.spyOn(impactGeo, 'fetchScoreboardRaster');
+
+    try {
+      fetchSpy.mockRejectedValue(new impactGeo.ImpactGeoUpstreamError('Timed out', {
+        code: 'MAP_TIMEOUT',
+        timeoutMs: 30000,
+        operation: 'LookupRaster',
+      }));
+      const timeoutResponse = await request(rasterMapPath());
+      expect(timeoutResponse.status).toBe(504);
+      expect(timeoutResponse.headers.get('cache-control')).toBe('no-store');
+      expect(await timeoutResponse.json()).toEqual({ error: 'Map data unavailable' });
+      expect(errorLog).toHaveBeenCalledWith('Map data unavailable', expect.objectContaining({
+        code: 'MAP_TIMEOUT',
+        operation: 'LookupRaster',
+        reasonName: 'ImpactGeoUpstreamError',
+      }));
+
+      errorLog.mockClear();
+      fetchSpy.mockRejectedValue(new impactGeo.ImpactGeoUpstreamError('Asset missing', {
+        code: 'MAP_ASSET_NOT_FOUND',
+        upstreamStatus: 404,
+        operation: 'FetchGeoTiff',
+      }));
+      const upstreamResponse = await request(rasterMapPath());
+      expect(upstreamResponse.status).toBe(502);
+      expect(upstreamResponse.headers.get('cache-control')).toBe('no-store');
+      expect(errorLog).toHaveBeenCalledWith('Map data unavailable', expect.objectContaining({
+        code: 'MAP_ASSET_NOT_FOUND',
+        operation: 'FetchGeoTiff',
+        upstreamStatus: 404,
+      }));
+    } finally {
+      fetchSpy.mockRestore();
+      errorLog.mockRestore();
     }
   });
 
@@ -649,16 +734,11 @@ describe('scoreboard map bin bounds', () => {
         width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
         GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
       });
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
-      const coverageId = new URL(String(input)).searchParams.get('coverageId') ?? '';
-      if (coverageId.includes('_1-5c_') && coverageId.endsWith('_2020')) {
-        return new Response(makeTiff([0.5, -9999, 2, 3]), { headers: { 'content-type': 'image/tiff' } });
-      }
-      if (coverageId.includes('_sts3_') && coverageId.endsWith('_2100')) {
-        return new Response(makeTiff([10, -9999, 20, 42]), { headers: { 'content-type': 'image/tiff' } });
-      }
-      return new Response(makeTiff([3, -9999, 1, 2]), { headers: { 'content-type': 'image/tiff' } });
-    });
+    const fetcher = vi.fn(rasterFetcher((layer) => {
+      if (layer === '1-5c_2020') return makeTiff([0.5, -9999, 2, 3]);
+      if (layer === 'sts3_2100') return makeTiff([10, -9999, 20, 42]);
+      return makeTiff([3, -9999, 1, 2]);
+    }));
     const originalFetch = globalThis.fetch;
     globalThis.fetch = fetcher as typeof fetch;
 
@@ -669,12 +749,12 @@ describe('scoreboard map bin bounds', () => {
         status: 'ready',
         binBounds: { min: 0.5, max: 42 },
       });
-      expect(fetcher).toHaveBeenCalledTimes(3);
-      const coverageIds = fetcher.mock.calls.map(([input]) => new URL(String(input)).searchParams.get('coverageId'));
-      expect(coverageIds).toEqual(expect.arrayContaining([
-        'provide__current-policies_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2030',
-        'provide__1-5c_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2020',
-        'provide__sts3_germany_mean-temperature-1850-1900-pre-industrial_annual_area_50th-percentile_2100',
+      // Two hops for the map and for each of the two anchors.
+      expect(fetcher).toHaveBeenCalledTimes(6);
+      expect(fetcher.mock.calls.map(([input]) => String(input))).toEqual(expect.arrayContaining([
+        'https://spatial.test/data/sparccle/current-policies_2030.tif',
+        'https://spatial.test/data/sparccle/1-5c_2020.tif',
+        'https://spatial.test/data/sparccle/sts3_2100.tif',
       ]));
 
       __resetBinAnchorCache();
@@ -685,7 +765,7 @@ describe('scoreboard map bin bounds', () => {
         status: 'ready',
         binBounds: { min: 0.5, max: 42 },
       });
-      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(fetcher).toHaveBeenCalledTimes(4);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -696,15 +776,14 @@ describe('scoreboard map bin bounds', () => {
     const controllerAbort = new AbortController();
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn(async (_input, init?: RequestInit) => {
-      const url = new URL(String(_input));
-      if (url.searchParams.get('coverageId')?.endsWith('_2030')) {
-        const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
-          width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
-          GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
-        });
-        return new Response(tiff, { headers: { 'content-type': 'image/tiff' } });
-      }
+    const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
+      width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+      GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+    });
+    const load = rasterFetcher(() => tiff);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const isAnchorLookup = init?.method === 'PATCH' && JSON.parse(String(init.body)).parameters.year !== 2030;
+      if (!isAnchorLookup) return load(input, init);
       return new Promise<Response>((_resolve, reject) => {
         init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
         controllerAbort.abort();
@@ -717,6 +796,38 @@ describe('scoreboard map bin bounds', () => {
       expect(warn).not.toHaveBeenCalled();
     } finally {
       globalThis.fetch = originalFetch;
+    }
+  });
+
+  test('logs structured upstream details when a raster bin anchor fails', async () => {
+    configureRaster();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const originalFetch = globalThis.fetch;
+    const tiff = writeArrayBuffer(new Float32Array([3, -9999, 1, 2]), {
+      width: 2, height: 2, ModelPixelScale: [2, 2, 0], ModelTiepoint: [0, 0, 0, 10, 24, 0],
+      GeographicTypeGeoKey: 4326, GTModelTypeGeoKey: 2, GTRasterTypeGeoKey: 1, GDAL_NODATA: '-9999',
+    });
+    const load = rasterFetcher(() => tiff);
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'PATCH' && JSON.parse(String(init.body)).parameters.year === 2020) {
+        return new Response('Upstream error', { status: 503 });
+      }
+      return load(input, init);
+    }) as typeof fetch;
+
+    try {
+      const response = await request(rasterMapPath());
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'ready', binBounds: { min: null, max: 3 } });
+      expect(warn).toHaveBeenCalledWith('Scoreboard raster bin anchor unavailable', expect.objectContaining({
+        reasonName: 'ImpactGeoUpstreamError',
+        code: 'MAP_HTTP_ERROR',
+        operation: 'LookupRaster',
+        upstreamStatus: 503,
+      }));
+    } finally {
+      globalThis.fetch = originalFetch;
+      warn.mockRestore();
     }
   });
 
@@ -752,17 +863,19 @@ describe('scoreboard map bin bounds', () => {
     const anchorAborts: boolean[] = [];
 
     const originalFetch = globalThis.fetch;
+    const load = rasterFetcher((layer) => {
+      if (layer === '1-5c_2020') return makeTiff([0.5, -9999, 2, 3]);
+      if (layer === 'sts3_2100') return makeTiff([10, -9999, 20, 42]);
+      return makeTiff([3, -9999, 1, 2]);
+    });
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const coverageId = new URL(String(input)).searchParams.get('coverageId') ?? '';
-      if (coverageId.includes('_1-5c_') || coverageId.includes('_sts3_')) {
+      if (init?.method === 'PATCH' && ['1-5c', 'sts3'].includes(JSON.parse(String(init.body)).parameters.scenario)) {
         anchorFetchesStarted += 1;
         if (anchorFetchesStarted === 2) resolveBothAnchorsStarted();
         await anchorsGate;
-        anchorAborts.push(Boolean(init?.signal?.aborted));
-        const values = coverageId.includes('_1-5c_') ? [0.5, -9999, 2, 3] : [10, -9999, 20, 42];
-        return new Response(makeTiff(values), { headers: { 'content-type': 'image/tiff' } });
+        anchorAborts.push(Boolean(init.signal?.aborted));
       }
-      return new Response(makeTiff([3, -9999, 1, 2]), { headers: { 'content-type': 'image/tiff' } });
+      return load(input, init);
     }) as typeof fetch;
 
     try {

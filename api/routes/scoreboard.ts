@@ -20,9 +20,11 @@ import { emptyRasterMapResult, rasterMapResult } from '../scoreboard/rasters';
 import { definitionGroupingError, loadScoreboardChart } from '../scoreboard/charts';
 import type { Definition, RasterMapIndicator, Selection } from '../scoreboard/types';
 import {
-  fetchImpactGeoRaster,
+  fetchScoreboardRaster,
+  ImpactGeoConfigurationError,
   ImpactGeoCoverageNotFoundError,
-  type GeoServerConfig,
+  ImpactGeoUpstreamError,
+  scoreboardSpatialConfig,
 } from '../views/impact-geo';
 
 const scoreboard = new Hono<Env>();
@@ -57,19 +59,8 @@ function failure(c: Context<Env>, message: string, reason: unknown) {
   return c.json({ error: message }, 502);
 }
 
-function geoServerConfig(c: Context<Env>): GeoServerConfig | Response {
-  if (!c.env.GEOSERVER_URL) return c.json({ error: 'GEOSERVER_URL is not configured' }, 503);
-  const username = c.env.GEOSERVER_USERNAME || undefined;
-  const password = c.env.GEOSERVER_PASSWORD || undefined;
-  if (Boolean(username) !== Boolean(password)) {
-    return c.json({ error: 'GeoServer username and password must be configured together' }, 503);
-  }
-  return { url: c.env.GEOSERVER_URL, workspace: c.env.GEOSERVER_WORKSPACE || 'provide', username, password };
-}
-
 function validRasterIndicator(indicator: RasterMapIndicator) {
-  return [indicator.indicator, indicator.reference, indicator.time, indicator.spatial]
-    .every((value) => typeof value === 'string' && value.trim().length > 0);
+  return typeof indicator.indicator === 'string' && indicator.indicator.trim().length > 0;
 }
 
 scoreboard.on(['GET', 'POST'], '/definition', async (c) => {
@@ -124,17 +115,20 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
   if (indicator.type === 'raster') {
     if (!country) return c.json({ status: 'unavailable', values: [], metadata: null });
     if (!validRasterIndicator(indicator)) return c.json({ error: 'Invalid scoreboard map configuration' }, 400);
-    const config = geoServerConfig(c);
-    if (config instanceof Response) return config;
+    c.header('cache-control', 'no-store');
+    let config;
+    try {
+      config = scoreboardSpatialConfig(c.env);
+    } catch (reason) {
+      if (reason instanceof ImpactGeoConfigurationError) return c.json({ error: reason.message }, 503);
+      return failure(c, 'Map data unavailable', reason);
+    }
     const resolveRasterScenario = (targetScenario: string, fallbackRasterName?: string) =>
       map.scenarios.find(({ id }) => id === targetScenario)?.rasterName ?? fallbackRasterName ?? targetScenario;
     const loadRaster = async (targetScenario: string, targetYear: number, requestSignal: AbortSignal, fallbackRasterName?: string) => {
-      const raster = await fetchImpactGeoRaster(config, {
+      const raster = await fetchScoreboardRaster(config, {
         indicator: indicator.indicator,
-        geography: country.name,
-        reference: indicator.reference,
-        time: indicator.time,
-        spatial: indicator.spatial,
+        country: country.name,
         scenario: resolveRasterScenario(targetScenario, fallbackRasterName),
         year: targetYear,
       }, fetch, requestSignal);
@@ -162,11 +156,9 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
           JSON.stringify([
             'raster',
             config.url,
-            config.workspace,
+            config.platform,
+            config.hierarchyId,
             indicator.indicator,
-            indicator.reference,
-            indicator.time,
-            indicator.spatial,
             country.name,
             resolveRasterScenario(anchor.scenario, anchor.rasterName),
             kind,
@@ -175,12 +167,35 @@ scoreboard.on(['GET', 'POST'], '/map', async (c) => {
           ]),
         onAnchorError: (anchor, reason) => {
           if (isIgnoredAnchorAbort(reason) || reason instanceof ImpactGeoCoverageNotFoundError) return;
-          console.warn('Scoreboard raster bin anchor unavailable', { sector, indicator: indicator.name, anchor, reasonName: reason instanceof Error ? reason.name : typeof reason });
+          const upstream = reason instanceof ImpactGeoUpstreamError
+            ? { code: reason.code, operation: reason.operation, upstreamStatus: reason.upstreamStatus }
+            : {};
+          console.warn('Scoreboard raster bin anchor unavailable', {
+            sector,
+            indicator: indicator.name,
+            anchor,
+            reasonName: reason instanceof Error ? reason.name : typeof reason,
+            ...upstream,
+          });
         },
       });
       return c.json(binBounds ? { ...result, binBounds } : result);
     } catch (reason) {
-      if (reason instanceof ImpactGeoCoverageNotFoundError) return c.json(emptyRasterMapResult(indicator));
+      if (c.req.raw.signal.aborted) return c.body(null, 499);
+      if (reason instanceof ImpactGeoCoverageNotFoundError) {
+        return c.json(emptyRasterMapResult(indicator));
+      }
+      if (reason instanceof ImpactGeoUpstreamError) {
+        console.error('Map data unavailable', {
+          path: c.req.path,
+          sector: c.req.query('sector'),
+          reasonName: reason.name,
+          code: reason.code,
+          operation: reason.operation,
+          upstreamStatus: reason.upstreamStatus,
+        });
+        return c.json({ error: 'Map data unavailable' }, reason.code === 'MAP_TIMEOUT' ? 504 : 502);
+      }
       return failure(c, 'Map data unavailable', reason);
     }
   }

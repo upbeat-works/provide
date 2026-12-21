@@ -24,7 +24,7 @@ const gridResolution = (grid) => {
  * differently — a raster's
  * facets sit on its definition, a choropleth's are encoded in the variable name
  * — so each is read where it actually lives. Both are already prose: a raster's
- * facets are slugified at the GeoServer boundary (`coverageIdSegment`), not in
+ * facets are slugified at the scse-spatial boundary (`coverageIdSegment`), not in
  * the config, so they are displayed exactly as the sector JSON names them.
  */
 export function layerInfo({ definition = {}, metadata = null, grid = null, level = definition.level } = {}) {

@@ -38,8 +38,9 @@ describe('map embed links', () => {
     expect(parseMapEmbed(linkFor(definition)).definition.name).toBe('Heat, extreme | 1 in 10 years');
   });
 
-  test('keeps a one-colour ramp a list', () => {
-    expect(parseMapEmbed(linkFor({ ...choropleth, colorRamp: ['#bd0026'] })).definition.colorRamp).toEqual(['#bd0026']);
+  test.each([1, 24])('keeps the colours in a custom ramp of length %i', (length) => {
+    const colorRamp = Array.from({ length }, (_, i) => `#bd00${i.toString(16).padStart(2, '0')}`);
+    expect(parseMapEmbed(linkFor({ ...choropleth, colorRamp })).definition.colorRamp).toEqual(colorRamp);
   });
 
   test("carries a raster map's scenario layer, and only for a raster", () => {

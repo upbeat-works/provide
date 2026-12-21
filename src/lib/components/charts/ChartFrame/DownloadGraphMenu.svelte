@@ -14,6 +14,7 @@
   export let width = 1000;
   export let processingIntensity = 1;
   export let embedUid;
+  export let kind = 'chart';
   export let formats = ['png', 'pdf'];
 
   const STATUS_IDLE = 'STATUS_IDLE';
@@ -92,8 +93,6 @@
 
   $: screenshotUrl = buildScreenshotUrl(format, width, processingIntensity, graphUrl);
 
-  //$: console.log({ graphUrl, screenshotUrl });
-
   $: isDownloadAvailable = graphUrl && screenshotUrl && screenshotName;
 
   $: downloadImage = async () => {
@@ -119,11 +118,11 @@
 
   $: switch (status) {
     case STATUS_IDLE:
-      label = `Download graph as ${format} file`;
+      label = `Download ${kind} as ${format} file`;
       isDisabled = false;
       break;
     case STATUS_LOADING:
-      label = 'Generating graph file';
+      label = `Generating ${kind} file`;
       isDisabled = true;
       break;
     case STATUS_ERROR:
@@ -139,7 +138,7 @@
 </script>
 
 {#if isDownloadAvailable || embedLink}
-  <PopoverButton label={isDownloadAvailable ? 'Download graph' : 'Embed graph'}>
+  <PopoverButton label={isDownloadAvailable ? `Download ${kind}` : `Embed ${kind}`}>
     <div class="max-w-xs px-3 py-3 flex gap-y-4 flex-col">
       {#if isDownloadAvailable}
         <div class="flex gap-2 items-center">

@@ -22,7 +22,7 @@ You need an editor account on the CMS and these values for each chart:
 
 - **Embed link (Live Chart only).** Set up the chart in the explorer or EU Scoreboard, open its chart menu and click **Copy embed link**. For an EU Scoreboard map, choose the topic, indicator, geography, scenario and year, then click **Copy embed link** on the map's legend card.
 - **Indicator ID and instance (Future Impacts and Avoiding Impacts).** Both must match an indicator in the catalog exactly. Copy them from the explorer page URL (`indicator=` and `instance=`).
-- **Chart images (Future Impacts only).** One PNG per indicator for the change-over-time chart, and one map PNG per indicator and year. Use the explorer's "Download graph" button to export them.
+- **Chart images (Future Impacts only).** One PNG per indicator for the change-over-time chart, and one map PNG per indicator and year. In Explorer, choose "Download chart" or "Download map" to export the image.
 - **Explorer link (optional).** A path starting with `/impacts/explore` or `/impacts/avoid`, copied from the explorer address bar. Drop the domain, so `https://…/impacts/explore?indicator=…` becomes `/impacts/explore?indicator=…`.
 - **The case study's slug.** It must match a city in the geography list. Avoiding Impacts loads its data for that city.
 
@@ -91,7 +91,7 @@ Every embed link points at a stand-alone chart page, `/embed/<chart>`. The Live 
 | `/embed/impact-geo` | Impact map | the above plus `year` |
 | `/embed/unavoidable-risk` | Unavoidable risk by warming level | the above plus `threshold` |
 | `/embed/chart` | Chart defined by a schema | `chart[...]` (definition fields encoded with `qs.stringify`), `instance`, `scenario`, `region`, `year` |
-| `/embed/map` | EU Scoreboard map defined by a schema | `map[...]` (one map indicator, encoded with `qs.stringify`), `scenario`, `region`, `year`; `rasterScenario` for raster maps |
+| `/embed/map` | EU Scoreboard map defined by a schema | `map[...]` (one map indicator, encoded with `qs.stringify`), `scenario`, `region`, `year` and optional [raster names](chart-config.md#embed-a-map) for the selection and colour bounds |
 
 Add `static=true` to hide the controls. Schema embeds are documented in the chart reference: [charts](chart-config.md#embed-a-chart) and [maps](chart-config.md#embed-a-map).
 

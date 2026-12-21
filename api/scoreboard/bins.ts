@@ -305,7 +305,7 @@ export function createBinAnchorCache({
   };
 }
 
-const defaultAnchorCache = createBinAnchorCache();
+const defaultAnchorCache = /* @__PURE__ */ createBinAnchorCache();
 
 // Test seam: clears cached bin anchor scalars so tests start from a cold cache.
 export function __resetBinAnchorCache(): void {

@@ -90,8 +90,8 @@ describe('warming graph embed', () => {
     const source = render(Fixture);
 
     await expectRenderedEnsemble();
-    await fireEvent.click(screen.getByRole('button', { name: 'Download graph' }));
-    const download = await screen.findByRole('button', { name: 'Download graph as png file' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Download chart' }));
+    const download = await screen.findByRole('button', { name: 'Download chart as png file' });
     const graphUrl = new URL(download.dataset.graph);
 
     expect(graphUrl.pathname).toBe('/embed/unavoidable-risk');
