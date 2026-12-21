@@ -1,0 +1,47 @@
+{
+  "Overview": {
+    "Eyebrow": "Scoreboard",
+    "Heading": "What the scoreboard shows",
+    "Description": "A single, comparable picture of climate risk across Europe. Countries are ranked for the hazard, scenario and year you select, so the view answers one question: where is risk highest?"
+  },
+  "Method": {
+    "Eyebrow": "Method",
+    "Heading": "How the score is built",
+    "Description": "Each country receives a composite score from 0 to 100 for the selected hazard. The score combines that hazard's underlying indicators into one number so countries can be placed on the same scale.",
+    "NoteTitle": "Scores and indicator values are different scales",
+    "NoteText": "The 0–100 score only exists here. Under Explore indicators you see raw values in each indicator's own unit. The two are not directly comparable."
+  },
+  "Scenarios": {
+    "Eyebrow": "Pathways",
+    "Heading": "Scenarios explained",
+    "Description": "Every view is tied to one scenario. Switching scenario changes the assumptions about future emissions, not the way the score is calculated.",
+    "Reference": {
+      "Tag": "Reference",
+      "Title": "2020 climate policies",
+      "Description": "Where the climate policies in force in 2020 lead if nothing further changes. The comparison case for every other pathway."
+    },
+    "Low": {
+      "Tag": "Low",
+      "Title": "SSP1-2.6",
+      "Description": "Strong, early mitigation. Emissions fall quickly from the 2020s and warming is held close to the Paris range."
+    },
+    "Mid": {
+      "Tag": "Mid",
+      "Title": "SSP2-4.5",
+      "Description": "Middle of the road. Emissions peak around mid-century, then decline slowly. Current trends extended."
+    },
+    "High": {
+      "Tag": "High",
+      "Title": "SSP5-8.5",
+      "Description": "Fossil-fuelled development. The highest pathway, used as an upper bound rather than a likely future."
+    }
+  },
+  "MoreData": {
+    "Eyebrow": "Indicators",
+    "IndexLabel": "More data available",
+    "Heading": "{hazard} indicators for Europe and individual countries",
+    "Description": "The scoreboard compares countries on one score. To see the indicators behind that score, and how each one changes over time, switch to Explore indicators and choose a country.",
+    "LinkLabel": "Explore {hazard} indicators",
+    "Hint": "or select any country in the ranking to open it directly"
+  }
+}

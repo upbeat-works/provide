@@ -21,38 +21,12 @@
   export let data;
 
   const europeBounds = [-24, 34, 42, 68];
-  const sections = [
-    { slug: 'what-the-scoreboard-shows', title: 'What the scoreboard shows' },
-    { slug: 'how-the-score-is-built', title: 'How the score is built' },
-    { slug: 'scenarios-explained', title: 'Scenarios explained' },
-    { slug: 'indicators', title: 'More data available' },
-  ];
-  const scenarios = [
-    {
-      tag: 'Reference',
-      tagClass: 'bg-grass-100 text-grass-800',
-      title: '2020 climate policies',
-      description: 'Where the climate policies in force in 2020 lead if nothing further changes. The comparison case for every other pathway.',
-    },
-    {
-      tag: 'Low',
-      tagClass: 'bg-sky-200 text-sky-800',
-      title: 'SSP1-2.6',
-      description: 'Strong, early mitigation. Emissions fall quickly from the 2020s and warming is held close to the Paris range.',
-    },
-    {
-      tag: 'Mid',
-      tagClass: 'bg-orange-200 text-orange-800',
-      title: 'SSP2-4.5',
-      description: 'Middle of the road. Emissions peak around mid-century, then decline slowly. Current trends extended.',
-    },
-    {
-      tag: 'High',
-      tagClass: 'bg-[#F7DAD9] text-[#C91C1C]',
-      title: 'SSP5-8.5',
-      description: 'Fossil-fuelled development. The highest pathway, used as an upper bound rather than a likely future.',
-    },
-  ];
+  const tagClasses = {
+    Reference: 'bg-grass-100 text-grass-800',
+    Low: 'bg-sky-200 text-sky-800',
+    Mid: 'bg-orange-200 text-orange-800',
+    High: 'bg-[#F7DAD9] text-[#C91C1C]',
+  };
   const countriesByIso3 = new Map(SCOREBOARD_COUNTRIES.map((country) => [country.iso3, country]));
   const loading = () => ({ status: 'loading', values: [], metadata: null });
   const failed = () => ({ status: 'error', values: [], metadata: null, error: 'Ranking data could not be loaded.' });
@@ -67,6 +41,15 @@
   });
 
   $: hazard = data.scoreboard.sector.label;
+  $: ({ overview, method, scenarios, moreData } = data.scoreboardPage);
+  $: sections = [
+    { slug: 'what-the-scoreboard-shows', title: overview.title },
+    { slug: 'how-the-score-is-built', title: method.title },
+    { slug: 'scenarios-explained', title: scenarios.title },
+    { slug: 'indicators', title: moreData.indexLabel },
+  ];
+  $: indicatorsTitle = moreData.title.replaceAll('{hazard}', () => hazard);
+  $: indicatorsLabel = moreData.linkLabel.replaceAll('{hazard}', () => hazard);
   $: sector = data.scoreboard.sector.uid;
   $: rankingDefinition = data.scoreboard.map?.ranking;
   $: rankingKey = rankingDefinition ? rankingResourceKey(sector, data.selection) : undefined;
@@ -219,35 +202,30 @@
   </svelte:fragment>
 
   <div bind:this={contentRef}>
-    <ScoreboardSection
-      eyebrow="Scoreboard"
-      slug="what-the-scoreboard-shows"
-      title="What the scoreboard shows"
-      description="A single, comparable picture of climate risk across Europe. Countries are ranked for the hazard, scenario and year you select, so the view answers one question: where is risk highest?"
-    />
+    <ScoreboardSection slug="what-the-scoreboard-shows" {...overview} />
 
     <ScoreboardSection
-      eyebrow="Method"
+      eyebrow={method.eyebrow}
       slug="how-the-score-is-built"
-      title="How the score is built"
-      description="Each country receives a composite score from 0 to 100 for the selected hazard. The score combines that hazard's underlying indicators into one number so countries can be placed on the same scale."
+      title={method.title}
+      description={method.description}
     >
       <div class="max-w-3xl rounded bg-theme-50 px-5 py-4">
-        <p class="text-sm font-semibold text-theme-stronger">Scores and indicator values are different scales</p>
-        <p class="mt-1 text-sm text-text-weaker">The 0–100 score only exists here. Under Explore indicators you see raw values in each indicator's own unit. The two are not directly comparable.</p>
+        <p class="text-sm font-semibold text-theme-stronger">{method.noteTitle}</p>
+        <p class="mt-1 text-sm text-text-weaker">{method.noteText}</p>
       </div>
     </ScoreboardSection>
 
     <ScoreboardSection
-      eyebrow="Pathways"
+      eyebrow={scenarios.eyebrow}
       slug="scenarios-explained"
-      title="Scenarios explained"
-      description="Every view is tied to one scenario. Switching scenario changes the assumptions about future emissions, not the way the score is calculated."
+      title={scenarios.title}
+      description={scenarios.description}
     >
       <div class="grid max-w-3xl gap-4 sm:grid-cols-2">
-        {#each scenarios as { tag, tagClass, title, description }}
+        {#each scenarios.cards as { key, tag, title, description }}
           <div class="flex flex-col gap-2 rounded border border-contour-weakest p-5">
-            <span class="self-start rounded-sm px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide {tagClass}">{tag}</span>
+            <span class="self-start rounded-sm px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide {tagClasses[key]}">{tag}</span>
             <h3 class="text-lg leading-tight text-theme-stronger">{title}</h3>
             <p class="text-sm leading-relaxed text-text-weaker">{description}</p>
           </div>
@@ -256,10 +234,10 @@
     </ScoreboardSection>
 
     <ScoreboardSection
-      eyebrow="Indicators"
+      eyebrow={moreData.eyebrow}
       slug="indicators"
-      title={`${hazard} indicators for Europe and individual countries`}
-      description="The scoreboard compares countries on one score. To see the indicators behind that score, and how each one changes over time, switch to Explore indicators and choose a country."
+      title={indicatorsTitle}
+      description={moreData.description}
       divider={false}
     >
       <ul class="flex max-w-3xl flex-wrap gap-2">
@@ -282,8 +260,8 @@
       {/if}
 
       <div class="mt-4 flex flex-wrap items-center gap-4">
-        <Button href={indicatorsHref}>Explore {hazard} indicators <LinkArrow /></Button>
-        <p class="text-sm text-text-weaker">or select any country in the ranking to open it directly</p>
+        <Button href={indicatorsHref}>{indicatorsLabel} <LinkArrow /></Button>
+        <p class="text-sm text-text-weaker">{moreData.hint}</p>
       </div>
     </ScoreboardSection>
   </div>

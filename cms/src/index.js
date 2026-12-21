@@ -4,6 +4,7 @@ const { seedLandingAnalysisCards } = require('./api/landing-analysis-card/lib/se
 const { seedLandingAnalysisImages } = require('./api/landing-analysis-card/lib/images');
 const { seedFeatureFlags } = require('./api/feature-flag/lib/seed');
 const { seedLandingProjectPages } = require('./api/landing-project-page/lib/seed');
+const { seedEuScoreboardPage } = require('./api/eu-scoreboard-page/lib/seed');
 const { CMS_LOCALE, mergeEnglishLocales } = require('./lib/english-locale');
 
 module.exports = {
@@ -13,5 +14,6 @@ module.exports = {
     await seedLandingAnalysisImages(strapi);
     await seedFeatureFlags(strapi, (message) => strapi.log.info(`[feature-flag] ${message}`));
     await seedLandingProjectPages(strapi, [CMS_LOCALE], (message) => strapi.log.info(`[landing-project-page] ${message}`));
+    await seedEuScoreboardPage(strapi, (message) => strapi.log.info(`[eu-scoreboard-page] ${message}`));
   },
 };
