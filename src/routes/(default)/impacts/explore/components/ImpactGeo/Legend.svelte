@@ -7,6 +7,7 @@
 
   export let scale;
   export let unit;
+  export let caption = undefined;
   export let hasUrbanBoundary;
   const theme = getContext('theme');
 
@@ -64,10 +65,13 @@
   }
 </script>
 
-<div class="flex flex-col gap-3">
+<div class="flex flex-col gap-1.5">
+  {#if caption}
+    <p class="text-xs font-medium text-contour-weak leading-tight">{caption}</p>
+  {/if}
   <div class="flex items-center">
     <span class="text-xs text-contour-weak leading-3 text-end">Below<br /><span class="text-contour-base font-bold">{min}</span></span>
-    <div class="w-40 h-[20px] mx-2" bind:clientWidth={width} bind:clientHeight={height}>
+    <div class="relative w-40 h-[20px] mx-2" bind:clientWidth={width} bind:clientHeight={height}>
       <canvas bind:this={canvas} {width} {height} />
       <div class="ticks">
         <span

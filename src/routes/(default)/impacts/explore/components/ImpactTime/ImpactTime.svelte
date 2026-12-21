@@ -5,6 +5,7 @@
   import { onDestroy } from 'svelte';
   import { fetchData } from '$lib/api/api';
   import { formatValue } from '$lib/utils/formatting';
+  import { formatMetadataList, timingDescription } from '$lib/charts/explorer-context.js';
   import ChartFrame from '$lib/components/charts/ChartFrame/ChartFrame.svelte';
   import ImpactTimeChart from './ImpactTimeChart.svelte';
   import Message from '$lib/components/ui/Message.svelte';
@@ -45,7 +46,7 @@
     .domain(colorMarkers)
     .range(range(0, 1, 1 / colorMarkers.length));
 
-  $: process = ({ impactTimeData }, { scenarios, urlParams, indicator = {}, geography, indicatorLabel }) => {
+  $: process = ({ impactTimeData }, { scenarios, urlParams, indicator = {}, geography, indicatorLabel, parameters: selectedParameters }) => {
     const { instance } = indicator;
     const MODEL = KEY_MODEL;
     const SOURCE = KEY_SOURCE;
@@ -91,14 +92,30 @@
 
     const hasSingleScenario = impactTimeData.length === 1;
     const first = impactTime[0] ?? {};
+    const reference = selectedParameters?.reference ?? urlParams?.reference;
+    const time = selectedParameters?.time ?? urlParams?.time;
+    const spatial = selectedParameters?.spatial ?? urlParams?.spatial;
     const chartInfo = [
-      { label: 'Model', value: first.model },
-      { label: 'Source', value: first.source },
+      { label: 'Model', value: formatMetadataList(first.model) ?? formatMetadataList(indicator.models) },
+      { label: 'Source', value: formatMetadataList(first.source) ?? formatMetadataList(indicator.sources) },
+      { label: 'Reference period', value: reference },
+      { label: 'Time', value: time },
+      { label: 'Spatial basis', value: spatial },
       {
         label: 'Time resolution',
         value: first.yearStep ? `${first.yearStep} years` : undefined,
       },
-    ];
+    ].filter(({ value }) => value !== undefined && value !== '');
+
+    const generatedDescription = first.description
+      ? undefined
+      : timingDescription({
+          indicator: indicator.label ?? indicatorLabel?.label ?? indicatorLabel,
+          geography: geography?.label ?? geography?.uid,
+          reference,
+          time,
+          spatial,
+        });
 
     const dataDownloadOptions = [
       {
@@ -134,7 +151,8 @@
     return {
       impactTime,
       title: first.title,
-      description: first.description,
+      description: first.description || (generatedDescription ? '{{generatedDescription}}' : undefined),
+      generatedDescription,
       // Natural-language unit from the ixmp4 data (response), not curation. The
       // string is both the id and its display label (e.g. "°C").
       unit: unit ? { uid: unit, label: unit } : undefined,
@@ -172,7 +190,7 @@
       graphDownloadParams={asyncProps.graphDownloadParams}
       chartUid={END_IMPACT_TIME}
       chartInfo={asyncProps.chartInfo}
-      templateProps={props}
+      templateProps={{ ...props, generatedDescription: asyncProps.generatedDescription }}
       staticMode={context.static}
     >
       {#if asyncProps.impactTime.length}

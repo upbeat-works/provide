@@ -86,3 +86,32 @@ test('keeps a known median when the lower or upper bound is missing', async () =
   expect(tooltip.textContent).toContain('19');
   expect(tooltip.textContent).toContain('2050');
 });
+
+test('describes the selected reference period when the API response omits a description', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({
+    title: 'Mean Temperature',
+    description: '',
+    unit: '°C',
+    yearStart: 2030,
+    yearStep: 10,
+    data: { baseline: [[0, 1, 2], [1, 2, 3]] },
+  })));
+  render(ImpactTime, {
+    chartContext: {
+      view: { status: 'ready' },
+      geography: { uid: 'Cameroon', label: 'Cameroon' },
+      indicator: { uid: 'Mean Temperature', label: 'Mean Temperature', models: ['MESMER'] },
+      indicatorLabel: { label: 'Mean Temperature' },
+      parameters: { reference: '2011-2020 (Present Day)', time: 'Annual', spatial: 'Area' },
+      scenarios: [baseline],
+      static: true,
+    },
+  });
+
+  await screen.findByText(
+    'Projected change in Mean Temperature for Cameroon, relative to 2011-2020 (Present Day) — 5th–95th percentile range and median, Annual, Area.'
+  );
+  expect(screen.getByText('Reference period')).toBeTruthy();
+  expect(screen.getByText('2011-2020 (Present Day)')).toBeTruthy();
+  expect(screen.getByText('MESMER')).toBeTruthy();
+});

@@ -21,6 +21,7 @@
   export let geoShape;
   export let colorScale;
   export let unit;
+  export let legendCaption = undefined;
   export let isProcessing;
   export let showSatellite;
   export let geographyType;
@@ -206,7 +207,7 @@
 
 <div class={`${aspectRatio} flex cols-${geoData.length} gap-x-[1px] animate-defer-visibility relative rounded border border-contour-weakest`}>
   <div class="flex items-center absolute bottom-2 right-2 py-2 px-2 bg-surface-base z-10 shadow-sm rounded-sm">
-    <Legend {unit} scale={colorScale} hasUrbanBoundary={showSatellite && isUrban} />
+    <Legend {unit} scale={colorScale} caption={legendCaption} hasUrbanBoundary={showSatellite && isUrban} />
   </div>
   {#if ![STATUS_FINISHED, STATUS_IDLE].includes(workerStatus)}
     <div class="rounded flex items-center justify-center absolute top-0 left-0 w-full h-full py-2 px-2 bg-surface-base z-10">

@@ -4,7 +4,7 @@
 
 <!-- svelte-ignore a11y-structure -->
 <figcaption class="my-3">
-  <dl class="flex gap-4">
+  <dl class="flex flex-wrap gap-x-4 gap-y-1">
     {#each items as item}
       <div class="flex text-sm">
         <dt class="font-bold mr-1">{item.label}</dt>
