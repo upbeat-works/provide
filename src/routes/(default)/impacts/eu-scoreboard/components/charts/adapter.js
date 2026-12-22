@@ -78,15 +78,17 @@ function infoFor(definition) {
   return info;
 }
 
-function unitsFor(definition) {
-  return [
-    ...new Set(
-      seriesDefinitions(definition)
-        .flatMap((entry) => Object.values(entry))
-        .map(({ unit }) => unit)
-        .filter(Boolean)
-    ),
-  ];
+function completeBox(entry) {
+  return [entry?.value, entry?.whiskerLow, entry?.whiskerHigh].every(Number.isFinite);
+}
+
+function unitsFor(definition, data) {
+  const boxPlot = definition.chartType === 'box_plot';
+  const units = seriesDefinitions(definition).flatMap((entry, index) => {
+    if (boxPlot && !completeBox(data[index])) return [];
+    return Object.values(entry).map(({ unit }) => unit || undefined);
+  });
+  return [...new Set(boxPlot ? units : units.filter(Boolean))];
 }
 
 function bubbleUnitsMatch(definition) {
@@ -192,7 +194,7 @@ function stackedBarProps(definition, data, selection) {
           return stackedRow({ uid: `${group.uid}-${name}`, label: `${group.label} — ${name}` }, indices.map((index) => entry.series[index]), layers);
         });
       });
-  } else if (definition.data.bars) {
+  } else if (definition.data.bars && definition.chartType !== 'box_plot') {
     rows = barSeriesIndices(definition.data).map((indices, index) => {
       const name = definition.data.bars[index];
       return stackedRow({ uid: name, label: name }, indices.map((index) => data[index]), layers);
@@ -227,44 +229,28 @@ function stackedBarProps(definition, data, selection) {
   };
 }
 
-// The box and its median are what a box plot is; whiskers are drawn only when
-// the definition names them. A row short of any role it draws is left out
-// rather than drawn with a missing edge.
-const BOX_ROLES = ['median', 'boxLow', 'boxHigh'];
-const WHISKER_ROLES = ['whiskerLow', 'whiskerHigh'];
-// Read off the theme's blue ramp, as the stacks are: a pale box so the median
-// line across it is what the eye lands on.
-const BOX_FILL = colorTokens.theme['200'];
-const BOX_STROKE = colorTokens.theme['800'];
-
-function boxPlotProps(definition, data, selection) {
-  const [entry] = seriesDefinitions(definition);
-  const roles = entry.whiskerLow ? [...BOX_ROLES, ...WHISKER_ROLES] : BOX_ROLES;
-  const groupBy = definition.data.groupBy;
-  const entries = isGrouped(groupBy)
-    ? data.map((group) => ({ group: groupFor(group, groupBy), values: group.series?.[0] }))
-    : [{ group: selection?.region, values: data[0] }];
-  const rows = entries.flatMap(({ group, values }) => {
-    if (!values || roles.some((role) => !Number.isFinite(values[role]))) return [];
-    return [{ uid: group?.uid ?? 'selection', label: group?.label ?? 'Selected region', ...Object.fromEntries(roles.map((role) => [role, values[role]])) }];
+function boxPlotProps(definition, data) {
+  const { bars, value, whiskerLow, whiskerHigh } = definition.data;
+  const rows = data.flatMap((entry, index) => {
+    if (!completeBox(entry)) return [];
+    return [{ uid: bars[index], label: bars[index], ...entry }];
   });
-  const unit = roleReference(definition, 'median')?.unit;
-  const span = (low, high) => `${variableLabel(entry[low])} – ${variableLabel(entry[high])}`;
+  const values = rows.flatMap((row) => [row.value, row.whiskerLow, row.whiskerHigh]);
+  const unit = unitsFor(definition, data)[0];
+  const fill = colorTokens.theme['500'];
+  const stroke = colorTokens.theme['900'];
   return {
     rows,
+    labels: { value, whiskerLow, whiskerHigh },
     legend: [
-      { uid: 'box', label: span('boxLow', 'boxHigh'), color: BOX_FILL },
-      { uid: 'median', label: variableLabel(entry.median), color: BOX_STROKE, variant: 'line' },
-      ...(entry.whiskerLow ? [{ uid: 'whiskers', label: `Whiskers: ${span('whiskerLow', 'whiskerHigh')}`, variant: 'note' }] : []),
+      { uid: 'value', label: value, color: fill },
+      { uid: 'range', label: `${whiskerLow} – ${whiskerHigh}`, color: stroke, variant: 'line' },
     ],
-    labels: Object.fromEntries(roles.map((role) => [role, variableLabel(entry[role])])),
-    // The axis names the quantity, not the percentile the median happens to be.
-    xLabel: axisLabel({ variable: entry.median.variable }, unit),
-    xDomain: paddedDomain(rows.flatMap((row) => roles.map((role) => row[role])), 0.06, 0.06),
+    yLabel: unit,
+    yDomain: paddedDomain([0, ...values], Math.min(...values) < 0 ? 0.06 : 0, 0.08),
     unit,
-    fill: BOX_FILL,
-    stroke: BOX_STROKE,
-    height: barHeight(rows),
+    fill,
+    stroke,
   };
 }
 
@@ -340,7 +326,7 @@ export function adaptChartResult(result, selection = {}, { colorFor } = {}) {
   }
   if (!Array.isArray(definitions)) return { ...base, status: 'error', error: 'Chart data configuration is invalid.' };
   const groupBy = definition.data.groupBy;
-  if (definition.data.bars) {
+  if (definition.data.bars && definition.chartType !== 'box_plot') {
     if (definition.chartType !== 'stacked_bar' || (groupBy !== undefined && groupBy !== 'region')) return { ...base, status: 'error', error: 'Named bars and stacks require a stacked bar chart grouped by region or ungrouped.' };
     try {
       barSeriesIndices(definition.data);
@@ -350,10 +336,10 @@ export function adaptChartResult(result, selection = {}, { colorFor } = {}) {
   }
   if (groupBy !== undefined && !isGrouped(groupBy)) return { ...base, status: 'error', error: `Unsupported chart grouping: ${groupBy}` };
   const pointChart = definition.chartType === 'bubble' || definition.chartType === 'scatter';
-  if (isGrouped(groupBy) && definition.chartType !== 'stacked_bar' && definition.chartType !== 'box_plot' && !pointChart && !(groupBy === 'region' && ['line', 'line_with_range'].includes(definition.chartType))) {
+  if (isGrouped(groupBy) && definition.chartType !== 'stacked_bar' && !pointChart && !(groupBy === 'region' && ['line', 'line_with_range'].includes(definition.chartType))) {
     return { ...base, status: 'error', error: `${groupBy} grouping is not supported for ${definition.chartType}.` };
   }
-  if (!pointChart && unitsFor(definition).length > 1) {
+  if (!pointChart && unitsFor(definition, data).length > 1) {
     return { ...base, status: 'error', error: 'Chart series must use the same unit.' };
   }
   if (pointChart && !bubbleUnitsMatch(definition)) {
@@ -374,7 +360,7 @@ export function adaptChartResult(result, selection = {}, { colorFor } = {}) {
   if (definition.chartType === 'line' || definition.chartType === 'line_with_range') props = lineProps(definition, data, colorFor);
   if (definition.chartType === 'stacked_bar') props = stackedBarProps(definition, data, selection);
   if (pointChart) props = bubbleProps(definition, data);
-  if (definition.chartType === 'box_plot') props = boxPlotProps(definition, data, selection);
+  if (definition.chartType === 'box_plot') props = boxPlotProps(definition, data);
   if (!props) return { ...base, status: 'error', error: `Unsupported chart type: ${definition.chartType}` };
   if ((definition.chartType === 'stacked_bar' && !props.rows.some(({ values }) => values.length)) || (pointChart && !props.points.length) || (definition.chartType === 'box_plot' && !props.rows.length)) return { ...base, status: 'empty' };
   const selectedYear = Number(selection?.year?.uid ?? selection?.year);

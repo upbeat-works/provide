@@ -142,9 +142,10 @@
           "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile",
           "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|95th Percentile"
         ],
-        "median": "50th Percentile",
-        "boxLow": "5th Percentile",
-        "boxHigh": "95th Percentile"
+        "bars": ["Maximum Air Temperature"],
+        "value": "50th Percentile",
+        "whiskerLow": "5th Percentile",
+        "whiskerHigh": "95th Percentile"
       }
     }
   ]

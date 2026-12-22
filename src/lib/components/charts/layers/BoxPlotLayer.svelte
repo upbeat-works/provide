@@ -1,44 +1,34 @@
 <script>
   import { getContext } from 'svelte';
   import tooltip from '$lib/utils/tooltip';
-
-  // Horizontal box plots: one band per row. A row carries its values —
-  // `{ median, boxLow, boxHigh }`, and `whiskerLow`/`whiskerHigh` when it has
-  // whiskers — so the layer only scales them. A row's `popoverContent` is its
-  // tooltip, shown over the whole box and whiskers.
-  const { data, xScale, yGet, yScale } = getContext('LayerCake');
+  import AxisX from '../axes/AxisX.svelte';
 
   export let fill;
   export let stroke;
 
-  $: bandwidth = typeof $yScale.bandwidth === 'function' ? $yScale.bandwidth() : 0;
+  const { data, xScale, yScale } = getContext('LayerCake');
 
-  $: boxes = $data.map((row) => {
-    const top = $yGet(row);
-    const whiskers = Number.isFinite(row.whiskerLow) && Number.isFinite(row.whiskerHigh);
-    return {
-      uid: row.uid,
-      popoverContent: row.popoverContent,
-      top,
-      middle: top + bandwidth / 2,
-      left: $xScale(row.boxLow),
-      right: $xScale(row.boxHigh),
-      median: $xScale(row.median),
-      whiskers: whiskers ? [$xScale(row.whiskerLow), $xScale(row.whiskerHigh)] : undefined,
-    };
-  });
+  $: width = Math.min(64, $xScale.bandwidth());
+  $: cap = Math.min(7, width / 4);
+  $: baseline = $yScale(0);
+  $: labels = $xScale.domain();
+  $: prefix = labels[0]?.match(/^(.+\s)\d+$/)?.[1];
+  $: shorten = prefix && labels.every((label) => label.startsWith(prefix) && /^\d+$/.test(label.slice(prefix.length)));
+  $: tick = (label) => shorten ? label.slice(prefix.length) : label;
+  $: spacing = Math.max(38, ...labels.map((label) => tick(label).length * 7 + 10));
+  $: stride = Math.max(1, Math.ceil(spacing / $xScale.step()));
+  $: ticks = labels.filter((_, i) => i % stride === 0);
 </script>
 
-{#each boxes as { uid, popoverContent, top, middle, left, right, median, whiskers } (uid)}
-  <g use:tooltip={{ content: popoverContent, allowHTML: true }}>
-    {#if whiskers}
-      <line x1={whiskers[0]} x2={left} y1={middle} y2={middle} {stroke} stroke-width="1.5" />
-      <line x1={right} x2={whiskers[1]} y1={middle} y2={middle} {stroke} stroke-width="1.5" />
-      {#each whiskers as x}
-        <line x1={x} x2={x} y1={top + bandwidth / 4} y2={top + (bandwidth * 3) / 4} {stroke} stroke-width="1.5" />
-      {/each}
-    {/if}
-    <rect x={left} y={top} width={Math.max(0, right - left)} height={bandwidth} {fill} {stroke} stroke-width="1" />
-    <line x1={median} x2={median} y1={top} y2={top + bandwidth} {stroke} stroke-width="3" />
+<AxisX {ticks} formatTick={tick} showTickLines={false} minTickSpace={0} />
+{#each $data as row (row.uid)}
+  {@const middle = $xScale(row.label) + $xScale.bandwidth() / 2}
+  {@const end = $yScale(row.value)}
+  {@const low = $yScale(row.whiskerLow)}
+  {@const high = $yScale(row.whiskerHigh)}
+  <g use:tooltip={{ content: row.popoverContent, allowHTML: true }}>
+    <rect x={middle - width / 2} y={Math.min(end, baseline)} {width} height={Math.abs(end - baseline)} {fill} />
+    <path d="M{middle},{low} V{high} M{middle - cap},{low} h{2 * cap} M{middle - cap},{high} h{2 * cap}" {stroke} stroke-width="1.5" />
+    <rect x={$xScale(row.label)} y={Math.min(high, low, end, baseline) - 3} width={$xScale.bandwidth()} height={Math.max(high, low, end, baseline) - Math.min(high, low, end, baseline) + 6} fill="transparent" />
   </g>
 {/each}

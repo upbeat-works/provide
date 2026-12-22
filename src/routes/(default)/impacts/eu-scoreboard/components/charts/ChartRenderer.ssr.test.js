@@ -36,14 +36,15 @@ describe('chart renderer', () => {
     const ref = (n) => ({ variable: variable(n), model: 'Model', unit: '°C', label: `${n} Percentile` });
     const result = {
       status: 'ready',
-      definition: { chartId: 'spread', chartType: 'box_plot', data: { variables: ['5th', '50th', '95th'].map(variable), median: '50th Percentile', boxLow: '5th Percentile', boxHigh: '95th Percentile' } },
-      series: [{ median: ref('50th'), boxLow: ref('5th'), boxHigh: ref('95th') }],
-      data: [{ median: 30, boxLow: 28, boxHigh: 33 }],
+      definition: { chartId: 'spread', chartType: 'box_plot', data: { variables: ['5th', '50th', '95th'].map(variable), bars: ['Temperature'], value: '50th Percentile', whiskerLow: '5th Percentile', whiskerHigh: '95th Percentile' } },
+      series: [{ value: ref('50th'), whiskerLow: ref('5th'), whiskerHigh: ref('95th') }],
+      data: [{ value: 30, whiskerLow: 28, whiskerHigh: 33 }],
     };
     const { html } = fixture.default.render({ result });
     expect(html).toMatch(/<figure\b/);
     expect(html).toContain('5th Percentile – 95th Percentile');
-    expect(html).toContain('Temperature (°C)');
+    expect(html).toContain('50th Percentile');
+    expect(html).toContain('°C');
     expect(html).not.toMatch(/role="alert"/);
   });
   test('renders ready results through the chart component', async () => {

@@ -2,7 +2,6 @@
   import { LayerCake, Svg } from 'layercake';
   import { scaleBand } from 'd3-scale';
   import { filterTicksForDecimals, findDecimalsForDistinctValues, formatCompact, formatValue } from '$lib/utils/formatting';
-  import AxisX from '$lib/components/charts/axes/AxisX.svelte';
   import AxisY from '$lib/components/charts/axes/AxisY.svelte';
   import BoxPlotLayer from '$lib/components/charts/layers/BoxPlotLayer.svelte';
   import ChartFigure from './ChartFigure.svelte';
@@ -13,8 +12,8 @@
   export let rows = [];
   export let legend = [];
   export let labels = {};
-  export let xLabel = undefined;
-  export let xDomain = undefined;
+  export let yLabel = undefined;
+  export let yDomain = undefined;
   export let unit = undefined;
   export let fill;
   export let stroke;
@@ -26,17 +25,8 @@
   // Unset, the fewest decimals that keep distinct values distinct are used.
   export let decimals = undefined;
 
-  // Row names are drawn leftwards from the plot's edge, so the gutter is sized
-  // to the longest one — the same measure the stacked bars use.
-  const LABEL_GAP = 14;
-  const CHAR_WIDTH = 6.8;
-  const MIN_GUTTER = 72;
-  const MAX_GUTTER = 220;
-
-  $: yDomain = rows.map(({ label }) => label);
-  $: longestLabel = Math.max(0, ...yDomain.map((label) => String(label ?? '').length));
-  $: gutter = Math.min(MAX_GUTTER, Math.max(MIN_GUTTER, Math.ceil(longestLabel * CHAR_WIDTH) + LABEL_GAP + 6));
-  $: padding = { top: 4, right: 16, bottom: 28, left: gutter };
+  $: xDomain = rows.map(({ label }) => label);
+  const padding = { top: 10, right: 24, bottom: 30, left: 60 };
 
   $: valueDecimals = decimals ?? findDecimalsForDistinctValues(
     rows.flatMap((row) => Object.keys(labels).map((role) => row[role])),
@@ -51,30 +41,27 @@
     decimals !== undefined
       ? formatValue(d, unit, { decimals, addSuffix: false })
       : formatCompact(d, unit);
-  $: filterTickX = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit, formatTick }) : undefined;
-
-  const rangeRow = (row, low, high, format) =>
-    Number.isFinite(row[low]) && Number.isFinite(row[high])
-      ? renderTemplate(rangeRowTemplate, { rangeLabel: `${labels[low]} – ${labels[high]}`, range: `${format(row[low])} – ${format(row[high])}` })
-      : '';
+  $: filterTicks = decimals !== undefined ? (vals) => filterTicksForDecimals(vals, decimals, { unit, formatTick }) : undefined;
 
   $: tooltipRows = rows.map((row) => ({
     ...row,
     popoverContent: renderTemplate(popoverTemplate, {
       label: row.label,
-      formattedMedian: `${format(row.median)}${unit ? ` ${unit}` : ''}`,
-      medianLabel: labels.median ?? '',
-      rangeRows: rangeRow(row, 'boxLow', 'boxHigh', format) + rangeRow(row, 'whiskerLow', 'whiskerHigh', format),
+      formattedValue: `${format(row.value)}${unit ? ` ${unit}` : ''}`,
+      valueLabel: labels.value,
+      rangeRows: renderTemplate(rangeRowTemplate, {
+        rangeLabel: `${labels.whiskerLow} – ${labels.whiskerHigh}`,
+        range: `${format(row.whiskerLow)} – ${format(row.whiskerHigh)}`,
+      }),
     }),
   }));
 </script>
 
-<ChartFigure {legend} {xLabel} {height} {...$$restProps}>
+<ChartFigure {legend} {yLabel} {height} {...$$restProps}>
   <div class="h-full w-full animate-defer-visibility">
-    <LayerCake {padding} x="median" y="label" data={tooltipRows} {xDomain} {yDomain} yScale={scaleBand().paddingInner(0.32).paddingOuter(0.1)}>
+    <LayerCake {padding} x="label" y="value" data={tooltipRows} {xDomain} {yDomain} xScale={scaleBand().padding(0.1)}>
       <Svg>
-        <AxisX ticks={6} {formatTick} filterTicks={filterTickX} snapTicks={true} />
-        <AxisY showTickLines={false} labelX={LABEL_GAP} tickClass="fill-theme-stronger text-xs font-bold" />
+        <AxisY ticks={6} {formatTick} {filterTicks} />
         <BoxPlotLayer {fill} {stroke} />
       </Svg>
     </LayerCake>

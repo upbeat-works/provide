@@ -20,6 +20,21 @@ export function chartSeries(data: Definition['data'], chartType: string): ChartS
     if (!name || matches.length !== 1) throw new Error(`Role "${name ?? ''}" must match exactly one variable as a whole subsegment.`);
     return reference(matches[0], name, role);
   };
+  if (chartType === 'box_plot') {
+    const { bars, variables, value, whiskerLow, whiskerHigh } = data;
+    const roles = [value, whiskerLow, whiskerHigh];
+    const validNames = (names: unknown): names is string[] =>
+      Array.isArray(names) && names.length > 0 && names.every((name) => typeof name === 'string' && name.trim()) && new Set(names).size === names.length;
+    if (!validNames(bars) || !validNames(roles)) {
+      throw new Error('Box plots need distinct bars and distinct value, whiskerLow and whiskerHigh names.');
+    }
+    const indices = barSeriesIndices({ variables, bars, stacks: roles });
+    return indices.map(([center, low, high]) => ({
+      value: reference(variables[center], value, 'value'),
+      whiskerLow: reference(variables[low], whiskerLow, 'whiskerLow'),
+      whiskerHigh: reference(variables[high], whiskerHigh, 'whiskerHigh'),
+    }));
+  }
   if (data.bars) {
     if (chartType !== 'stacked_bar' || (data.groupBy !== undefined && data.groupBy !== 'region') || !data.stacks) {
       throw new Error('Named bars require stacks and a stacked bar chart grouped by region or ungrouped.');
@@ -37,14 +52,8 @@ export function chartSeries(data: Definition['data'], chartType: string): ChartS
     }
     return data.variables.map((variable) => ({ segment: reference(variable, undefined, 'segment') }));
   }
-  let roles: Array<'line' | 'rangeLow' | 'rangeHigh' | 'x' | 'y' | 'size' | 'median' | 'boxLow' | 'boxHigh' | 'whiskerLow' | 'whiskerHigh'>;
+  let roles: Array<'line' | 'rangeLow' | 'rangeHigh' | 'x' | 'y' | 'size'>;
   if (chartType === 'line_with_range') roles = ['line', 'rangeLow', 'rangeHigh'];
-  else if (chartType === 'box_plot') {
-    // One whisker without the other has nothing to pair against, so it is
-    // rejected rather than drawn half-finished.
-    if ((data.whiskerLow === undefined) !== (data.whiskerHigh === undefined)) throw new Error('Box plot whiskers need both whiskerLow and whiskerHigh.');
-    roles = ['median', 'boxLow', 'boxHigh', ...(data.whiskerLow !== undefined ? (['whiskerLow', 'whiskerHigh'] as const) : [])];
-  }
   else if (chartType === 'scatter') roles = ['x', 'y'];
   else if (chartType === 'bubble') roles = ['x', 'y', 'size'];
   else throw new Error(`Unsupported chart type: ${chartType}`);

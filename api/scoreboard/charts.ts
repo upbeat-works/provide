@@ -24,7 +24,7 @@ export function validateChart(definition: Definition) {
 export function definitionGroupingError(definition: Definition): string | null {
   const { groupBy, regions, regionLevel, aggregate } = definition.data;
   if (groupBy !== undefined && groupBy !== 'region' && groupBy !== 'scenario') return 'Unsupported chart grouping';
-  if (groupBy !== undefined && !['stacked_bar', 'bubble', 'scatter', 'box_plot'].includes(definition.chartType) && !(groupBy === 'region' && ['line', 'line_with_range'].includes(definition.chartType))) return 'Unsupported chart grouping';
+  if (groupBy !== undefined && !['stacked_bar', 'bubble', 'scatter'].includes(definition.chartType) && !(groupBy === 'region' && ['line', 'line_with_range'].includes(definition.chartType))) return 'Unsupported chart grouping';
   if (regions !== undefined && (!Array.isArray(regions) || !regions.every((region) => typeof region === 'string' && region.trim().length > 0))) return 'regions must be an array of nonempty strings';
   if (regionLevel !== undefined && !['NUTS1', 'NUTS2'].includes(regionLevel)) return 'regionLevel must be NUTS1 or NUTS2';
   if (aggregate !== undefined && aggregate !== 'sum') return 'aggregate must be sum';
@@ -43,13 +43,16 @@ export function definitionGroupingError(definition: Definition): string | null {
 }
 
 export async function loadScoreboardChart(platform: Platform, db: Db, definition: Definition, selection: Selection) {
-  if (selection.region === 'all' && !definition.data.groupBy) {
+  if (selection.region === 'all' && definition.chartType !== 'box_plot' && !definition.data.groupBy) {
     definition = { ...definition, data: { ...definition.data, groupBy: 'region' } };
   }
   const { groupBy } = definition.data;
   const error = definitionGroupingError(definition);
   if (error) throw new Error(error);
   const series = chartSeries(definition.data, definition.chartType);
+  if (definition.chartType === 'box_plot' && selection.region === 'all') {
+    return { definition, series, status: 'empty', data: [] };
+  }
   let groups = [option(selection.region)];
   // Which sub-regions each drawn group is summed from, when a chart aggregates.
   let members: Map<string, string[]> | undefined;
@@ -119,7 +122,6 @@ export async function loadScoreboardChart(platform: Platform, db: Db, definition
   const hasValues = (entries: ReturnType<typeof resolveSeries>) => {
     if (definition.chartType === 'bubble') return entries.some(({ x, y, size }) => Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(size) && Number(size) > 0);
     if (definition.chartType === 'scatter') return entries.some(({ x, y }) => Number.isFinite(x) && Number.isFinite(y));
-    if (definition.chartType === 'box_plot') return entries.some(({ median }) => Number.isFinite(median));
     return entries.some((entry) => Object.values(entry).some((value) => {
       if (typeof value === 'number') return Number.isFinite(value);
       return Array.isArray(value) && value.some((point) => Number.isFinite(point.value));

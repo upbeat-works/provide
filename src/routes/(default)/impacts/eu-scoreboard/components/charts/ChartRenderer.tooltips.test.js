@@ -14,6 +14,9 @@ const selections = { scenario: 'SSP1', region: 'Austria', year: '2050' };
 const queryOptions = { arrayFormat: 'comma', commaRoundTrip: true, encodeValuesOnly: true };
 const unit = '<img src=x onerror="window.chartReview=true"> & people';
 
+const riceBox = { variables: ['Rice|Mean', 'Rice|Low', 'Rice|High'], bars: ['Rice'], value: 'Mean', whiskerLow: 'Low', whiskerHigh: 'High' };
+const groupForChart = (chartType) => chartType === 'box_plot' ? {} : { groupBy: 'region', regions: ['Austria'] };
+
 function directText(node) {
   return Array.from(node.childNodes)
     .filter((child) => child.nodeType === 3)
@@ -41,7 +44,7 @@ async function renderChartWithDecimals(chartType, data, decimals, valueOverrides
   const chart = {
     chartId: 'decimals', title: 'Decimals', description: '', chartType,
     ...(decimals !== undefined ? { decimals } : {}),
-    data: { ...data, groupBy: 'region', regions: ['Austria'] },
+    data: { ...data, ...groupForChart(chartType) },
   };
   const url = new URL(`https://example.test/embed/chart?${stringify({ chart, instance: 'provide-internal', ...selections }, queryOptions)}`);
   const fetch = (input, { signal, ...init }) => {
@@ -52,7 +55,7 @@ async function renderChartWithDecimals(chartType, data, decimals, valueOverrides
   const loaded = await load({ fetch, params: { embed: 'chart' }, url });
   render(Fixture, { result: loaded.chart, selection: loaded.selection });
   const figure = await waitFor(() => screen.getByRole('figure'));
-  const point = await waitFor(() => within(figure).getAllByLabelText(/Austria/)[0]);
+  const point = await waitFor(() => within(figure).getAllByLabelText(chartType === 'box_plot' ? /Rice/ : /Austria/)[0]);
   await fireEvent.mouseEnter(point);
   const tooltip = await screen.findByRole('tooltip');
   return { figure, tooltip };
@@ -70,13 +73,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test('the last cohort still has its own values when only some axis labels fit', async () => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(360);
+  const bars = Array.from({ length: 16 }, (_, i) => `Birth Cohort ${1950 + 5 * i}`);
+  const variables = bars.flatMap((bar) => ['Estimate', 'Lower', 'Upper'].map((role) => `Exposure|${bar}|${role}`));
+  const result = {
+    status: 'ready',
+    definition: {
+      chartId: 'exposure', chartType: 'box_plot',
+      data: { bars, variables, value: 'Estimate', whiskerLow: 'Lower', whiskerHigh: 'Upper', unit: 'events' },
+    },
+    data: bars.map((_, i) => ({ value: i + 1, whiskerLow: i, whiskerHigh: i + 2 })),
+  };
+  render(Fixture, { result });
+  const figure = screen.getByRole('figure');
+  expect(within(figure).getAllByLabelText(/Birth Cohort/)).toHaveLength(16);
+  await fireEvent.mouseEnter(within(figure).getByLabelText(/Birth Cohort 2025/));
+  const tooltip = await screen.findByRole('tooltip');
+  expect(tooltip.textContent).toContain('16 events');
+  expect(tooltip.textContent).toContain('15 – 17');
+});
+
 test.each([
   ['scatter', { variables: ['Value|X', 'Value|Y'], x: 'X', y: 'Y' }, 'million'],
   ['bubble', { variables: ['Value|X', 'Value|Y', 'Value|Size'], x: 'X', y: 'Y', size: 'Size' }, 'million'],
   ['line', { variables: ['Value|Mean'] }, ''],
   ['line_with_range', { variables: ['Value|Mean', 'Value|Low', 'Value|High'], line: 'Mean', rangeLow: 'Low', rangeHigh: 'High' }, ''],
   ['stacked_bar', { variables: ['Value|Part A', 'Value|Part B'] }, ''],
-  ['box_plot', { variables: ['Value|Mean', 'Value|Low', 'Value|High'], median: 'Mean', boxLow: 'Low', boxHigh: 'High' }, ''],
+  ['box_plot', riceBox, ''],
 ])('shows URL-supplied text safely in a %s tooltip', async (chartType, data, sourceUnit) => {
   const values = { X: 1, Y: 2, Size: 3, Mean: 2, Low: 1, High: 3, 'Part A': 1, 'Part B': 2 };
   const tabulate = vi.fn(async (query) => {
@@ -89,7 +113,7 @@ test.each([
   vi.spyOn(platform, 'createPlatform').mockResolvedValue({ iamc: { tabulate } });
   const chart = {
     chartId: 'population', title: 'Population', description: '', chartType,
-    data: { ...data, unitFallback: unit, groupBy: 'region', regions: ['Austria'] },
+    data: { ...data, unitFallback: unit, ...groupForChart(chartType) },
   };
   const url = new URL(`https://example.test/embed/chart?${stringify({ chart, instance: 'provide-internal', ...selections }, queryOptions)}`);
   const fetch = (input, { signal, ...init }) => {
@@ -101,12 +125,12 @@ test.each([
   expect(loaded.chart.status).toBe('ready');
   render(Fixture, { result: loaded.chart, selection: loaded.selection });
 
-  const point = await waitFor(() => within(screen.getByRole('figure')).getAllByLabelText(/Austria/)[0]);
+  const point = await waitFor(() => within(screen.getByRole('figure')).getAllByLabelText(chartType === 'box_plot' ? /Rice/ : /Austria/)[0]);
   await fireEvent.mouseEnter(point);
   const tooltip = await screen.findByRole('tooltip');
   expect(tooltip.querySelector('img')).toBeNull();
   expect(tooltip.textContent).toContain(unit);
-  expect(within(tooltip).getByText('Austria')).toBeTruthy();
+  expect(within(tooltip).getByText(chartType === 'box_plot' ? 'Rice' : 'Austria')).toBeTruthy();
   if (chartType === 'line_with_range') expect(within(tooltip).getByText('Range')).toBeTruthy();
   if (chartType === 'box_plot') expect(within(tooltip).getByText('Low – High')).toBeTruthy();
 });
@@ -117,7 +141,7 @@ const chartCases = [
   ['line', { variables: ['Value|Mean'] }],
   ['line_with_range', { variables: ['Value|Mean', 'Value|Low', 'Value|High'], line: 'Mean', rangeLow: 'Low', rangeHigh: 'High' }],
   ['stacked_bar', { variables: ['Value|Part A', 'Value|Part B'] }],
-  ['box_plot', { variables: ['Value|Mean', 'Value|Low', 'Value|High'], median: 'Mean', boxLow: 'Low', boxHigh: 'High' }],
+  ['box_plot', riceBox],
 ];
 
 test.each(chartCases)('formats %s tooltip values and value-axis ticks to 3 decimals', async (chartType, data) => {
@@ -142,7 +166,7 @@ test.each(chartCases)('formats %s tooltip values and value-axis ticks to 3 decim
   }
   const ticks = tickLabels(figure);
   const yearTick = (label) => /^20\d{2}$/.test(label);
-  const numericValueTicks = ticks.filter((label) => label !== 'Austria' && label !== '0' && !yearTick(label));
+  const numericValueTicks = ticks.filter((label) => label !== 'Austria' && label !== 'Rice' && label !== '0' && !yearTick(label));
   expect(numericValueTicks.length).toBeGreaterThan(0);
   for (const label of numericValueTicks) expect(label).toMatch(/\.\d{3}(?:\s|$)/);
   if (chartType === 'line' || chartType === 'line_with_range') {
@@ -155,7 +179,7 @@ test.each(chartCases)('formats %s tooltip values and value-axis ticks to 3 decim
 test.each(chartCases)('formats %s tooltip values and unique value-axis ticks to 0 decimals', async (chartType, data) => {
   const { figure, tooltip } = await renderChartWithDecimals(chartType, data, 0);
   expect(tooltip.textContent).not.toMatch(/\d+\.\d+/);
-  const ticks = tickLabels(figure).filter((label) => label !== 'Austria');
+  const ticks = tickLabels(figure).filter((label) => label !== 'Austria' && label !== 'Rice');
   expect(ticks.length).toBeGreaterThan(0);
   for (const label of ticks) expect(label).not.toMatch(/\d+\.\d+/);
   if (chartType === 'scatter' || chartType === 'bubble') {
@@ -176,7 +200,7 @@ test.each(chartCases)('keeps %s default formatting unchanged when decimals is un
     : {};
   const { figure, tooltip } = await renderChartWithDecimals(chartType, data, undefined, large);
   expect(tooltip.textContent).not.toMatch(/\.\d{3}\b/);
-  const ticks = tickLabels(figure).filter((label) => label !== 'Austria');
+  const ticks = tickLabels(figure).filter((label) => label !== 'Austria' && label !== 'Rice');
   expect(ticks.length).toBeGreaterThan(0);
   expect(ticks.some((label) => /\.\d{3}\b/.test(label))).toBe(false);
   if (chartType === 'bubble' || chartType === 'box_plot') {
@@ -209,9 +233,9 @@ test('avoids duplicate half-step ticks on StackedBarChart and LineTimeSeries wit
 
 test('renders bare percent ticks without % suffix when decimals is set on BoxPlotChart and BubbleChart', () => {
   const boxView = render(BoxPlotChart, {
-    rows: [{ uid: 'at', label: 'Austria', boxLow: 0.1, median: 0.25, boxHigh: 0.4 }],
-    labels: { boxLow: 'Low', median: 'Median', boxHigh: 'High' },
-    xDomain: [0.1, 0.4],
+    rows: [{ uid: 'at', label: 'Austria', whiskerLow: 0.1, value: 0.25, whiskerHigh: 0.4 }],
+    labels: { whiskerLow: 'Low', value: 'Median', whiskerHigh: 'High' },
+    yDomain: [0, 0.4],
     unit: 'percent',
     fill: '#ccc',
     stroke: '#000',
@@ -219,7 +243,7 @@ test('renders bare percent ticks without % suffix when decimals is set on BoxPlo
   });
   const boxTicks = tickLabels(boxView.container).filter((label) => label !== 'Austria');
   expect(boxTicks.length).toBeGreaterThan(0);
-  for (const label of boxTicks) {
+  for (const label of boxTicks.filter((tick) => tick !== '0')) {
     expect(label).not.toContain('%');
     expect(label).toMatch(/^\d+\.\d{2}$/);
   }

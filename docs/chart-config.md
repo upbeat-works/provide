@@ -135,7 +135,7 @@ same frame.
 | `stacked_bar` | Separate parts of a total. | Optional `stacks`; add `bars` for named bars. Without either, each variable is a segment. | Selected year. |
 | `scatter` | Two values per place or scenario. | `x`, `y`. Points have equal size. | Selected year. |
 | `bubble` | Two values, with a third shown by size. | `x`, `y`, `size`. | Selected year. |
-| `box_plot` | A median and a range. | `median`, `boxLow`, `boxHigh`; optional `whiskerLow` and `whiskerHigh` together. | Selected year. |
+| `box_plot` | One vertical bar and two whisker ends per category. | `bars`, `value`, `whiskerLow`, `whiskerHigh`. | Selected year. |
 
 Charts read default runs from the selected `instance`; run versions are not set
 in the schema. Scoreboard charts use `sparccle-internal`, and changing the map
@@ -148,7 +148,8 @@ Role fields such as `x` or `rangeLow` match one whole part between `|` separator
 at any position. For example, `"line": "50th Percentile"` matches the final
 part of `High Heat Risk|Absolute Values (No Change)|Annual|Area|50th Percentile`.
 
-Each role must match exactly one variable, and every listed variable must be
+Each role must match exactly one variable per bar for named bars and box plots,
+or one variable for the whole chart for other types, and every listed variable must be
 used. Missing or unclear matches are errors. Role names also label axes and
 stacks; plain lines and unnamed stacks derive labels from variable names.
 
@@ -198,7 +199,7 @@ These keys are chart roles, not variable names or axis labels:
 | `stacked_bar` | `segment` (applies to every segment). |
 | `scatter` | `x`, `y`. |
 | `bubble` | `x`, `y`, `size`. |
-| `box_plot` | `median`, `boxLow`, `boxHigh`, and `whiskerLow`, `whiskerHigh` when used. |
+| `box_plot` | `value`, `whiskerLow`, `whiskerHigh`. |
 
 Use matching units for a line and its bounds, or a box and its whiskers.
 `unitFallback` only labels values when the source unit is missing; it cannot
@@ -211,10 +212,10 @@ Put grouping fields inside `data`. Use exact source region names or IDs.
 
 | Settings | Result |
 | --- | --- |
-| `groupBy` omitted | Read the selected country's series. With `region=all`, read a group per country. |
-| `groupBy: "region"` and `regionLevel: "NUTS1"` or `"NUTS2"` | Read the selected country's NUTS regions. With `region=all`, read regions across countries. Supported by every chart type. |
+| `groupBy` omitted | Read the selected country's series. With `region=all`, box plots are hidden and other charts read a group per country. |
+| `groupBy: "region"` and `regionLevel: "NUTS1"` or `"NUTS2"` | Read the selected country's NUTS regions. With `region=all`, read regions across countries. Box plots do not support grouping. |
 | `groupBy: "region"` and `regions: [...]` | Read a fixed list, regardless of the selected country. This list takes precedence over `regionLevel`. |
-| `groupBy: "scenario"` | Compare source scenarios at the selected country and year. Supported by stacked bars, scatter, bubbles and box plots. Named bars are excluded. |
+| `groupBy: "scenario"` | Compare source scenarios at the selected country and year. Supported by stacked bars, scatter and bubbles. Named bars are excluded. |
 
 Scenario grouping reads all matching source scenarios; the selected scenario
 does not filter it. Lines and ranges can be grouped by region, but not by
@@ -354,30 +355,34 @@ use the normal series colour.
 
 ### Box plot
 
-Set `chartType: "box_plot"`. Each row shows a horizontal box at the selected
-year, for the selected country or each group. The box spans `boxLow` to
-`boxHigh`, with a line at `median`.
+Set `chartType` to `"box_plot"`. List the categories in `bars` from left to right.
+For each category, list three full variable names in `variables`. Each name
+must contain one category and one of the three role names as whole parts
+separated by `|`. The order of `variables` does not matter.
 
-This uses the same 5th, 50th and 95th percentile roles as the shipped
-[Testing topic](../api/scoreboard/topics/testing.json):
+This example uses heatwave exposure from SPARCCLE for two birth cohorts.
 
 ```json
 {
   "variables": [
-    "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|5th Percentile",
-    "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|50th Percentile",
-    "Maximum Air Temperature|Absolute Values (No Change)|Annual|Area|95th Percentile"
+    "Lifetime Exposure|Heatwave|Birth Cohort 1950|25th Percentile",
+    "Lifetime Exposure|Heatwave|Birth Cohort 1950|50th Percentile",
+    "Lifetime Exposure|Heatwave|Birth Cohort 1950|75th Percentile",
+    "Lifetime Exposure|Heatwave|Birth Cohort 1955|25th Percentile",
+    "Lifetime Exposure|Heatwave|Birth Cohort 1955|50th Percentile",
+    "Lifetime Exposure|Heatwave|Birth Cohort 1955|75th Percentile"
   ],
-  "median": "50th Percentile",
-  "boxLow": "5th Percentile",
-  "boxHigh": "95th Percentile"
+  "bars": ["Birth Cohort 1950", "Birth Cohort 1955"],
+  "value": "50th Percentile",
+  "whiskerLow": "25th Percentile",
+  "whiskerHigh": "75th Percentile"
 }
 ```
 
-The roles define what the box means: this is a 5–95 range, not a 25–75 range.
-If your source provides other percentiles, use those exact role names. To draw
-whiskers, add their variables and both `whiskerLow` and `whiskerHigh`; a single
-whisker is rejected. Do not sum box plots into country totals.
+The chart reads each bar height and both ends of its whisker directly from
+the selected country's data for the chosen scenario and year. The birth years
+come from the variable names. You can use other categories and measures in
+the same way. Leave out `groupBy`, `regions`, `regionLevel` and `aggregate`.
 
 ## Risk colours
 
@@ -401,8 +406,8 @@ the named role keep their series colour.
 ## Missing data
 
 Scatter points need both coordinates. Bubbles also need a positive size.
-Box-plot rows need every role they draw. Incomplete points or rows are omitted
-before display; risk bands use the remaining points.
+Box plots skip a category if any of its three values is missing. Risk bands use
+only the remaining complete points.
 
 On the published page, a chart with no visible values is hidden, including its
 title and description. Preview keeps the title and shows a no-data message.
